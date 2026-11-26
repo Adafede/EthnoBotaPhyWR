@@ -4,21 +4,12 @@
 \alias{prepare_hierarchy}
 \title{Prepare hierarchy}
 \usage{
-prepare_hierarchy(
-  dataframe,
-  type = "analysis",
-  detector = "ms",
-  rescale = FALSE
-)
+prepare_hierarchy(dataframe)
 }
 \arguments{
-\item{dataframe}{Data.frame. Input table of classified structures.}
-
-\item{type}{Character. Mode (\code{"literature"} or \code{"analysis"}).}
-
-\item{detector}{Character. Detector parameter retained for compatibility.}
-
-\item{rescale}{Logical. Rescale flag retained for compatibility.}
+\item{dataframe}{Data.frame. Classified structures with \code{best_candidate_1}
+(pathway), \code{best_candidate_2} (superclass), \code{best_candidate_3} (class),
+\code{sample}/\code{organism}/\code{species}, and optional positive \code{weight} (default 1).}
 }
 \value{
 A \code{tidytable} with prepared hierarchy counts (\code{parents}, \code{ids},

@@ -4,7 +4,7 @@
 \alias{get_trees}
 \title{Build trees from OTT IDs}
 \usage{
-get_trees(ott_ids, df_counted, taxon_name, batch_delay = 0.2)
+get_trees(ott_ids, df_counted, taxon_name)
 }
 \arguments{
 \item{ott_ids}{Integer vector. OTT IDs to include in the tree.}
@@ -15,9 +15,6 @@ get_trees(ott_ids, df_counted, taxon_name, batch_delay = 0.2)
 
 \item{taxon_name}{Character. Name of the focal taxon used for logging and
 fallback naming.}
-
-\item{batch_delay}{Numeric. Delay in seconds between batched Open Tree
-requests.}
 }
 \value{
 A list with the taxa missing from the full tree, the full tree

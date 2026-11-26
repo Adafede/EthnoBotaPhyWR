@@ -8,19 +8,14 @@
 ##
 ## Original file: R/query_wikidata.R in adafede/cascade
 
-#' @title Query a SPARQL endpoint efficiently
+#' @title Query a SPARQL endpoint
 #'
 #' @description
-#' Performs a SPARQL query and returns a `data.table`. Optimised for very large
-#' result sets (millions of rows):
-#'
-#'  - Requests **CSV** (no IRI angle-bracket decoration, smallest text format)
-#'  - Requests **gzip** transfer encoding (3-5x less data over the wire)
-#'  - Streams the response **directly to disk** via curl (zero R memory use
-#'    during download)
-#'  - Parses with **data.table::fread** (C-level, multi-threaded)
-#'
-#' Falls back to JSON for endpoints that do not support CSV.
+#' Runs a SPARQL query and returns a `data.table`. Requests gzip-encoded CSV,
+#' downloads it to a temporary file, and parses it with `data.table::fread()`.
+#' If that fails, retries the same endpoint with SPARQL JSON results; if both
+#' fail and `fallback = TRUE`, retries on the QLever Wikidata endpoint with a
+#' warning.
 #'
 #' @param sparql_query  Character. SPARQL query string.
 #' @param remove_url    Logical. Strip `http://www.wikidata.org/entity/` prefix
@@ -30,13 +25,12 @@
 #' @param timeout       Integer. Total request timeout in seconds
 #'                      (default 3600).
 #' @param fallback      Logical. Retry with QLever Wikidata endpoint on failure.
-#' @param headers       Character or NULL. Optional `Accept` header used for
-#'                      backward compatibility with older versions. If set,
-#'                      this value is used as preferred response format.
-#' @param post          Logical. If TRUE, send the SPARQL query as an HTTP POST
-#'                      request body (`application/x-www-form-urlencoded`) rather
-#'                      than as a GET query parameter. Useful for long queries
-#'                      or endpoints that prefer POST requests.
+#' @param headers       Character or NULL. `Accept` header of the first
+#'                      attempt; a value containing `json` makes JSON the
+#'                      first format.
+#' @param post          Logical. If TRUE, send the query as an
+#'                      `application/x-www-form-urlencoded` POST body instead
+#'                      of a GET parameter.
 #'
 #' @return A `data.table`.
 #'
@@ -55,25 +49,6 @@ query_wikidata <- function(
   headers = NULL,
   post = FALSE
 ) {
-  # Support legacy signature where `headers` was argument #5.
-  if (is.character(timeout) && length(timeout) == 1L && is.null(headers)) {
-    headers <- timeout
-    timeout <- 3600L
-  }
-
-  # Support accidental positional use with both legacy and current conventions:
-  # query_wikidata(..., <timeout>, <fallback>) while still allowing `headers`.
-  if (
-    !is.null(headers) &&
-      (is.numeric(headers)) &&
-      (is.logical(timeout) || is.numeric(timeout) || is.integer(timeout))
-  ) {
-    fallback <- as.logical(timeout)[1L]
-    timeout <- headers
-    headers <- NULL
-  }
-
-  # ── Validation ──────────────────────────────────────────────────────────────
   if (
     !is.character(sparql_query) ||
       length(sparql_query) != 1L ||
@@ -136,8 +111,6 @@ query_wikidata <- function(
     )
   }
 
-  # ── Helpers ─────────────────────────────────────────────────────────────────
-
   build_url <- function(ep) {
     sep <- if (grepl("?", ep, fixed = TRUE)) "&" else "?"
     paste0(ep, sep, "query=", curl::curl_escape(sparql_query))
@@ -175,7 +148,6 @@ query_wikidata <- function(
     dt
   }
 
-  # ── Primary path: CSV + gzip via curl ───────────────────────────────────────
   execute_csv <- function(ep, accept = "text/csv", use_post = post) {
     tmp <- tempfile(fileext = ".csv")
     on.exit(unlink(tmp), add = TRUE)
@@ -208,7 +180,6 @@ query_wikidata <- function(
     dt
   }
 
-  # ── JSON fallback (endpoints without CSV support) ───────────────────────────
   execute_json <- function(
     ep,
     accept = "application/sparql-results+json",
@@ -281,7 +252,6 @@ query_wikidata <- function(
     dt
   }
 
-  # ── Execute with optional fallback ──────────────────────────────────────────
   execute <- function(ep, use_post = post) {
     prefer_json <- !is.null(headers) &&
       grepl("json", headers, ignore.case = TRUE)

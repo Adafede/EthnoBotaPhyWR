@@ -49,6 +49,9 @@
 #'
 #' @details
 #' Executes the full analysis pipeline:
+#' - Counts compounds (`compounds_count`) as distinct InChIKey connectivity
+#'   layers, for genera over the genus and its species and varieties, so
+#'   stereoisomers reported in different species count once.
 #' - Resolves Open Tree of Life synthetic subtrees in a single batch query,
 #'   substituting exemplar species OTT IDs (`exemplar_ott_id`) for paraphyletic
 #'   genera and matching tips by `_ott<ID>` suffix.
@@ -572,20 +575,21 @@ ethnobotafever_tree <- function(
       species_count = sum(!is.na(unique(taxon))),
       .by = generic_epithet
     )
+  # compounds_count: distinct InChIKey connectivity layers, at every level
   cpd_counts_by_genus <- tidytable::bind_rows(
     tidytable::select(
       taxa_gen_ott_cpd,
       taxon,
       taxon_id_ott,
       taxon_name,
-      compound
+      connectivity_layer
     ),
     tidytable::inner_join(
       gen_base,
       tidytable::select(
         taxa_spe_ott_cpd,
         taxon_name = generic_epithet,
-        compound
+        connectivity_layer
       ),
       by = "taxon_name"
     ),
@@ -594,14 +598,14 @@ ethnobotafever_tree <- function(
       tidytable::select(
         taxa_var_ott_cpd,
         taxon_name = generic_epithet,
-        compound
+        connectivity_layer
       ),
       by = "taxon_name"
     )
   ) |>
-    tidytable::filter(!is.na(compound)) |>
+    tidytable::filter(!is.na(connectivity_layer)) |>
     tidytable::summarize(
-      compounds_count = tidytable::n_distinct(compound),
+      compounds_count = tidytable::n_distinct(connectivity_layer),
       .by = c(taxon, taxon_id_ott, taxon_name)
     )
 
@@ -701,9 +705,9 @@ ethnobotafever_tree <- function(
     tidytable::select(-compounds_count) |>
     tidytable::inner_join(
       taxa_spe_ott_cpd |>
-        tidytable::distinct(taxon, compound_inchikey, .keep_all = TRUE) |>
+        tidytable::distinct(taxon, connectivity_layer, .keep_all = TRUE) |>
         tidytable::mutate(
-          compounds_count = sum(!is.na(compound_inchikey)),
+          compounds_count = sum(!is.na(connectivity_layer)),
           .by = taxon
         ),
       by = c("taxon_name" = "generic_epithet")

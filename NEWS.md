@@ -6,7 +6,7 @@
 - Bundles curated *Orchidaceae* datasets (`orchids_compounds`,
   `orchids_compound_classes`, `orchids_ethnobotanical`) as plain
   `data.frame` objects alongside precomputed tree caches
-  (`trees_dec344ba7ea88a268b3feac0403844a3`,
+  (`trees_e1a66036902ac8626e2d3ab82784e768`,
   `trees_9f61da756dff1e09426c110eefce3824`) and iTOL v6 exports in
   `inst/extdata/itol/`.
 
@@ -16,6 +16,12 @@
   taxa with `species_count = 0` as one observed species without use; they now
   receive the prior mean, and the hot-node species pool no longer adds a
   species per tip. For *Orchidaceae*, 455 genera change from 0.00916 to 0.0186.
+- Genus `compounds_count` counts distinct InChIKey connectivity layers, as
+  species-level counts already did, instead of distinct compound QIDs. For
+  *Orchidaceae*, 6 genera change (*Dendrobium* 559 to 529); *Nervilia* (50 to
+  46) no longer meets `n_compounds_count_min = 50` and its 4 species leave the
+  species-level outputs. The genus tree cache is renamed
+  `trees_e1a66036902ac8626e2d3ab82784e768` (same tree).
 - A failed Open Tree of Life request no longer writes its star-tree fallback
   to the tree cache.
 - The family-vs-LOTUS connectivity enrichment counts carriers over all family

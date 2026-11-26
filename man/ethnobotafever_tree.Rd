@@ -46,13 +46,15 @@ the updated lookup table is written back to this file.}
 \item{path_ethnobotanical}{Character, data.frame, or NULL. Local
 ethnobotanical file or table.}
 
-\item{export_tree_full}{Character. Path for the main full-tree PDF figure.}
+\item{export_tree_full}{Character. Figure path (e.g. \code{.svg}) for the full
+genus tree; \code{.pdf} and \code{.html} versions are written next to it.}
 
-\item{export_tree_phyto}{Character. Path for the phytochemical overview PDF
-figure.}
+\item{export_tree_phyto}{Character. Figure path for the genus tree
+restricted to taxa with compounds or uses; \code{.pdf} and \code{.html} versions are
+written next to it.}
 
-\item{export_tree_phyto_sub}{Character. Path for the species-level
-phytochemical PDF figure.}
+\item{export_tree_phyto_sub}{Character. Figure path for the species-level
+tree; \code{.pdf} and \code{.html} versions are written next to it.}
 
 \item{export_table_classified}{Character. Path for the classified compounds
 export.}
@@ -63,8 +65,8 @@ export.}
 \item{export_table_counts_sub}{Character. Path for the filtered species-level
 counts export.}
 
-\item{local_cache}{Character. Directory containing \code{.rda} tree cache datasets
-(for example \code{data-raw}).}
+\item{local_cache}{Character or NULL. Directory holding \code{.rda} tree caches;
+\code{NULL} uses \code{data} in the working directory.}
 
 \item{log_dir}{Character. Directory for log files.}
 }

@@ -26,19 +26,21 @@
 #' the updated lookup table is written back to this file.
 #' @param path_ethnobotanical Character, data.frame, or NULL. Local
 #' ethnobotanical file or table.
-#' @param export_tree_full Character. Path for the main full-tree PDF figure.
-#' @param export_tree_phyto Character. Path for the phytochemical overview PDF
-#' figure.
-#' @param export_tree_phyto_sub Character. Path for the species-level
-#' phytochemical PDF figure.
+#' @param export_tree_full Character. Figure path (e.g. `.svg`) for the full
+#' genus tree; `.pdf` and `.html` versions are written next to it.
+#' @param export_tree_phyto Character. Figure path for the genus tree
+#' restricted to taxa with compounds or uses; `.pdf` and `.html` versions are
+#' written next to it.
+#' @param export_tree_phyto_sub Character. Figure path for the species-level
+#' tree; `.pdf` and `.html` versions are written next to it.
 #' @param export_table_classified Character. Path for the classified compounds
 #' export.
 #' @param export_table_counts Character. Path for the genus-level summary table
 #' export.
 #' @param export_table_counts_sub Character. Path for the filtered species-level
 #' counts export.
-#' @param local_cache Character. Directory containing `.rda` tree cache datasets
-#' (for example `data-raw`).
+#' @param local_cache Character or NULL. Directory holding `.rda` tree caches;
+#' `NULL` uses `data` in the working directory.
 #' @param log_dir Character. Directory for log files.
 #'
 #' @return A list containing the rendered plots, interactive widgets, exported

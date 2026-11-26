@@ -98,8 +98,8 @@ To inspect either the bundled *Orchidaceae* outputs or files written to
     <https://itol.embl.de/upload.cgi>.
 2.  Drag and drop its three companion annotation files onto the tree
     canvas:
-    - `*_itol_ethnobotany.txt` (`DATASET_GRADIENT`: $\log_{10}$
-      ethnobotanical species count)
+    - `*_itol_ethnobotany.txt` (`DATASET_GRADIENT`: $\log_{10}(1 + n)$
+      of the ethnobotanical species count $n$)
     - `*_itol_species_richness.txt` (`DATASET_SIMPLEBAR`: known species
       count per taxon)
     - `*_itol_compounds_multibar.txt` (`DATASET_MULTIBAR`: stacked

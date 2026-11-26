@@ -345,7 +345,7 @@ plot_trees <- function(
       tree$tip.label,
       cnt_lookup$taxon_name
     )]
-    sp_match[!is.finite(sp_match) | sp_match < 1] <- 1
+    sp_match[!is.finite(sp_match) | sp_match < 0] <- 0
 
     state <- new.env(parent = emptyenv())
     state$tree <- tree
@@ -548,7 +548,7 @@ plot_trees <- function(
       plot_label = format_tip_labels(taxon_name, genus),
       label = plot_label,
       taxon_name = plot_label,
-      species_count = sanitize_count(species_count, 1),
+      species_count = sanitize_count(species_count, 0),
       ethnobotanical_count = sanitize_count(ethnobotanical_count, 0),
       tip_weight = 1,
       is_collapsed = FALSE,
@@ -753,7 +753,7 @@ plot_trees <- function(
       tidytable::left_join(compound_summary_by_label, by = "label") |>
       tidytable::distinct(node, .keep_all = TRUE) |>
       tidytable::mutate(
-        species_count = sanitize_count(species_count, 1),
+        species_count = sanitize_count(species_count, 0),
         ethnobotanical_count = sanitize_count(ethnobotanical_count, 0),
         tip_bar_frac = ifelse(
           is.finite(tip_bar_frac) & tip_bar_frac > 0,
@@ -1478,7 +1478,7 @@ plot_trees <- function(
       ) |>
       tidytable::mutate(
         plot_label = format_tip_labels(taxon_name, genus),
-        species_count = sanitize_count(species_count, 1),
+        species_count = sanitize_count(species_count, 0),
         tip_size = compute_tip_size(species_count),
         ethnobotanical_species_count = sanitize_count(
           ethnobotanical_species_count,

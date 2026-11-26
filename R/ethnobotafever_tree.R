@@ -951,17 +951,6 @@ ethnobotafever_tree <- function(
 
   exemplar_map <- resolve_exemplar_otts(taxa_spe_ott)
 
-  k_eb <- pmax(0, as.numeric(taxa_ethno_counted$ethnobotanical_count))
-  n_eb <- pmax(1, as.numeric(taxa_ethno_counted$species_count), k_eb)
-  m_eb <- sum(k_eb) / sum(n_eb)
-  v_eb <- stats::var(k_eb / n_eb)
-  conc_eb <- if (is.finite(v_eb) && v_eb > 0 && m_eb > 0 && m_eb < 1) {
-    max(1, min(200, (m_eb * (1 - m_eb) / v_eb) - 1))
-  } else {
-    2
-  }
-  alpha_eb <- m_eb * conc_eb
-  beta_eb <- (1 - m_eb) * conc_eb
   sp_log <- log10(taxa_ethno_counted$species_count + 1)
   allom_resid <- if (
     nrow(taxa_ethno_counted) >= 2L &&
@@ -981,7 +970,7 @@ ethnobotafever_tree <- function(
     tidytable::left_join(exemplar_map, by = "taxon_name") |>
     tidytable::mutate(
       ethnobotanical_rate_eb = round(
-        (k_eb + alpha_eb) / (n_eb + alpha_eb + beta_eb),
+        eb_beta_binomial_rate(ethnobotanical_count, species_count),
         5L
       ),
       compounds_residual = allom_resid,

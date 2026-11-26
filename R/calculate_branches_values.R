@@ -62,9 +62,10 @@ calculate_branches_values <- function(
   } else {
     rep(1, nrow(df))
   }
+  # species_count = 0 means no species is known, not one non-medicinal species
   sp_counts <- if ("species_count" %in% names(df)) {
     s <- suppressWarnings(as.numeric(df$species_count))
-    s[!is.finite(s) | s < 1] <- 1
+    s[!is.finite(s) | s < 0] <- 0
     s
   } else {
     weights
@@ -97,35 +98,22 @@ calculate_branches_values <- function(
   n_nodes <- ape::Nnode(tree)
   total_nodes <- n_tips + n_nodes
 
-  # Empirical Bayes Beta-Binomial shrinkage on tip proportions (k_i / N_i)
   tip_val_vec <- rep(NA_real_, n_tips)
   tip_w_vec <- rep(1, n_tips)
-  tip_sp_vec <- rep(1, n_tips)
+  tip_sp_vec <- rep(0, n_tips)
   tip_val_vec[node_values$node] <- node_values$count
   tip_w_vec[node_values$node] <- node_values$weight
   tip_sp_vec[node_values$node] <- pmax(
     node_values$sp_count,
-    ifelse(is.finite(node_values$count), node_values$count, 1)
+    ifelse(is.finite(node_values$count), node_values$count, 0)
   )
 
   valid_tips <- is.finite(tip_val_vec) & tip_val_vec >= 0
   tip_eb_vec <- rep(NA_real_, n_tips)
-  if (any(valid_tips)) {
-    k_v <- tip_val_vec[valid_tips]
-    n_v <- pmax(1, tip_sp_vec[valid_tips], k_v)
-    p_v <- k_v / n_v
-    m_p <- sum(k_v) / sum(n_v)
-    v_p <- stats::var(p_v)
-    if (is.finite(m_p) && m_p > 0 && m_p < 1 && is.finite(v_p) && v_p > 0) {
-      conc <- max(1, min(200, (m_p * (1 - m_p) / v_p) - 1))
-      alpha0 <- m_p * conc
-      beta0 <- (1 - m_p) * conc
-    } else {
-      alpha0 <- max(1e-3, m_p * 2)
-      beta0 <- max(1e-3, (1 - m_p) * 2)
-    }
-    tip_eb_vec[valid_tips] <- (k_v + alpha0) / (n_v + alpha0 + beta0)
-  }
+  tip_eb_vec[valid_tips] <- eb_beta_binomial_rate(
+    k = tip_val_vec[valid_tips],
+    n = tip_sp_vec[valid_tips]
+  )
 
   partitions <- if (n_nodes > 0L) ape::prop.part(tree) else list()
   internal_counts <- vapply(
@@ -152,11 +140,7 @@ calculate_branches_values <- function(
   }
   total_pool <- if (use_species_pool) {
     sum(
-      pmax(
-        round(tip_sp_vec[valid_tips]),
-        round(tip_val_vec[valid_tips]),
-        1
-      ),
+      pmax(round(tip_sp_vec[valid_tips]), round(tip_val_vec[valid_tips])),
       na.rm = TRUE
     )
   } else {
@@ -175,7 +159,7 @@ calculate_branches_values <- function(
       if (use_species_pool) {
         k_clade <- sum(pmax(0, round(tip_val_vec[d_ok])), na.rm = TRUE)
         n_clade <- sum(
-          pmax(round(tip_sp_vec[d_ok]), round(tip_val_vec[d_ok]), 1),
+          pmax(round(tip_sp_vec[d_ok]), round(tip_val_vec[d_ok])),
           na.rm = TRUE
         )
       } else {
@@ -449,4 +433,48 @@ calculate_branches_values <- function(
   attr(tree_data, "phylo_signal") <- phylo_signal
 
   tree_data
+}
+
+#' Beta-Binomial Empirical Bayes rates
+#'
+#' Posterior mean `(k + alpha) / (n + alpha + beta)` of a Beta(`alpha`, `beta`)
+#' prior fitted by the method of moments to the proportions `k / n` of taxa
+#' with `n > 0`: prior mean `m = sum(k) / sum(n)`, concentration
+#' `alpha + beta = m (1 - m) / var(k / n) - 1` clamped to `[1, 200]`. The
+#' binomial sampling variance is not subtracted from `var(k / n)`. When
+#' `m` is 0 or 1 or the variance is 0, `alpha + beta = 2` and `alpha`, `beta`
+#' are floored at `1e-3` so the prior stays proper. Taxa with `n = 0` have no
+#' observation and receive the prior mean.
+#'
+#' @param k Numeric. Taxa with ethnobotanical use (successes), `0 <= k <= n`.
+#' @param n Numeric. Known species (trials).
+#'
+#' @return Numeric vector of posterior mean rates in `(0, 1)`; `NA` where `k`
+#' or `n` is missing.
+#' @noRd
+eb_beta_binomial_rate <- function(k, n) {
+  k <- as.numeric(k)
+  n <- as.numeric(n)
+  stopifnot(length(k) == length(n))
+  ok <- is.finite(k) & is.finite(n)
+  if (any(ok & (k < 0 | k > n))) {
+    stop("eb_beta_binomial_rate requires 0 <= k <= n")
+  }
+  rate <- rep(NA_real_, length(k))
+  obs <- ok & n > 0
+  if (!any(obs)) {
+    return(rate)
+  }
+  m <- sum(k[obs]) / sum(n[obs])
+  v <- stats::var(k[obs] / n[obs])
+  if (m > 0 && m < 1 && is.finite(v) && v > 0) {
+    conc <- max(1, min(200, m * (1 - m) / v - 1))
+    alpha <- m * conc
+    beta <- (1 - m) * conc
+  } else {
+    alpha <- max(1e-3, 2 * m)
+    beta <- max(1e-3, 2 * (1 - m))
+  }
+  rate[ok] <- (k[ok] + alpha) / (n[ok] + alpha + beta)
+  rate
 }

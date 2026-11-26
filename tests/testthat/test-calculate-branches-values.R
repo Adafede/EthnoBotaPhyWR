@@ -159,3 +159,53 @@ test_that("Blomberg K matches exact vcv GLS formula, ignores NAs, and preserves 
   )
   expect_equal(attr(r_poly, "phylo_signal")$K, k_ref_poly, tolerance = 1e-10)
 })
+
+test_that("Beta-Binomial EB gives the prior mean to taxa without known species", {
+  eb <- pkg_internal("eb_beta_binomial_rate")
+  k <- c(0, 1, 2, 0)
+  n <- c(0, 2, 4, 1)
+
+  # Moments over n > 0 only: m = 3 / 7, var(c(1/2, 1/2, 0)) = 1 / 12
+  m <- 3 / 7
+  conc <- (m * (1 - m)) / (1 / 12) - 1
+  alpha <- m * conc
+  beta <- (1 - m) * conc
+  expected <- c(m, (k[-1L] + alpha) / (n[-1L] + alpha + beta))
+
+  expect_equal(eb(k, n), expected, tolerance = 1e-12)
+  expect_identical(eb(c(1, NA), c(2, 3))[2L], NA_real_)
+})
+
+test_that("Beta-Binomial EB keeps a proper prior when no taxon has a use", {
+  eb <- pkg_internal("eb_beta_binomial_rate")
+  rate <- eb(c(0, 0, 0), c(3, 5, 0))
+  # alpha floored at 1e-3, alpha + beta = 2
+  expect_equal(rate, c(1e-3 / 5.001, 1e-3 / 7.001, 1e-3 / 2.001))
+  expect_true(all(rate > 0))
+})
+
+test_that("zero-species tips are not counted as observed non-medicinal species", {
+  calc <- pkg_internal("calculate_branches_values")
+  eb <- pkg_internal("eb_beta_binomial_rate")
+  tree <- ape::read.tree(text = "((A:1,B:1):1,(C:1,D:1):1);")
+  df <- data.frame(
+    taxon_name = c("A", "B", "C", "D"),
+    value = c(3, 0, 1, 0),
+    species_count = c(5, 0, 4, 2),
+    stringsAsFactors = FALSE
+  )
+  res <- calc(tree, df, "value", "score", method = "phylo")
+  tips <- res[res$is_tip, ]
+  expect_equal(
+    tips$eb_rate[match(df$taxon_name, tips$label)],
+    eb(df$value, df$species_count),
+    tolerance = 1e-12
+  )
+
+  # Clade (A, B): 3 of 5 species against 4 of 11 overall
+  node_ab <- ape::getMRCA(tree, c("A", "B"))
+  expect_equal(
+    res$hot_node_pval[res$node == node_ab],
+    stats::phyper(2, m = 4, n = 7, k = 5, lower.tail = FALSE)
+  )
+})

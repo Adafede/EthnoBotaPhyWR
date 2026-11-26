@@ -101,7 +101,7 @@ div.csl-indent {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-92b16245251db241ba4189928c958145.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-496100900734993f27a0ae565c6adc01.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -300,7 +300,7 @@ window.Quarto = {
 <ul>
 <li><code>ethnobotafever_tree()</code> runs the end-to-end analysis for any plant family, querying Wikidata (via QLever), Open Tree of Life, and NPClassifier, computing diversity and phylogenetic metrics, and exporting trees, tables, and iTOL annotations.</li>
 <li><code>orchids_compounds</code> (3,055 rows), <code>orchids_compound_classes</code> (1,574 rows), and <code>orchids_ethnobotanical</code> (419 rows) are curated plain <code>data.frame</code> objects for <em>Orchidaceae</em>.</li>
-<li><code>trees_dec344ba7ea88a268b3feac0403844a3</code> and <code>trees_9f61da756dff1e09426c110eefce3824</code> store precomputed Open Tree of Life <code>phylo</code> caches for the bundled <em>Orchidaceae</em> run.</li>
+<li><code>trees_e1a66036902ac8626e2d3ab82784e768</code> and <code>trees_9f61da756dff1e09426c110eefce3824</code> store precomputed Open Tree of Life <code>phylo</code> caches for the bundled <em>Orchidaceae</em> run.</li>
 <li><code>system.file("extdata", "itol", package = "EthnoBotaPhyWR")</code> provides precomputed Newick trees (<code>.tre</code>) and iTOL v6 annotation files (<code>.txt</code>) for <em>Orchidaceae</em>.</li>
 </ul>
 <p>All remaining helpers (tree caching, phylogenetic signal and ancestral state calculation, NPClassifier lookup, hierarchy rollup, and plotting) are internal to the package.</p>
@@ -345,7 +345,7 @@ window.Quarto = {
 <li>Upload one of the <code>.tre</code> files (<code>*_full_genera_tree.tre</code>, <code>*_phyto_genera_tree.tre</code>, or <code>*_phyto_species_tree.tre</code>) to <a href="https://itol.embl.de/upload.cgi" class="uri">https://itol.embl.de/upload.cgi</a>.</li>
 <li>Drag and drop its three companion annotation files onto the tree canvas:
 <ul>
-<li><code>*_itol_ethnobotany.txt</code> (<code>DATASET_GRADIENT</code>: <span class="math inline">\(\log_{10}\)</span> ethnobotanical species count)</li>
+<li><code>*_itol_ethnobotany.txt</code> (<code>DATASET_GRADIENT</code>: <span class="math inline">\(\log_{10}(1 + n)\)</span> of the ethnobotanical species count <span class="math inline">\(n\)</span>)</li>
 <li><code>*_itol_species_richness.txt</code> (<code>DATASET_SIMPLEBAR</code>: known species count per taxon)</li>
 <li><code>*_itol_compounds_multibar.txt</code> (<code>DATASET_MULTIBAR</code>: stacked compound superclass counts colored by pathway)</li>
 </ul></li>

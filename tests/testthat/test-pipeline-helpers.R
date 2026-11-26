@@ -65,3 +65,45 @@ test_that("Wikidata and NPClassifier helpers validate inputs", {
   expect_error(sub_wd(c("Q1", "Q2")), "taxon_qid")
   expect_error(npc(123), "smiles")
 })
+
+test_that("connectivity enrichment equals one-sided Fisher test over all family taxa", {
+  enrich <- pkg_internal("connectivity_enrichment")
+  family <- data.frame(
+    taxon = c("F1", "F2", "F3", "F4", "F1", "F5"),
+    connectivity_layer = c("AAA", "AAA", "AAA", "BBB", "BBB", "CCC")
+  )
+  outside <- data.frame(
+    taxon = c("O1", "O2", "O3", "O4", "O5", "O6"),
+    connectivity_layer = c("AAA", "BBB", "BBB", "BBB", "DDD", "EEE")
+  )
+  res <- enrich(family, outside)
+  res <- res[order(res$connectivity_layer), ]
+
+  expect_identical(res$connectivity_layer, c("AAA", "BBB", "CCC"))
+  expect_identical(res$a_taxa, c(3L, 2L, 1L))
+  expect_identical(res$b_taxa, c(1L, 3L, 0L))
+  fisher_p <- vapply(
+    seq_len(nrow(res)),
+    function(i) {
+      stats::fisher.test(
+        matrix(
+          c(
+            res$a_taxa[i],
+            5L - res$a_taxa[i],
+            res$b_taxa[i],
+            6L - res$b_taxa[i]
+          ),
+          nrow = 2L
+        ),
+        alternative = "greater"
+      )$p.value
+    },
+    numeric(1L)
+  )
+  expect_equal(res$p_val, fisher_p, tolerance = 1e-12)
+  expect_equal(
+    res$log2_or[1L],
+    log2(((3 + 0.5) * (5 + 0.5)) / ((1 + 0.5) * (2 + 0.5)))
+  )
+  expect_equal(res$q_val, stats::p.adjust(res$p_val, method = "BH"))
+})

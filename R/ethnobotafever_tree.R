@@ -227,16 +227,7 @@ ethnobotafever_tree <- function(
     non_wd <- to_upload |>
       tidytable::distinct(taxon) |>
       nrow()
-    logger::log_info(
-      "... of which ",
-      non_wd,
-      " are not on Wikidata yet. ",
-      if (non_wd > 0) {
-        "These should definitely be shared!"
-      } else {
-        "Good job!"
-      }
-    )
+    logger::log_info("... of which ", non_wd, " are not on Wikidata")
     merged <- wd_df |>
       tidytable::bind_rows(to_upload)
     log_unique_taxa(merged, total_label)
@@ -570,8 +561,6 @@ ethnobotafever_tree <- function(
   taxa_var_ott_cpd <- taxa_var_ott |>
     tidytable::inner_join(taxa_compounds)
 
-  # Compute genus-level compound and species counts in O(G + S + V)
-  # rather than a 3-way Cartesian join across genus x species x variety
   gen_base <- tidytable::distinct(
     taxa_gen_ott_cpd,
     taxon,
@@ -684,7 +673,6 @@ ethnobotafever_tree <- function(
     " had both"
   )
 
-  # Fisher's exact test for correlated ethnobotanical & phytochemical presence
   tab_2x2 <- table(
     has_ethno = taxa_ethno_counted$ethnobotanical_count >= 1L,
     has_cpd = taxa_ethno_counted$compounds_count >= 1L
@@ -847,7 +835,7 @@ ethnobotafever_tree <- function(
 
   prepare_taxa_classes <- function(df_cls, names_df) {
     hierarchy <- df_cls |>
-      prepare_hierarchy(type = "literature") |>
+      prepare_hierarchy() |>
       prepare_plot() |>
       tidytable::rename(taxon_name = species)
     names_df |>
@@ -864,8 +852,7 @@ ethnobotafever_tree <- function(
       tidytable::distinct(taxon_name)
   )
 
-  # Compute genus-level superclass Hill diversity (^1D), EB shrunk medicinal
-  # rate, allometric compound residuals, and exemplar OTT IDs for OTL
+  # Shannon entropy H and Hill number 1D = exp(H) of superclass counts
   hill_by_genus <- taxa_compounds_classes |>
     tidytable::mutate(cls_key = trimws(as.character(best_candidate_2))) |>
     tidytable::filter(

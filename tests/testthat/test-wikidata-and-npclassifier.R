@@ -96,7 +96,10 @@ test_that("get_npclassifier_taxonomy parses valid payloads and returns NA on fai
     .package = "curl"
   )
 
-  out <- npc(c("CCO", "BAD_SMILES", "C%10CC%10", NA_character_, "  "))
+  expect_warning(
+    out <- npc(c("CCO", "BAD_SMILES", "C%10CC%10", NA_character_, "  ")),
+    "1 of 3 SMILES.*HTTP error 500"
+  )
   expect_length(out, 5L)
   expect_identical(out[[1L]]$pathway, "Alkaloids")
   expect_identical(out[[1L]]$glycoside, FALSE)

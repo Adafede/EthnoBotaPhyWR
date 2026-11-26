@@ -13,7 +13,9 @@
 #'
 #' @details
 #' Queries the NPClassifier API via a pooled `curl` handle and parses the JSON
-#' payload. If an API call fails, `NA` values are returned for that entry.
+#' payload. Only the first pathway, superclass, and class of each result are
+#' kept. If an API call fails, that entry has `NA` values and a single warning
+#' reports the number of failures.
 #'
 #' @section EDAM:
 #' - Topic: `http://edamontology.org/topic_2258` (Cheminformatics)
@@ -50,10 +52,15 @@ get_npclassifier_taxonomy <- function(smiles, timeout = 30) {
     )
   }
 
-  lapply(smiles, function(x) {
+  failures <- new.env(parent = emptyenv())
+  failures$messages <- character(0)
+  failures$n_queried <- 0L
+
+  out <- lapply(smiles, function(x) {
     if (length(x) != 1L || is.na(x) || !nzchar(trimws(as.character(x)))) {
       return(na_row(if (length(x) == 1L) as.character(x) else NA_character_))
     }
+    failures$n_queried <- failures$n_queried + 1L
     tryCatch(
       {
         url_id <- paste0(base_url, curl::curl_escape(as.character(x)))
@@ -71,7 +78,23 @@ get_npclassifier_taxonomy <- function(smiles, timeout = 30) {
           stringsAsFactors = FALSE
         )
       },
-      error = function(e) na_row(as.character(x))
+      error = function(e) {
+        failures$messages <- c(failures$messages, conditionMessage(e))
+        na_row(as.character(x))
+      }
     )
   })
+  if (length(failures$messages) > 0L) {
+    warning(
+      sprintf(
+        "NPClassifier failed for %d of %d SMILES (first error: %s); ",
+        length(failures$messages),
+        failures$n_queried,
+        failures$messages[[1L]]
+      ),
+      "these rows have NA classification and are retried on the next run",
+      call. = FALSE
+    )
+  }
+  out
 }

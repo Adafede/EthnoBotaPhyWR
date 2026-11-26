@@ -896,7 +896,14 @@ ethnobotafever_tree <- function(
         res <- fetch_otl_induced_subtree(ids_u, timeout = 25L)
         setdiff(res$ids_clean, as.integer(res$broken))
       },
-      error = function(e) ids_u
+      error = function(e) {
+        logger::log_warn(
+          "Exemplar OTT ID check against Open Tree of Life failed (",
+          conditionMessage(e),
+          "); using the first candidate per genus unchecked"
+        )
+        ids_u
+      }
     )
     cand_ok <- cand[as.integer(taxon_id_ott) %in% good_ids][,
       utils::head(.SD, 1L),

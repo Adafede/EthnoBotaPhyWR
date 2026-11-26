@@ -2,7 +2,7 @@
 % Please edit documentation in R/cascade_query_wikidata.R
 \name{query_wikidata}
 \alias{query_wikidata}
-\title{Query a SPARQL endpoint efficiently}
+\title{Query a SPARQL endpoint}
 \usage{
 query_wikidata(
   sparql_query,
@@ -30,30 +30,23 @@ from character columns (default TRUE).}
 
 \item{fallback}{Logical. Retry with QLever Wikidata endpoint on failure.}
 
-\item{headers}{Character or NULL. Optional \code{Accept} header used for
-backward compatibility with older versions. If set,
-this value is used as preferred response format.}
+\item{headers}{Character or NULL. \code{Accept} header of the first
+attempt; a value containing \code{json} makes JSON the
+first format.}
 
-\item{post}{Logical. If TRUE, send the SPARQL query as an HTTP POST
-request body (\code{application/x-www-form-urlencoded}) rather
-than as a GET query parameter. Useful for long queries
-or endpoints that prefer POST requests.}
+\item{post}{Logical. If TRUE, send the query as an
+\code{application/x-www-form-urlencoded} POST body instead
+of a GET parameter.}
 }
 \value{
 A \code{data.table}.
 }
 \description{
-Performs a SPARQL query and returns a \code{data.table}. Optimised for very large
-result sets (millions of rows):
-\itemize{
-\item Requests \strong{CSV} (no IRI angle-bracket decoration, smallest text format)
-\item Requests \strong{gzip} transfer encoding (3-5x less data over the wire)
-\item Streams the response \strong{directly to disk} via curl (zero R memory use
-during download)
-\item Parses with \strong{data.table::fread} (C-level, multi-threaded)
-}
-
-Falls back to JSON for endpoints that do not support CSV.
+Runs a SPARQL query and returns a \code{data.table}. Requests gzip-encoded CSV,
+downloads it to a temporary file, and parses it with \code{data.table::fread()}.
+If that fails, retries the same endpoint with SPARQL JSON results; if both
+fail and \code{fallback = TRUE}, retries on the QLever Wikidata endpoint with a
+warning.
 }
 \section{EDAM}{
 

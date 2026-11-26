@@ -219,8 +219,6 @@ fetch_otl_induced_subtree <- function(ids_int, timeout = 30L) {
 #' `exemplar_ott_id`.
 #' @param taxon_name Character. Name of the focal taxon used for logging and
 #' fallback naming.
-#' @param batch_delay Numeric. Delay in seconds between batched Open Tree
-#' requests.
 #'
 #' @return A list with the taxa missing from the full tree, the full tree
 #' object, and the phytochemical tree object. When an Open Tree of Life query
@@ -234,7 +232,7 @@ fetch_otl_induced_subtree <- function(ids_int, timeout = 30L) {
 #' - Data: `http://edamontology.org/data_0872` (Phylogenetic tree)
 #'
 #' @keywords internal
-get_trees <- function(ott_ids, df_counted, taxon_name, batch_delay = 0.2) {
+get_trees <- function(ott_ids, df_counted, taxon_name) {
   if (!(is.numeric(ott_ids) || is.character(ott_ids))) {
     stop("ott_ids must be numeric or character (integer vector of OTT IDs)")
   }
@@ -297,7 +295,6 @@ get_trees <- function(ott_ids, df_counted, taxon_name, batch_delay = 0.2) {
     ))
   }
 
-  # Fast batch POST to Open Tree of Life v3 induced_subtree API
   query_otl_induced <- function(ids_int) {
     ids_int <- unique(as.integer(ids_int[!is.na(ids_int)]))
     if (length(ids_int) < 2L) {

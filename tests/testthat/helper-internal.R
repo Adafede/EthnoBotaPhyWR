@@ -3,7 +3,7 @@ pkg_internal <- function(name) {
 }
 
 make_plotted_classes <- function(df) {
-  pkg_internal("prepare_hierarchy")(df, type = "literature") |>
+  pkg_internal("prepare_hierarchy")(df) |>
     pkg_internal("prepare_plot")() |>
     tidytable::rename(taxon_name = species)
 }

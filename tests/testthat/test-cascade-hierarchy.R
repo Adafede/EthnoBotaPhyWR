@@ -33,7 +33,7 @@ test_that("prepare_hierarchy conserves mass across all 3 levels and maps Other",
     stringsAsFactors = FALSE
   )
 
-  res <- prep_h(df, type = "literature")
+  res <- prep_h(df)
   total_weight <- sum(df$weight)
 
   lvl1 <- res[res$parents == "", ]
@@ -60,7 +60,7 @@ test_that("prepare_hierarchy folds superclasses beyond top 4 per pathway and han
     best_candidate_3 = character(0),
     stringsAsFactors = FALSE
   )
-  empty_res <- prep_h(empty_df, type = "literature")
+  empty_res <- prep_h(empty_df)
   expect_equal(nrow(empty_res), 0L)
   expect_true(all(
     c("parents", "ids", "labels", "values") %in% names(empty_res)
@@ -76,7 +76,7 @@ test_that("prepare_hierarchy folds superclasses beyond top 4 per pathway and han
     weight = c(10, 9, 8, 7, 2, 1),
     stringsAsFactors = FALSE
   )
-  res6 <- prep_h(df6, type = "literature")
+  res6 <- prep_h(df6)
   lvl2 <- res6[res6$parents == "Terpenoids", ]
   expect_true("Terpenoids Other" %in% lvl2$labels)
   expect_equal(lvl2$values[lvl2$labels == "Terpenoids Other"], 3)
@@ -96,7 +96,7 @@ test_that("prepare_plot assigns valid hex colors and expected ordering", {
     stringsAsFactors = FALSE
   )
 
-  plotted <- prep_h(df, type = "literature") |>
+  plotted <- prep_h(df) |>
     prep_p()
 
   expect_true(all(

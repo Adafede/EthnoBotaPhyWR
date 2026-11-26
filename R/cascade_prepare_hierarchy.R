@@ -17,10 +17,9 @@
 #' by marginal abundance (with deterministic tie-breaking) and folds remaining
 #' superclasses into `<Pathway> Other`.
 #'
-#' @param dataframe Data.frame. Input table of classified structures.
-#' @param type Character. Mode (`"literature"` or `"analysis"`).
-#' @param detector Character. Detector parameter retained for compatibility.
-#' @param rescale Logical. Rescale flag retained for compatibility.
+#' @param dataframe Data.frame. Classified structures with `best_candidate_1`
+#' (pathway), `best_candidate_2` (superclass), `best_candidate_3` (class),
+#' `sample`/`organism`/`species`, and optional positive `weight` (default 1).
 #'
 #' @return A `tidytable` with prepared hierarchy counts (`parents`, `ids`,
 #' `labels`, `sample`, `species`, `values`).
@@ -30,17 +29,7 @@
 #' - Operation: `http://edamontology.org/operation_2990` (Classification)
 #'
 #' @keywords internal
-prepare_hierarchy <- function(
-  dataframe,
-  type = "analysis",
-  detector = "ms",
-  rescale = FALSE
-) {
-  stopifnot(
-    "'type' must be either 'analysis' or 'literature'" = type %in%
-      c("analysis", "literature")
-  )
-
+prepare_hierarchy <- function(dataframe) {
   df <- as.data.frame(dataframe, stringsAsFactors = FALSE)
   if (nrow(df) == 0L) {
     return(tidytable::tidytable(

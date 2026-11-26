@@ -21,7 +21,9 @@ requests.}
 }
 \value{
 A list with the taxa missing from the full tree, the full tree
-object, and the phytochemical tree object.
+object, and the phytochemical tree object. When an Open Tree of Life query
+fails, the affected tree is a star tree and the list carries
+\code{attr(, "otl_failed") = TRUE}.
 }
 \description{
 Builds the full and phytochemical trees for a collection of OTT IDs via the

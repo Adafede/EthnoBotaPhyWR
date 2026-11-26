@@ -544,43 +544,15 @@ ethnobotafever_tree <- function(
     paste0(widespread_connectivities, collapse = ", ")
   )
 
-  # Statistical chemotaxonomic enrichment (Hypergeometric / Haldane-Anscombe log2 OR)
   lotus_outside <- lotus_compounds |>
     tidytable::anti_join(taxa_compounds, by = c("taxon" = "taxon"))
-  n_fam_taxa <- length(unique(taxa_compounds$taxon))
-  n_out_taxa <- max(1L, length(unique(lotus_outside$taxon)))
-  fam_conn_genera <- map_compounds_to_genera(taxa_compounds) |>
+  conn_genera <- map_compounds_to_genera(taxa_compounds) |>
     tidytable::summarize(
       n_genera = tidytable::n_distinct(generic_epithet),
-      a_taxa = tidytable::n_distinct(taxon),
       .by = connectivity_layer
     )
-  out_conn_taxa <- lotus_outside |>
-    tidytable::filter(
-      connectivity_layer %in% fam_conn_genera$connectivity_layer
-    ) |>
-    tidytable::summarize(
-      b_taxa = tidytable::n_distinct(taxon),
-      .by = connectivity_layer
-    )
-  conn_enrichment <- fam_conn_genera |>
-    tidytable::left_join(out_conn_taxa, by = "connectivity_layer") |>
-    tidytable::mutate(
-      b_taxa = tidytable::replace_na(b_taxa, 0L),
-      c_taxa = pmax(0L, n_fam_taxa - a_taxa),
-      d_taxa = pmax(0L, n_out_taxa - b_taxa),
-      log2_or = log2(
-        ((a_taxa + 0.5) * (d_taxa + 0.5)) / ((b_taxa + 0.5) * (c_taxa + 0.5))
-      ),
-      p_val = stats::phyper(
-        q = a_taxa - 1L,
-        m = a_taxa + b_taxa,
-        n = c_taxa + d_taxa,
-        k = n_fam_taxa,
-        lower.tail = FALSE
-      )
-    ) |>
-    tidytable::mutate(q_val = stats::p.adjust(p_val, method = "BH")) |>
+  conn_enrichment <- connectivity_enrichment(taxa_compounds, lotus_outside) |>
+    tidytable::inner_join(conn_genera, by = "connectivity_layer") |>
     tidytable::arrange(-n_genera, -log2_or)
   enriched_widespread <- conn_enrichment |>
     tidytable::filter(
@@ -1151,4 +1123,58 @@ ethnobotafever_tree <- function(
     df_taxa_known_sub = taxa_known_sub,
     log_file = log_file
   )
+}
+
+#' Connectivity-layer enrichment of a family against LOTUS
+#'
+#' For each connectivity layer (first InChIKey block) reported in the family,
+#' builds the 2 x 2 table of taxa with at least one compound: `a` family taxa
+#' with the layer, `b` outside taxa with it, `c = N_family - a`,
+#' `d = N_outside - b`. `p_val` is the one-sided hypergeometric upper tail
+#' `P(X >= a)`, equal to Fisher's exact test with `alternative = "greater"`;
+#' `q_val` is the Benjamini-Hochberg adjustment over all family layers;
+#' `log2_or` is the Haldane-Anscombe odds ratio
+#' `log2((a + 0.5)(d + 0.5) / ((b + 0.5)(c + 0.5)))`.
+#'
+#' @param family_pairs Data frame with `taxon` and `connectivity_layer` for
+#' the family.
+#' @param outside_pairs Data frame with `taxon` and `connectivity_layer` for
+#' taxa outside the family.
+#'
+#' @return A data frame with `connectivity_layer`, `a_taxa`, `b_taxa`,
+#' `c_taxa`, `d_taxa`, `log2_or`, `p_val`, `q_val`.
+#' @noRd
+connectivity_enrichment <- function(family_pairs, outside_pairs) {
+  n_fam_taxa <- length(unique(family_pairs$taxon))
+  n_out_taxa <- length(unique(outside_pairs$taxon))
+  fam <- family_pairs |>
+    tidytable::summarize(
+      a_taxa = tidytable::n_distinct(taxon),
+      .by = connectivity_layer
+    )
+  out <- outside_pairs |>
+    tidytable::filter(connectivity_layer %in% fam$connectivity_layer) |>
+    tidytable::summarize(
+      b_taxa = tidytable::n_distinct(taxon),
+      .by = connectivity_layer
+    )
+  fam |>
+    tidytable::left_join(out, by = "connectivity_layer") |>
+    tidytable::mutate(
+      b_taxa = tidytable::replace_na(b_taxa, 0L),
+      c_taxa = n_fam_taxa - a_taxa,
+      d_taxa = n_out_taxa - b_taxa,
+      log2_or = log2(
+        ((a_taxa + 0.5) * (d_taxa + 0.5)) / ((b_taxa + 0.5) * (c_taxa + 0.5))
+      ),
+      p_val = stats::phyper(
+        q = a_taxa - 1L,
+        m = a_taxa + b_taxa,
+        n = c_taxa + d_taxa,
+        k = n_fam_taxa,
+        lower.tail = FALSE
+      ),
+      q_val = stats::p.adjust(p_val, method = "BH")
+    ) |>
+    as.data.frame()
 }

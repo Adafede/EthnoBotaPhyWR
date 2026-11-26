@@ -122,6 +122,9 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     get_compounds_wd = function(taxon_qid) mock_compounds,
     get_uses_wd = function(taxon_qid) mock_uses,
     get_lotus_wd = function() mock_lotus,
+    fetch_otl_induced_subtree = function(ids_int, timeout = 30L) {
+      list(ids_clean = ids_int, broken = character())
+    },
     get_trees_cached = function(ott_ids, df_counted, taxon_name, cache_dir) {
       tips <- df_counted$taxon_name
       tr <- ape::stree(length(tips), type = "star")

@@ -22,7 +22,9 @@ SMILES string.
 }
 \details{
 Queries the NPClassifier API via a pooled \code{curl} handle and parses the JSON
-payload. If an API call fails, \code{NA} values are returned for that entry.
+payload. Only the first pathway, superclass, and class of each result are
+kept. If an API call fails, that entry has \code{NA} values and a single warning
+reports the number of failures.
 }
 \section{EDAM}{
 

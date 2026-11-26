@@ -194,15 +194,9 @@ calculate_branches_values <- function(
     }
     tr_cal <- tr
     if (is.null(tr_cal$edge.length) && n_tips >= 2L) {
-      tr_cal <- tryCatch(
-        ape::compute.brlen(tr_cal, method = "Grafen", power = 1),
-        error = function(e) tr_cal
-      )
+      tr_cal <- ape::compute.brlen(tr_cal, method = "Grafen", power = 1)
     }
-    tr_post <- tryCatch(
-      ape::reorder.phylo(tr_cal, "postorder"),
-      error = function(e) tr_cal
-    )
+    tr_post <- ape::reorder.phylo(tr_cal, "postorder")
     edges <- tr_post$edge
     elen <- if (!is.null(tr_post$edge.length)) {
       pmax(1e-4, as.numeric(tr_post$edge.length))
@@ -277,100 +271,97 @@ calculate_branches_values <- function(
       length(fin_idx) >= 4L &&
       stats::sd(log1p(pmax(0, tip_val_vec[fin_idx]))) > 0
   ) {
-    phylo_signal <- tryCatch(
-      {
-        tr_sig <- tree
-        if (is.null(tr_sig$edge.length)) {
-          tr_sig <- ape::compute.brlen(tr_sig, method = "Grafen", power = 1)
-        }
-        if (length(fin_idx) < n_tips) {
-          tr_sig <- ape::keep.tip(tr_sig, fin_idx)
-        }
-        tr_sig$edge.length <- pmax(1e-8, as.numeric(tr_sig$edge.length))
-        # Clamp existing branch lengths before multi2di so resolved polytomy edges stay 0
-        tr_bin <- ape::multi2di(tr_sig, random = FALSE)
-        tip_idx_orig <- match(tr_bin$tip.label, tree$tip.label)
-        x_sig <- stats::setNames(
-          log1p(pmax(0, tip_val_vec[tip_idx_orig])),
-          tr_bin$tip.label
-        )
-        n_s <- length(x_sig)
-        pic_obs <- ape::pic(x_sig, tr_bin)
-        mse_obs <- mean(pic_obs^2)
+    phylo_signal <- local({
+      tr_sig <- tree
+      if (is.null(tr_sig$edge.length)) {
+        tr_sig <- ape::compute.brlen(tr_sig, method = "Grafen", power = 1)
+      }
+      if (length(fin_idx) < n_tips) {
+        tr_sig <- ape::keep.tip(tr_sig, fin_idx)
+      }
+      tr_sig$edge.length <- pmax(1e-8, as.numeric(tr_sig$edge.length))
+      # Clamp existing branch lengths before multi2di so resolved polytomy edges stay 0
+      tr_bin <- ape::multi2di(tr_sig, random = FALSE)
+      tip_idx_orig <- match(tr_bin$tip.label, tree$tip.label)
+      x_sig <- stats::setNames(
+        log1p(pmax(0, tip_val_vec[tip_idx_orig])),
+        tr_bin$tip.label
+      )
+      n_s <- length(x_sig)
+      pic_obs <- ape::pic(x_sig, tr_bin)
+      mse_obs <- mean(pic_obs^2)
 
-        tr_p <- ape::reorder.phylo(tr_bin, "postorder")
-        e_mat <- tr_p$edge
-        mu_d <- c(unname(x_sig), rep(NA_real_, tr_p$Nnode))
-        var_d <- numeric(length(mu_d))
-        for (u in unique(e_mat[, 1L], fromLast = TRUE)) {
-          e_idx <- which(e_mat[, 1L] == u)
-          ch <- e_mat[e_idx, 2L]
-          v_ch <- tr_p$edge.length[e_idx] + var_d[ch]
-          z <- v_ch <= 1e-12
-          if (any(z)) {
-            mu_d[u] <- mean(mu_d[ch[z]])
-            var_d[u] <- 0
-          } else {
-            w_ch <- 1 / v_ch
-            mu_d[u] <- sum(w_ch * mu_d[ch]) / sum(w_ch)
-            var_d[u] <- 1 / sum(w_ch)
+      tr_p <- ape::reorder.phylo(tr_bin, "postorder")
+      e_mat <- tr_p$edge
+      mu_d <- c(unname(x_sig), rep(NA_real_, tr_p$Nnode))
+      var_d <- numeric(length(mu_d))
+      for (u in unique(e_mat[, 1L], fromLast = TRUE)) {
+        e_idx <- which(e_mat[, 1L] == u)
+        ch <- e_mat[e_idx, 2L]
+        v_ch <- tr_p$edge.length[e_idx] + var_d[ch]
+        z <- v_ch <= 1e-12
+        if (any(z)) {
+          mu_d[u] <- mean(mu_d[ch[z]])
+          var_d[u] <- 0
+        } else {
+          w_ch <- 1 / v_ch
+          mu_d[u] <- sum(w_ch * mu_d[ch]) / sum(w_ch)
+          var_d[u] <- 1 / sum(w_ch)
+        }
+      }
+      root_id <- n_s + 1L
+      a_hat <- mu_d[root_id]
+      one_cinv_one <- 1 / var_d[root_id]
+      tr_c <- sum(ape::node.depth.edgelength(tr_bin)[seq_len(n_s)])
+      mse0 <- sum((x_sig - a_hat)^2) / (n_s - 1L)
+      s_factor <- (tr_c - n_s / one_cinv_one) / (n_s - 1L)
+      k_stat <- if (
+        is.finite(mse_obs) &&
+          mse_obs > 0 &&
+          is.finite(s_factor) &&
+          s_factor > 0
+      ) {
+        (mse0 / mse_obs) / s_factor
+      } else {
+        NA_real_
+      }
+
+      has_seed <- exists(
+        ".Random.seed",
+        envir = globalenv(),
+        inherits = FALSE
+      )
+      old_seed <- if (has_seed) {
+        get(".Random.seed", envir = globalenv(), inherits = FALSE)
+      } else {
+        NULL
+      }
+      on.exit(
+        {
+          if (has_seed) {
+            assign(".Random.seed", old_seed, envir = globalenv())
+          } else if (
+            exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+          ) {
+            rm(".Random.seed", envir = globalenv())
           }
-        }
-        root_id <- n_s + 1L
-        a_hat <- mu_d[root_id]
-        one_cinv_one <- 1 / var_d[root_id]
-        tr_c <- sum(ape::node.depth.edgelength(tr_bin)[seq_len(n_s)])
-        mse0 <- sum((x_sig - a_hat)^2) / (n_s - 1L)
-        s_factor <- (tr_c - n_s / one_cinv_one) / (n_s - 1L)
-        k_stat <- if (
-          is.finite(mse_obs) &&
-            mse_obs > 0 &&
-            is.finite(s_factor) &&
-            s_factor > 0
-        ) {
-          (mse0 / mse_obs) / s_factor
-        } else {
-          NA_real_
-        }
-
-        has_seed <- exists(
-          ".Random.seed",
-          envir = globalenv(),
-          inherits = FALSE
-        )
-        old_seed <- if (has_seed) {
-          get(".Random.seed", envir = globalenv(), inherits = FALSE)
-        } else {
-          NULL
-        }
-        on.exit(
-          {
-            if (has_seed) {
-              assign(".Random.seed", old_seed, envir = globalenv())
-            } else if (
-              exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-            ) {
-              rm(".Random.seed", envir = globalenv())
-            }
-          },
-          add = TRUE
-        )
-        set.seed(42L)
-        n_perm <- 199L
-        mse_perm <- replicate(n_perm, {
-          x_p <- sample(x_sig)
-          names(x_p) <- tr_bin$tip.label
-          mean(ape::pic(x_p, tr_bin)^2, na.rm = TRUE)
-        })
-        p_sig <- (sum(mse_perm <= mse_obs, na.rm = TRUE) + 1) / (n_perm + 1)
-        list(
-          K = as.numeric(k_stat),
-          p_val = as.numeric(p_sig),
-          n_contrasts = length(pic_obs)
-        )
-      },
-      error = function(e) phylo_signal
-    )
+        },
+        add = TRUE
+      )
+      set.seed(42L)
+      n_perm <- 199L
+      mse_perm <- replicate(n_perm, {
+        x_p <- sample(x_sig)
+        names(x_p) <- tr_bin$tip.label
+        mean(ape::pic(x_p, tr_bin)^2, na.rm = TRUE)
+      })
+      p_sig <- (sum(mse_perm <= mse_obs, na.rm = TRUE) + 1) / (n_perm + 1)
+      list(
+        K = as.numeric(k_stat),
+        p_val = as.numeric(p_sig),
+        n_contrasts = length(pic_obs)
+      )
+    })
   }
 
   all_nodes <- seq_len(total_nodes)

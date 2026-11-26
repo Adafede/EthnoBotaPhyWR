@@ -20,6 +20,7 @@ Clade
 Colour
 Dai
 Daróczi
+Dendrobium
 Dervieux
 Dowle
 Ethnobota
@@ -53,6 +54,7 @@ MRCA
 Michonneau
 NDJSON
 NPClassifier
+Nervilia
 Newick
 ORCID
 OTT
@@ -150,6 +152,7 @@ rmarkdown
 rollup
 rotl
 smallcaps
+stereoisomers
 subtaxa
 testthat
 tidytable

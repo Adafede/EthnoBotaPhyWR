@@ -85,6 +85,18 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
       stringsAsFactors = FALSE
     )
   )
+  # Stereoisomer of QC1 (same connectivity layer IKONE) in another species of
+  # the same genus: one connectivity layer at genus level
+  mock_compounds <- rbind(
+    mock_compounds,
+    data.frame(
+      compound = "QC6",
+      compound_smiles_canonical = "CCO",
+      compound_inchikey = "IKONE-1111-01",
+      taxon = "Q12",
+      stringsAsFactors = FALSE
+    )
+  )
 
   mock_uses <- data.frame(
     taxon = c("Q11", "Q13", "Q21"),
@@ -175,6 +187,11 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   )
 
   cnt_df <- res$df_taxa_ethno_counted
+  # GenAlpha: QC1, QC2, QC6 are three compounds but two connectivity layers
+  expect_identical(
+    cnt_df$compounds_count[cnt_df$taxon_name == "GenAlpha"],
+    2L
+  )
   # GenBeta had only blank/unclassified compound ("") -> diversity must be 0
   expect_equal(cnt_df$shannon_diversity[cnt_df$taxon_name == "GenBeta"], 0)
   expect_equal(cnt_df$hill_q1[cnt_df$taxon_name == "GenBeta"], 0)

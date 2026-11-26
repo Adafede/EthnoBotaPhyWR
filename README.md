@@ -29,7 +29,7 @@ The package exports a single pipeline entry point alongside curated
 - `orchids_compounds` (3,055 rows), `orchids_compound_classes` (1,574
   rows), and `orchids_ethnobotanical` (419 rows) are curated plain
   `data.frame` objects for *Orchidaceae*.
-- `trees_dec344ba7ea88a268b3feac0403844a3` and
+- `trees_e1a66036902ac8626e2d3ab82784e768` and
   `trees_9f61da756dff1e09426c110eefce3824` store precomputed Open Tree
   of Life `phylo` caches for the bundled *Orchidaceae* run.
 - `system.file("extdata", "itol", package = "EthnoBotaPhyWR")` provides

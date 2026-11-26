@@ -1753,7 +1753,7 @@ export_itol_files <- function(
   ethno_lines <- c(
     "DATASET_GRADIENT",
     "SEPARATOR TAB",
-    "DATASET_LABEL\tEthnobotanical species (log10)",
+    "DATASET_LABEL\tlog10(1 + ethnobotanical species)",
     "COLOR\t#148F77",
     "COLOR_MIN\t#001959",
     "COLOR_MAX\t#E68653",

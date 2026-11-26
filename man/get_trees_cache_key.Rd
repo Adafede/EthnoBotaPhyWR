@@ -2,7 +2,7 @@
 % Please edit documentation in R/get_trees.R
 \name{get_trees_cache_key}
 \alias{get_trees_cache_key}
-\title{Get trees}
+\title{Tree cache key}
 \usage{
 get_trees_cache_key(ott_ids, df_counted, taxon_name)
 }

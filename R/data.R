@@ -6,8 +6,8 @@
 #'
 #' @format A data.frame with 3055 rows and 10 columns:
 #' \describe{
-#'   \item{taxon}{Wikidata QID (Q-identifier) for the species}
-#'   \item{taxon_name}{Scientific name of the species}
+#'   \item{taxon}{Wikidata QID of the taxon (genus, species, or variety)}
+#'   \item{taxon_name}{Scientific name of the taxon}
 #'   \item{compound}{Wikidata QID for the chemical compound}
 #'   \item{compound_smiles_canonical}{Canonical SMILES representation}
 #'   \item{compound_inchikey}{InChIKey chemical identifier}

@@ -1,4 +1,4 @@
-#' @title Get trees
+#' @title Tree cache key
 #'
 #' @description
 #' Builds a deterministic cache key from OTT IDs, a counted data frame, and a

@@ -200,6 +200,13 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   expect_true(any(startsWith(mb_lines, "GenAlpha_two\t")))
   expect_true(any(startsWith(mb_lines, "GenGamma_one\t")))
 
+  # Gradient values are log10(1 + n); the label must say so
+  eb_lines <- readLines(
+    file.path(itol_dir, "Testaceae_phyto_species_itol_ethnobotany.txt")
+  )
+  expect_true("DATASET_LABEL\tlog10(1 + ethnobotanical species)" %in% eb_lines)
+  expect_true("GenAlpha_one\t0.3010" %in% eb_lines)
+
   expect_true(file.exists(file.path(out_dir, "full.svg")))
   expect_true(file.exists(file.path(out_dir, "full.pdf")))
   expect_gt(file.info(file.path(out_dir, "full.pdf"))$size, 0)

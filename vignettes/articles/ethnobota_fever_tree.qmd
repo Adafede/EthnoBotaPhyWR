@@ -315,8 +315,8 @@ Life)](https://itol.embl.de):
    file.
 2. Open the uploaded tree and **drag and drop** its three companion `.txt` files
    directly onto the iTOL tree canvas:
-   - `*_itol_ethnobotany.txt` (`DATASET_GRADIENT` --- $\log_{10}$ ethnobotanical
-     species richness)
+   - `*_itol_ethnobotany.txt` (`DATASET_GRADIENT` --- $\log_{10}(1 + n)$ of
+     the ethnobotanical species count $n$)
    - `*_itol_species_richness.txt` (`DATASET_SIMPLEBAR` --- total known species
      per taxon)
    - `*_itol_compounds_multibar.txt` (`DATASET_MULTIBAR` --- stacked compound

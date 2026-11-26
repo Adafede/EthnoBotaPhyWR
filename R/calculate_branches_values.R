@@ -17,15 +17,29 @@
 #' column for the variable of interest.
 #' @param variable Character. Name of the column in `df` to use for tip values.
 #' @param name Character. Name for the output column in the result.
-#' @param method Character. Either `"mean"` (default, unweighted/tip-weighted
-#' descendant mean for backward compatibility) or `"phylo"` (Felsenstein pruning
-#' ML ancestral state reconstruction on Grafen branch lengths).
+#' @param method Character. Source of the branch value: `"mean"` (default,
+#' `tip_weight`-weighted mean of descendant tip values) or `"phylo"`
+#' (Brownian-motion ML ancestral states by two-pass Felsenstein pruning on the
+#' tree's branch lengths, or Grafen branch lengths with `power = 1` when the
+#' tree has none). Terminal branches of tips with `tip_weight` `w` have length
+#' `b / w`.
 #'
 #' @return A `data.frame` with `parent`, `node`, `label`, `count`, `phylo_asr`,
 #' `eb_rate`, `hot_node_pval`, `hot_node_qval`, `is_hot_node`, `is_tip`,
-#' `parent_count`, and the calculated branch value (named by `name`), with
-#' attribute `phylo_signal` containing `K` (Blomberg's K), `p_val` (tip-shuffle
-#' permutation p-value), and `n_contrasts`.
+#' `parent_count`, and the branch value (named by `name`): the node value for
+#' tips and the mean of node and parent values for internal nodes. Attribute
+#' `phylo_signal` holds Blomberg et al. (2003, \doi{10.1111/j.0014-3820.2003.tb00285.x})
+#' `K` of `log1p(variable)` on the finite tips (polytomies resolved with
+#' zero-length branches), `p_val` (one-sided permutation p-value of the
+#' contrast mean square from 199 tip shuffles with seed 42; the caller's RNG
+#' state is restored), and `n_contrasts`. `eb_rate` is the
+#' `eb_beta_binomial_rate()` posterior with `variable` as successes and
+#' `species_count` as trials, propagated to internal nodes with the `"phylo"`
+#' reconstruction. `hot_node_pval` is the hypergeometric upper tail of
+#' successes within each clade (species pool when any `species_count > 1`,
+#' otherwise tips with `variable > 0`); `hot_node_qval` is its
+#' Benjamini-Hochberg adjustment over internal nodes, and `is_hot_node` is
+#' `hot_node_qval < 0.05`.
 #'
 #' @section EDAM:
 #' - Topic: `http://edamontology.org/topic_3293` (Phylogenetics)

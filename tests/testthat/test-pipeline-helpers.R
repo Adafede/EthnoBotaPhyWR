@@ -107,3 +107,37 @@ test_that("connectivity enrichment equals one-sided Fisher test over all family 
   )
   expect_equal(res$q_val, stats::p.adjust(res$p_val, method = "BH"))
 })
+
+test_that("connectivity collapsing and exemplar candidates ignore row order", {
+  collapse <- pkg_internal("collapse_to_connectivity")
+  candidates <- pkg_internal("exemplar_candidates")
+  cpd <- data.frame(
+    compound = c("Q3", "Q1", "Q2", "Q4"),
+    compound_smiles_canonical = c("C[C@H]O", "C[C@@H]O", "CC=O", "CCN"),
+    compound_inchikey = c(
+      "AAAA-ZZZ-N",
+      "AAAA-BBB-N",
+      "CCCC-AAA-N",
+      "DDDD-AAA-N"
+    ),
+    taxon = c("T1", "T1", "T1", "T2")
+  )
+  ref <- collapse(cpd)
+  for (i in 1:5) {
+    perm <- collapse(cpd[sample(nrow(cpd)), ])
+    expect_identical(perm, ref)
+  }
+  expect_identical(
+    ref$compound_inchikey[ref$connectivity_layer == "AAAA"],
+    "AAAA-BBB-N"
+  )
+
+  spe <- data.frame(
+    generic_epithet = c("G", "G", "G", "H", "H"),
+    taxon = c("S1", "S2", "S3", "S4", "S5"),
+    taxon_id_ott = c("30", "10", "20", NA, "5")
+  )
+  ref_c <- candidates(spe, n = 2L)
+  expect_identical(ref_c$taxon_id_ott, c("10", "20", "5"))
+  expect_identical(candidates(spe[5:1, ], n = 2L), ref_c)
+})

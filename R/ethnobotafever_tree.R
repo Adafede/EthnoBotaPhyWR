@@ -241,14 +241,6 @@ ethnobotafever_tree <- function(
     merged
   }
 
-  add_connectivity <- function(df) {
-    df |>
-      tidytable::mutate(
-        connectivity_layer = sub("-.*", "", compound_inchikey)
-      ) |>
-      tidytable::distinct(taxon, connectivity_layer, .keep_all = TRUE)
-  }
-
   blank_to_na <- function(v) {
     v <- trimws(as.character(v))
     v[!nzchar(v)] <- NA_character_
@@ -449,10 +441,10 @@ ethnobotafever_tree <- function(
     " unique chemical compounds"
   )
 
-  taxa_compounds <- add_connectivity(taxa_compounds_tot)
+  taxa_compounds <- collapse_to_connectivity(taxa_compounds_tot)
   example_family_taxa_compounds <- lapply(
     example_family_compounds_wd,
-    add_connectivity
+    collapse_to_connectivity
   )
 
   n_connectivities <- taxa_compounds |>
@@ -473,7 +465,7 @@ ethnobotafever_tree <- function(
   }
 
   lotus_compounds <- get_lotus_wd() |>
-    add_connectivity()
+    collapse_to_connectivity()
   logger::log_info(
     "And ",
     lotus_compounds |> tidytable::distinct(connectivity_layer) |> nrow(),
@@ -889,11 +881,7 @@ ethnobotafever_tree <- function(
     )
 
   resolve_exemplar_otts <- function(spe_df) {
-    cand <- data.table::as.data.table(spe_df)[
-      !is.na(taxon_id_ott),
-      utils::head(.SD, 4L),
-      by = generic_epithet
-    ]
+    cand <- data.table::as.data.table(exemplar_candidates(spe_df, n = 4L))
     if (nrow(cand) == 0L) {
       return(data.frame(
         taxon_name = character(0),
@@ -1177,4 +1165,59 @@ connectivity_enrichment <- function(family_pairs, outside_pairs) {
       q_val = stats::p.adjust(p_val, method = "BH")
     ) |>
     as.data.frame()
+}
+
+#' Collapse compound-taxon pairs to connectivity layers
+#'
+#' Adds `connectivity_layer` (first InChIKey block, constitution without
+#' stereochemistry, isotopes, or protonation) and keeps one row per
+#' `taxon` x `connectivity_layer`: the row with the lexicographically smallest
+#' `compound_inchikey`, then `compound`, so the result does not depend on input
+#' row order.
+#'
+#' @param df Data frame with `compound`, `compound_inchikey`, and `taxon`.
+#'
+#' @return `df` with `connectivity_layer`, one row per taxon and layer.
+#' @noRd
+collapse_to_connectivity <- function(df) {
+  df |>
+    tidytable::mutate(
+      connectivity_layer = sub("-.*", "", compound_inchikey)
+    ) |>
+    tidytable::arrange(
+      taxon,
+      connectivity_layer,
+      compound_inchikey,
+      compound
+    ) |>
+    tidytable::distinct(taxon, connectivity_layer, .keep_all = TRUE)
+}
+
+#' Exemplar species candidates per genus
+#'
+#' Species with an OTT ID, at most `n` per genus, taken in increasing numeric
+#' OTT ID order so the selection does not depend on input row order.
+#'
+#' @param spe_df Data frame with `generic_epithet` and `taxon_id_ott`.
+#' @param n Integer. Candidates per genus.
+#'
+#' @return Data frame of candidate rows ordered by genus and OTT ID.
+#' @noRd
+exemplar_candidates <- function(spe_df, n) {
+  spe_df <- as.data.frame(spe_df)
+  spe_df <- spe_df[!is.na(spe_df$taxon_id_ott), , drop = FALSE]
+  spe_df <- spe_df[
+    order(spe_df$generic_epithet, as.integer(spe_df$taxon_id_ott)),
+    ,
+    drop = FALSE
+  ]
+  keep <- stats::ave(
+    seq_len(nrow(spe_df)),
+    spe_df$generic_epithet,
+    FUN = seq_along
+  ) <=
+    n
+  out <- spe_df[keep, , drop = FALSE]
+  rownames(out) <- NULL
+  out
 }

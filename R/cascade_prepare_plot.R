@@ -116,7 +116,7 @@ prepare_plot <- function(dataframe, organism = "species") {
     tidytable::arrange(group) |>
     tidytable::mutate(idz = paste(group, subgroup))
 
-  quickfix <- samples |>
+  uncolored <- samples |>
     tidytable::filter(is.na(color)) |>
     tidytable::group_by(group, subgroup) |>
     tidytable::mutate(subsub = tidytable::cur_group_id()) |>
@@ -126,7 +126,7 @@ prepare_plot <- function(dataframe, organism = "species") {
 
   samples <- tidytable::bind_rows(
     samples |> tidytable::filter(!is.na(color)),
-    quickfix
+    uncolored
   )
 
   samples$ids <- fct_reorder2_base(

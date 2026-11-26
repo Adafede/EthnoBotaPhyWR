@@ -145,7 +145,9 @@ calculate_branches_values <- function(
     numeric(1L)
   )
 
-  # Clade-level hypergeometric "hot node" enrichment (Saslis-Lagoudakis et al.)
+  # Hot nodes: clade enrichment as in Saslis-Lagoudakis et al. (2012),
+  # doi:10.1073/pnas.1202242109, with an exact hypergeometric tail in place of
+  # Phylocom nodesig randomization
   use_species_pool <- any(tip_sp_vec > 1, na.rm = TRUE)
   total_active <- if (use_species_pool) {
     sum(pmax(0, round(tip_val_vec[valid_tips])), na.rm = TRUE)
@@ -199,7 +201,6 @@ calculate_branches_values <- function(
     numeric(0L)
   }
 
-  # Two-pass Felsenstein pruning / belief-propagation ASR on Grafen branch lengths
   felsenstein_asr <- function(tr, tip_x, tip_w) {
     out <- rep(NA_real_, total_nodes)
     out[seq_len(n_tips)] <- tip_x
@@ -277,7 +278,6 @@ calculate_branches_values <- function(
   asr_vals <- felsenstein_asr(tree, tip_val_vec, tip_w_vec)
   eb_asr_vals <- felsenstein_asr(tree, tip_eb_vec, tip_w_vec)
 
-  # Exact Blomberg et al. (2003) K via independent contrasts and postorder GLS
   phylo_signal <- list(K = NA_real_, p_val = NA_real_, n_contrasts = 0L)
   fin_idx <- which(is.finite(tip_val_vec))
   if (

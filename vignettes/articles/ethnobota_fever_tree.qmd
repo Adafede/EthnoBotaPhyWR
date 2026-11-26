@@ -74,9 +74,6 @@ pronounced "Ethnobota Fever".
 #| label: imports
 #| include: false
 
-## No need to source colors.R from cascade — the functions and
-## color palettes are now vendored as internal functions in
-## R/cascade_*.R (see DESCRIPTION for rationale).
 library(EthnoBotaPhyWR)
 ```
 
@@ -87,9 +84,8 @@ the *phytochemistry* of a given taxonomic family. The data collected originate
 from [Wikidata](https://www.wikidata.org/wiki/Wikidata:Main_Page), the free
 knowledge base that anyone can edit.
 
-At the moment, this vignette supports adding your own data and combine them with
-the ones available on Wikidata to see the results. Ideally, you should share
-these precious data.
+Local tables can be merged with the Wikidata records; the log reports how many
+local taxa are missing from Wikidata so they can be contributed there.
 
 ### Pipeline overview
 

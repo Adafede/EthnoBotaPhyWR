@@ -10,11 +10,11 @@
 2. **Chemical Taxonomy** (`get_npclassifier_taxonomy.R`):
    - Queries GNPS2 NPClassifier (`/classify`) using `curl::curl_escape()`. Returns a 1-element list holding a 5-column `data.frame` (`query`, `pathway`, `superclass`, `class`, `glycoside`).
 3. **Tree Building & Caching** (`get_trees.R`):
-   - `get_trees()` queries Open Tree of Life `induced_subtree` in batch, substitutes `exemplar_ott_id` for paraphyletic genera, matches tips by `_ott<ID>`, and grafts unplaced taxa at their congeneric MRCA.
+   - `get_trees()` queries Open Tree of Life `induced_subtree` in batch, substitutes `exemplar_ott_id` for paraphyletic genera (lowest-OTT-ID species per genus), and matches tips by `_ott<ID>`. Taxa absent from the induced subtree are returned in `taxa_not_in_tree`, not grafted. A failed OTL query yields a star tree flagged `attr(, "otl_failed")`, which `get_trees_cached()` does not write to disk.
    - `get_trees_cache_key()` computes `"tree-v2"` MD5 over sorted OTT IDs plus `df_counted` (`taxon_id_ott`, `taxon_name`, `compounds_count`, `ethnobotanical_count`, `exemplar_ott_id`), reading/writing `data/trees_<hash>.rda`.
    - Changing `df_counted` counts (genus or species) changes the MD5 hash: regenerate `data/trees_*.rda`, `git rm` superseded `.rda`/`.Rd` files, update `R/data.R`, and run `roxygen2::roxygenise()`.
 4. **Comparative Methods, Visualization & Exports** (`calculate_branches_values.R`, `cascade_prepare_hierarchy.R`, `cascade_prepare_plot.R`, `plot_trees.R`):
-   - `calculate_branches_values()` computes `phylo_asr` (two-pass Felsenstein pruning on Grafen branch lengths), `eb_rate` (Empirical Bayes Beta-Binomial shrinkage), `hot_node_pval`/`hot_node_qval` (clade hypergeometric BH FDR), and exact analytical Blomberg's `K` (`compute_blombergs_k()`).
+   - `calculate_branches_values()` computes `phylo_asr` (two-pass Felsenstein pruning on Grafen branch lengths), `eb_rate` (`eb_beta_binomial_rate()`, shared with the genus-level `ethnobotanical_rate_eb`; `species_count = 0` means no observation and yields the prior mean), `hot_node_pval`/`hot_node_qval` (clade hypergeometric BH FDR), and exact analytical Blomberg's `K` (`compute_blombergs_k()`).
    - `ethnobotafever_tree()` renders `.svg`/`.pdf`/interactive `.html` bundles via `plot_trees()` and writes 12 Newick/iTOL v6 files (`*_full_genera`, `*_phyto_genera`, `*_phyto_species`).
 
 ## Nine Verified Pitfalls

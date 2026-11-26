@@ -12,6 +12,19 @@
 
 ## Fixes and improvements
 
+- Empirical Bayes rates (`ethnobotanical_rate_eb`, tree `eb_rate`) treated
+  taxa with `species_count = 0` as one observed species without use; they now
+  receive the prior mean, and the hot-node species pool no longer adds a
+  species per tip. For *Orchidaceae*, 455 genera change from 0.00916 to 0.0186.
+- A failed Open Tree of Life request no longer writes its star-tree fallback
+  to the tree cache.
+- The family-vs-LOTUS connectivity enrichment counts carriers over all family
+  taxa, matching the family total.
+- Representative compounds per connectivity layer and exemplar species per
+  genus no longer depend on SPARQL row order.
+- NPClassifier and exemplar-lookup failures are reported as warnings.
+- iTOL ethnobotany gradients are labeled `log10(1 + ethnobotanical species)`,
+  matching their values.
 - Replaced permutation-MSE Blomberg's $K$ heuristic and missing-tip zero
   imputation in internal `calculate_branches_values()` with exact analytical
   PIC/GLS Blomberg's $K$ restricted to finite tips, preserving `.Random.seed`

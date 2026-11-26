@@ -109,7 +109,8 @@ get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
 #' @param cache_dir Character. Directory used for persistent on-disk `.rda`
 #' caching (for example `data-raw`).
 #'
-#' @return The cached or newly built tree result list.
+#' @return The cached or newly built tree result list. Results built from the
+#' star-tree fallback (attribute `otl_failed`) are returned but not cached.
 #'
 #' @section EDAM:
 #' - Topic: `http://edamontology.org/topic_3293` (Phylogenetics)
@@ -145,6 +146,13 @@ get_trees_cached <- function(ott_ids, df_counted, taxon_name, cache_dir) {
     df_counted = df_counted,
     taxon_name = taxon_name
   )
+  if (isTRUE(attr(result, "otl_failed"))) {
+    logger::log_warn(
+      "Open Tree of Life query failed; star-tree result not cached to ",
+      cache_file
+    )
+    return(result)
+  }
   cache_env <- list2env(
     stats::setNames(list(result), cache_object_name),
     parent = emptyenv()
@@ -215,7 +223,9 @@ fetch_otl_induced_subtree <- function(ids_int, timeout = 30L) {
 #' requests.
 #'
 #' @return A list with the taxa missing from the full tree, the full tree
-#' object, and the phytochemical tree object.
+#' object, and the phytochemical tree object. When an Open Tree of Life query
+#' fails, the affected tree is a star tree and the list carries
+#' `attr(, "otl_failed") = TRUE`.
 #'
 #' @section EDAM:
 #' - Topic: `http://edamontology.org/topic_3293` (Phylogenetics)
@@ -271,6 +281,8 @@ get_trees <- function(ott_ids, df_counted, taxon_name, batch_delay = 0.2) {
   }
 
   ott_ids_normalized <- normalize_ott_ids(ott_ids)
+  otl_state <- new.env(parent = emptyenv())
+  otl_state$failed <- FALSE
 
   if (all(is.na(ott_ids_normalized))) {
     tree_taxa_full <- build_placeholder_tree(character(), df_counted)
@@ -427,6 +439,7 @@ get_trees <- function(ott_ids, df_counted, taxon_name, batch_delay = 0.2) {
         "Failed to build tree from OTT IDs; ",
         "falling back to a star tree containing all requested IDs."
       )
+      otl_state$failed <- TRUE
       return(build_placeholder_tree(ott_ids_subset, df_counted))
     }
 
@@ -490,9 +503,13 @@ get_trees <- function(ott_ids, df_counted, taxon_name, batch_delay = 0.2) {
     tree_tip_labels_full
   taxa_not_in_tree <- format_orphan_taxa(!in_tree_tips & phyto_mask)
 
-  list(
+  result <- list(
     taxa_not_in_tree = taxa_not_in_tree,
     tree_taxa_full = tree_taxa_full,
     tree_taxa_phyto = tree_taxa_phyto
   )
+  if (otl_state$failed) {
+    attr(result, "otl_failed") <- TRUE
+  }
+  result
 }

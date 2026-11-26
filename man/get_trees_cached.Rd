@@ -19,7 +19,8 @@ key.}
 caching (for example \code{data-raw}).}
 }
 \value{
-The cached or newly built tree result list.
+The cached or newly built tree result list. Results built from the
+star-tree fallback (attribute \code{otl_failed}) are returned but not cached.
 }
 \description{
 Returns a cached tree result when available, otherwise builds and serializes

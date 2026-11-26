@@ -107,3 +107,33 @@ test_that("get_trees validates inputs and maps mocked OTL subtrees with exemplar
   # GenusB had phyto signal (compounds_count == 1) and was missing from Newick
   expect_identical(res$taxa_not_in_tree$taxon_name, "GenusB")
 })
+
+test_that("get_trees_cached does not persist star-tree fallbacks", {
+  cached_fn <- pkg_internal("get_trees_cached")
+  get_tr <- pkg_internal("get_trees")
+  cache_dir <- tempfile("tree_cache_")
+  on.exit(unlink(cache_dir, recursive = TRUE), add = TRUE)
+
+  df <- data.frame(
+    taxon_name = c("GenusA", "GenusB", "GenusC"),
+    taxon_id_ott = c("10", "20", "30"),
+    compounds_count = c(3L, 1L, 0L),
+    ethnobotanical_count = c(0L, 2L, 1L),
+    stringsAsFactors = FALSE
+  )
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) stop("network down"),
+    .package = "curl"
+  )
+  testthat::local_mocked_bindings(
+    tol_induced_subtree = function(...) stop("network down"),
+    .package = "rotl"
+  )
+
+  res <- suppressWarnings(get_tr(c(10L, 20L, 30L), df, "Fam"))
+  expect_true(isTRUE(attr(res, "otl_failed")))
+  expect_identical(ape::Nnode(res$tree_taxa_full), 1L)
+
+  suppressWarnings(cached_fn(c(10L, 20L, 30L), df, "Fam", cache_dir))
+  expect_length(list.files(cache_dir, pattern = "\\.rda$"), 0L)
+})

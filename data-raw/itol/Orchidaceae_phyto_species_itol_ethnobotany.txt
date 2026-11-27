@@ -61,7 +61,6 @@ Calanthe_clavata	0.3010
 Dendrobium_linawianum	0.3010
 Pleione_hookeriana	0.3010
 Eulophia_herbacea	0.3010
-Nervilia_fordii	0.3010
 Habenaria_ciliolaris	0.3010
 Calanthe_alismifolia	0.3010
 Calanthe_alpina	0.3010
@@ -181,7 +180,6 @@ Habenaria_roxburghii	0.3010
 Peristylus_lawii	0.3010
 Habenaria_petalodes	0.0000
 Liparis_nakaharae	0.0000
-Nervilia_macroglossa	0.3010
 Cypripedium_calceolus	0.3010
 Dendrobium_xantholeucum	0.0000
 Orchis_mascula	0.3010
@@ -228,7 +226,6 @@ Calanthe_masuca	0.3010
 Cymbidium_ensifolium	0.3010
 Vanilla_griffithii	0.3010
 Bulbophyllum_pumilum	0.3010
-Nervilia_aragoana	0.3010
 Cypripedium_parviflorum	0.3010
 Coelogyne_cristata	0.3010
 Cymbidium_hookerianum	0.3010
@@ -259,7 +256,6 @@ Bulbophyllum_pectinatum	0.3010
 Coelogyne_sanderae	0.3010
 Habenaria_rhodocheila	0.3010
 Bulbophyllum_japonicum	0.3010
-Nervilia_plicata	0.3010
 Orchis_palustris	0.3010
 Dendrobium_pendulum	0.3010
 Dendrobium_polyanthum	0.3010

@@ -6,8 +6,8 @@
 - Bundles curated *Orchidaceae* datasets (`orchids_compounds`,
   `orchids_compound_classes`, `orchids_ethnobotanical`) as plain
   `data.frame` objects alongside precomputed tree caches
-  (`trees_e1a66036902ac8626e2d3ab82784e768`,
-  `trees_9f61da756dff1e09426c110eefce3824`) and iTOL v6 exports in
+  (`trees_cbf1dc616d74ddce64fe477ad5643eb8`,
+  `trees_ea286a4c532492ec3f77674a13985b38`) and iTOL v6 exports in
   `inst/extdata/itol/`.
 
 ## Fixes and improvements
@@ -19,9 +19,20 @@
 - Genus `compounds_count` counts distinct InChIKey connectivity layers, as
   species-level counts already did, instead of distinct compound QIDs. For
   *Orchidaceae*, 6 genera change (*Dendrobium* 559 to 529); *Nervilia* (50 to
-  46) no longer meets `n_compounds_count_min = 50` and its 4 species leave the
-  species-level outputs. The genus tree cache is renamed
-  `trees_e1a66036902ac8626e2d3ab82784e768` (same tree).
+  46) no longer meets `n_compounds_count_min = 50` and its species leave the
+  species-level outputs.
+- The Beta-Binomial prior uses the Kleinman (1973) moment estimator, which
+  removes binomial sampling noise from the variance of `k / n`.
+- `compounds_residual` is fitted on genera with known species only; genera with
+  `species_count = 0` get `NA`.
+- Genus-level and species-level ethnobotanical counts join use records on the
+  OTT ID alike.
+- `taxa_not_in_tree` keeps the column name `ethnobotanical_count`.
+- Wikidata queries are retried on HTTP 429, 5xx and timeouts only.
+- `calculate_branches_values()` warns when several rows map to one tip.
+- *Orchidaceae* tables, figures, iTOL files, log, and tree caches were
+  regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier on
+  2026-11-27.
 - A failed Open Tree of Life request no longer writes its star-tree fallback
   to the tree cache.
 - The family-vs-LOTUS connectivity enrichment counts carriers over all family

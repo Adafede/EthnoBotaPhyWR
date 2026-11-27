@@ -43,6 +43,12 @@ Severity: CRITICAL = wrong results; MAJOR = wrong in edge cases or misleading; M
 | F14 | MINOR | slop | see Slop removal | Narrating/changelog comments, chatty log lines, emoji prints, duplicate test | — | Removed | `70a906d` |
 | F15 | MINOR | docs | `.agents/architecture-and-pitfalls.md` | Claimed unplaced taxa are grafted at their congeneric MRCA; no such code exists | `grep -rn graft R` empty | Corrected | `57440e4` |
 | F16 | MAJOR | semantic | `R/ethnobotafever_tree.R` genus counts | Genus `compounds_count` counted distinct compound QIDs, while each taxon had already been collapsed to one compound per connectivity layer and species counts were per layer. Stereoisomers reported in different species of one genus were counted separately. This also fed the `n_compounds_count_min` filter and `compounds_residual`. | pipeline test: two stereoisomers (same layer) in two species of one genus must count 1; the old method reproduces the bundled counts for 1265/1271 genera, including all 6 affected genera exactly | Count connectivity layers at both levels | `2b80ab1` |
+| F17 | MAJOR | math | `eb_beta_binomial_rate()` | The moment estimator treated var(k/n) as the Beta variance, so binomial noise inflated it and the prior concentration was underestimated | test checks the identity `Var(k/n) = m(1-m)(rho + (1-rho) mean(1/n))` | Kleinman (1973) estimator, doi:10.1080/01621459.1973.10481332; clamps documented | `9ed955a` |
+| F18 | MAJOR | math | `compounds_residual()` | Genera with `species_count = 0` (unknown, true count ≥ 1) were fitted at x = 0 | test compares with `lm()` on known-species genera | Excluded from the fit; residual `NA` | `9ed955a` |
+| F19 | MINOR | semantic | `get_trees()`, `plot_trees()` | `ethnobotanical_count` was renamed `ethnobotanical_species_count` in `taxa_not_in_tree` | test checks the column name | One name | `9ed955a` |
+| F20 | MAJOR | impl | `ethnobotafever_tree()` | Genus use counts joined use records on (QID, OTT ID), species flags on OTT ID only, so a record with a mismatched QID counted at species but not genus level | pipeline test with a record under another QID | Join on OTT ID at both levels | `9ed955a` |
+| F21 | MINOR | impl | `query_wikidata_with_retry()` | Retried any error containing "HTTP", including permanent 4xx | test counts calls for 400, 404, 429, 503, timeout | Retry 429, 5xx, timeouts only | `9ed955a` |
+| F22 | MINOR | impl | `calculate_branches_values()` | Rows mapping to an already matched tip were dropped silently | `expect_warning` | Warning | `9ed955a` |
 
 Verified without change: two-pass pruning ASR equals the closed-form Brownian-motion ML estimate (matches `ape::ace(method = "ML")` within its optimizer tolerance, ≤ 4.4e-5 on random trees; the root equals `ape::ace(method = "pic")` to 1e-15). Blomberg's K equals the GLS formula from `vcv.phylo` (existing test, 1e-10). The hot-node tail equals one-sided Fisher. Shannon and Hill values are hand-checked in the pipeline test. All cited DOIs resolve to the stated papers: 10.1111/j.0014-3820.2003.tb00285.x, 10.1073/pnas.1202242109, 10.7554/eLife.70780, 10.3897/BDJ.5.e12581, 10.1021/acs.jnatprod.1c00399. Dataset sizes in README (3055, 1574, 419) and "847 placed genera" in the vignette match the bundled data and cache.
 
@@ -61,10 +67,27 @@ Verified without change: two-pass pruning ASR equals the closed-form Brownian-mo
 | iTOL gradient label | `Ethnobotanical species (log10)` | `log10(1 + ethnobotanical species)` | F10 |
 | genus `compounds_count` | Dendrobium 559, Bulbophyllum 207, Pleione 56, Nervilia 50, Anoectochilus 26, Phalaenopsis 8 | 529, 206, 55, 46, 25, 6 | F16 |
 | `compounds_residual` (refit) | — | 6 genera above change by 0.0007 to 0.108; the other genera by at most 0.0014 | F16 |
-| species-level selection (`n_compounds_count_min = 50`) | 19 genera incl. *Nervilia* | 18 genera; 4 *Nervilia* species removed from `orchids_table_counts_sub.tsv` | F16 |
-| genus tree cache | `trees_dec344ba7ea88a268b3feac0403844a3` | `trees_e1a66036902ac8626e2d3ab82784e768`, identical object | F16 |
+| species-level selection (`n_compounds_count_min = 50`) | 19 genera incl. *Nervilia* | 18 genera (confirmed by the live run) | F16 |
+| genus tree cache | `trees_dec344ba7ea88a268b3feac0403844a3` | renamed offline, then replaced by the live run | F16 |
 
 Before/after values come from `data-raw/orchids_table_counts.tsv` and from running the old (`HEAD~` of `0f42a98`) and new `calculate_branches_values()` on the genus cache `data/trees_dec344ba7ea88a268b3feac0403844a3.rda` (renamed by F16).
+
+### Live regeneration (2026-11-27)
+
+`inst/scripts/ethnobotafever_tree.R` was run at `9ed955a` against QLever, Open Tree of Life and NPClassifier. It regenerated `data-raw/*.tsv`, `data-raw/Orchidaceae_log.txt`, `data-raw/itol/`, `inst/extdata/itol/`, `man/figures/`, and both tree caches. The differences from the 2026-11-14 outputs combine the fixes above with 13 days of Wikidata edits and new exemplar choices (F06), so they cannot be attributed to individual fixes.
+
+| Logged result | 2026-11-14 | 2026-11-27 |
+|---|---|---|
+| genera with OTT ID / with a use record | 1271 / 129 | 1271 / 137 |
+| Fisher OR, uses vs compounds across genera | 55.30 (29.19–110.58), p = 2.62e-46 | 49.60 (26.31–99.16), p = 1.66e-44 |
+| enriched widespread connectivities | 9 | 9 |
+| species in selected genera / with a compound or use | 6415 / 371 | 6334 / 367 (*Nervilia* no longer selected) |
+| Blomberg's K, full genus tree (846 contrasts) | 0.005, p = 0.480 | 0.005, p = 0.380 |
+| Blomberg's K, phyto genus tree | 0.030, p = 0.295 (143 contrasts) | 0.026, p = 0.330 (151 contrasts) |
+| hot nodes (q < 0.05) | 23 | 29 |
+| genus / species tree cache | `trees_dec344…` / `trees_9f61da75…` | `trees_cbf1dc616d74ddce64fe477ad5643eb8` / `trees_ea286a4c532492ec3f77674a13985b38` |
+
+The log shows no Open Tree of Life star-tree fallback and no NPClassifier failure. Three transient QLever errors were retried successfully (F21).
 
 ## Renames
 
@@ -82,22 +105,21 @@ The public API (`ethnobotafever_tree()`, datasets) is unchanged.
 ## Open questions
 
 - **OQ1 Compound identity differs by level.** Fixed as F16.
-- **OQ2 EB estimator.** The moment estimator treats var(k/n) as the Beta variance, without subtracting binomial noise, and clamps the concentration to [1, 200]. For *Orchidaceae* the raw concentration is 0.28 (0.51 with the Kleinman 1973 correction); both are clamped to 1, so the choice does not change current outputs. Recommendation: corrected moments or marginal ML, with the clamp documented as a regularizer.
-- **OQ3 Zero-species genera in `compounds_residual`.** 455 genera enter the log-log regression at x = 0 although their true species count is unknown (≥ 1). Recommendation: exclude them from the fit and report NA.
+- **OQ2 EB estimator.** Fixed as F17.
+- **OQ3 Zero-species genera in `compounds_residual`.** Fixed as F18.
 - **OQ4 BH over nested clades.** Hot-node p-values are positively dependent (nested clades). BH validity relies on PRDS, which is plausible but unproven here.
 - **OQ5 Branch value rule.** Tips take their own value and internal edges the midpoint of node and parent. This is a display choice; terminal edges are not smoothed like internal ones.
-- **OQ6 `ethnobotanical_count` vs `ethnobotanical_species_count`.** The same quantity carries two names (the second only in `taxa_not_in_tree`). Renaming changes the contents of cached `.rda` objects and the cache key, so it is deferred.
-- **OQ7 Ethnobotanical join keys.** The genus level joins use records on (`taxon`, `taxon_id_ott`), the species level on `taxon_id_ott` only. Local records with a mismatched QID count at species but not genus level.
-- **OQ8 Retry predicate.** `query_wikidata_with_retry()` retries any error matching `HTTP`, including permanent 4xx errors.
-- **OQ9 Duplicate tip matches.** `calculate_branches_values()` keeps the first row when several rows map to one tip, without notice.
+- **OQ6 `ethnobotanical_count` vs `ethnobotanical_species_count`.** Fixed as F19.
+- **OQ7 Ethnobotanical join keys.** Fixed as F20.
+- **OQ8 Retry predicate.** Fixed as F21.
+- **OQ9 Duplicate tip matches.** Fixed as F22.
 - **OQ10 NPClassifier multi-label results** are truncated to the first pathway, superclass, and class (now documented).
 - **OQ11 Collapsed tips** in the rectangular overview enter ASR with terminal length `b / tip_weight`, i.e. as `tip_weight` independent zero observations.
 
 ## Residual risk
 
-- **R1 Bundled outputs not regenerated.** Regenerating them needs live QLever, OTL, and NPClassifier access. This covers `man/figures/*`, `data-raw/Orchidaceae_log.txt`, the other `data-raw/*.tsv` columns, and iTOL values. Only the EB column and the iTOL labels were updated offline. The bundled log already disagreed with the baseline code: it reports K = 0.030 and 23 hot nodes, while baseline code on the bundled cache gives 0.0308 and 26.
-- **R2 Species-level artifacts after F16.** The *Nervilia* species are gone from `orchids_table_counts_sub.tsv`, but they remain in `data/trees_9f61da756dff1e09426c110eefce3824.rda`, `inst/extdata/itol/Orchidaceae_phyto_species_*` (and `data-raw/itol/`), and `man/figures/tree_orchids_phyto_sub.*`. Those need a live run: species OTT IDs and Wikidata-only use flags cannot be reconstructed offline (two distinct taxa named *Coelogyne articulata*), and superclass ranking over the new species set feeds the multibar fields. The next live run will query OTL for the species tree because its cache key changes. Genus figures still print the old compound counts on bars.
-- **Genus cache re-key argument (F16).** The tree depends on `df_counted` only through the OTT query set, the phyto mask (`compounds_count >= 1` or `ethnobotanical_count >= 1`; unchanged) and the deduplicated name/OTT lookup. The lookup was recomputed for old and new tables and is identical as a set, and its query OTT IDs are unique, so the OTL request and tip mapping are unchanged.
+- **R1 Input datasets not rebuilt.** `data/orchids_compounds.rda` (3055 rows) was built by `data-raw/orchids_compounds.R` from an earlier export of `data-raw/orchids_table_unique_connectivity_classified.tsv`. The regenerated export has 2826 rows (one compound per taxon and connectivity layer after F06; 49 taxon-compound pairs differ). Rebuilding the input from it would drop stereoisomer rows from a curated input, so the datasets are unchanged; this is a maintainer decision.
+- **R2 Snapshot reproducibility.** Outputs depend on the live state of Wikidata, the OTL synthetic tree, and NPClassifier at run time. Tree caches pin the topology only for identical inputs.
 - `R/plot_trees.R` layout and ggplot constants were reviewed for data transforms only. Vendored `prepare_plot()` color fallbacks were not audited for visual correctness.
 - CI workflows were read, not executed. `R CMD check` ran on macOS / R 4.6.2 only.
 - The F05 and F06 effects on live *Orchidaceae* outputs are not quantified (no network).
@@ -169,7 +191,7 @@ Every file tracked at baseline, plus deletions. "0" findings means reviewed with
 | `altdoc/quarto_website.yml` | y | 0 |  |
 | `codecov.yml` | y | 0 |  |
 | `codemeta.json` | y | 0 | generated metadata |
-| `data-raw/Orchidaceae_log.txt` | y | 1 | R1 (stale vs HEAD) |
+| `data-raw/Orchidaceae_log.txt` | y | 1 | was stale vs code; regenerated 2026-11-27 |
 | `data-raw/Species_medicinal_output_with_ott_id.tsv` | y | 0 |  |
 | `data-raw/itol/Orchidaceae_full_genera_itol_compounds_multibar.txt` | y | 0 |  |
 | `data-raw/itol/Orchidaceae_full_genera_itol_ethnobotany.txt` | y | 1 | F10 (label line) |
@@ -193,8 +215,8 @@ Every file tracked at baseline, plus deletions. "0" findings means reviewed with
 | `data/orchids_compound_classes.rda` | y | 0 | binary dataset; class/shape verified |
 | `data/orchids_compounds.rda` | y | 0 | binary dataset; class/shape verified |
 | `data/orchids_ethnobotanical.rda` | y | 0 | binary dataset; class/shape verified |
-| `data/trees_9f61da756dff1e09426c110eefce3824.rda` | y | 0 | binary OTL cache; loaded and used in before/after runs |
-| `data/trees_dec344ba7ea88a268b3feac0403844a3.rda` | y | 1 | F16: renamed to `data/trees_e1a66036902ac8626e2d3ab82784e768.rda` (same object) |
+| `data/trees_9f61da756dff1e09426c110eefce3824.rda` | y | 1 | superseded by live regeneration: `data/trees_ea286a4c532492ec3f77674a13985b38.rda` |
+| `data/trees_dec344ba7ea88a268b3feac0403844a3.rda` | y | 1 | F16; superseded by live regeneration: `data/trees_cbf1dc616d74ddce64fe477ad5643eb8.rda` |
 | `grateful-refs.bib` | y | 0 | generated bibliography |
 | `inst/CITATION` | y | 0 |  |
 | `inst/WORDLIST` | y | 0 |  |
@@ -216,19 +238,19 @@ Every file tracked at baseline, plus deletions. "0" findings means reviewed with
 | `man/ethnobotafever_tree.Rd` | y | 0 | roxygen output; regenerated |
 | `man/export_itol_files.Rd` | y | 0 | roxygen output; regenerated |
 | `man/export_tree_bundle.Rd` | y | 0 | roxygen output; regenerated |
-| `man/figures/logo.svg` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_full.html` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_full.pdf` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_full.svg` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_full_circular_si.html` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_full_circular_si.pdf` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_full_circular_si.svg` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_phyto.html` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_phyto.pdf` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_phyto.svg` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_phyto_sub.html` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_phyto_sub.pdf` | y | 0 | generated figures; not regenerated (R1) |
-| `man/figures/tree_orchids_phyto_sub.svg` | y | 0 | generated figures; not regenerated (R1) |
+| `man/figures/logo.svg` | y | 0 | logo |
+| `man/figures/tree_orchids_full.html` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_full.pdf` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_full.svg` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_full_circular_si.html` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_full_circular_si.pdf` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_full_circular_si.svg` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_phyto.html` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_phyto.pdf` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_phyto.svg` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_phyto_sub.html` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_phyto_sub.pdf` | y | 0 | generated figures; regenerated 2026-11-27 |
+| `man/figures/tree_orchids_phyto_sub.svg` | y | 0 | generated figures; regenerated 2026-11-27 |
 | `man/get_compounds_wd.Rd` | y | 0 | roxygen output; regenerated |
 | `man/get_lotus_wd.Rd` | y | 0 | roxygen output; regenerated |
 | `man/get_npclassifier_taxonomy.Rd` | y | 0 | roxygen output; regenerated |
@@ -248,8 +270,8 @@ Every file tracked at baseline, plus deletions. "0" findings means reviewed with
 | `man/query_wikidata.Rd` | y | 0 | roxygen output; regenerated |
 | `man/query_wikidata_with_retry.Rd` | y | 0 | roxygen output; regenerated |
 | `man/taxon_name_to_qid.Rd` | y | 0 | roxygen output; regenerated |
-| `man/trees_9f61da756dff1e09426c110eefce3824.Rd` | y | 0 | roxygen output; regenerated |
-| `man/trees_dec344ba7ea88a268b3feac0403844a3.Rd` | y | 1 | F16: replaced by `man/trees_e1a66036902ac8626e2d3ab82784e768.Rd` |
+| `man/trees_9f61da756dff1e09426c110eefce3824.Rd` | y | 0 | replaced by `man/trees_ea286a4c532492ec3f77674a13985b38.Rd` |
+| `man/trees_dec344ba7ea88a268b3feac0403844a3.Rd` | y | 1 | replaced by `man/trees_cbf1dc616d74ddce64fe477ad5643eb8.Rd` |
 | `prek.toml` | y | 0 |  |
 | `tests/spelling.R` | y | 0 |  |
 | `tests/testthat.R` | y | 0 |  |

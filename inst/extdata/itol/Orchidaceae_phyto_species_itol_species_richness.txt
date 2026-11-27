@@ -59,7 +59,6 @@ Calanthe_clavata	1
 Dendrobium_linawianum	1
 Pleione_hookeriana	1
 Eulophia_herbacea	1
-Nervilia_fordii	1
 Habenaria_ciliolaris	1
 Calanthe_alismifolia	1
 Calanthe_alpina	1
@@ -179,7 +178,6 @@ Habenaria_roxburghii	1
 Peristylus_lawii	1
 Habenaria_petalodes	1
 Liparis_nakaharae	1
-Nervilia_macroglossa	1
 Cypripedium_calceolus	1
 Dendrobium_xantholeucum	1
 Orchis_mascula	1
@@ -226,7 +224,6 @@ Calanthe_masuca	1
 Cymbidium_ensifolium	1
 Vanilla_griffithii	1
 Bulbophyllum_pumilum	1
-Nervilia_aragoana	1
 Cypripedium_parviflorum	1
 Coelogyne_cristata	1
 Cymbidium_hookerianum	1
@@ -257,7 +254,6 @@ Bulbophyllum_pectinatum	1
 Coelogyne_sanderae	1
 Habenaria_rhodocheila	1
 Bulbophyllum_japonicum	1
-Nervilia_plicata	1
 Orchis_palustris	1
 Dendrobium_pendulum	1
 Dendrobium_polyanthum	1

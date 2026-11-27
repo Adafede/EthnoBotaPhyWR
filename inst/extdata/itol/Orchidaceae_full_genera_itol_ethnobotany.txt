@@ -23,7 +23,7 @@ Seidenfadenia	0.0000
 Myrmecophila	0.4771
 Pristiglottis	0.0000
 Ossiculum	0.0000
-Phreatia	0.0000
+Phreatia	0.3010
 Stereochilus	0.0000
 Oberonia	0.9542
 Rhynchostylis	0.4771
@@ -59,7 +59,7 @@ Pachyplectron	0.0000
 Ischnogyne	0.3010
 Hippeophyllum	0.0000
 Otostylis	0.0000
-Oreorchis	0.6990
+Oreorchis	0.7782
 Kefersteinia	0.0000
 Huntleya	0.0000
 Chloraea	0.0000
@@ -97,7 +97,7 @@ Gomesa	0.0000
 Homalopetalum	0.0000
 Ridleyella	0.0000
 Genoplesium	0.0000
-Neogyna	0.0000
+Neogyna	0.3010
 Gennaria	0.0000
 Grobya	0.0000
 Hammarbya	0.0000
@@ -193,13 +193,13 @@ Apostasia	0.0000
 Bletilla	0.6990
 Zygopetalum	0.0000
 Catasetum	0.6021
-Oncidium	0.4771
+Oncidium	0.6021
 Benzingia	0.0000
 Barkeria	0.0000
 Broughtonia	0.3010
-Calanthe	1.3802
+Calanthe	1.3979
 Cypripedium	1.2304
-Dendrobium	1.8195
+Dendrobium	1.8261
 Arachnis	0.0000
 Bifrenaria	0.0000
 Encyclia	0.0000
@@ -210,7 +210,7 @@ Cyclopogon	0.0000
 Phalaenopsis	0.4771
 Auxopus	0.0000
 Calypso	0.0000
-Cheirostylis	0.3010
+Cheirostylis	0.4771
 Cleistes	0.0000
 Pogonia	0.3010
 Aspidogyne	0.0000
@@ -219,7 +219,7 @@ Neuwiedia	0.0000
 Elleanthus	0.0000
 Odontoglossum	0.0000
 Brachystele	0.0000
-Bulbophyllum	1.6232
+Bulbophyllum	1.6435
 Chysis	0.3010
 Gomphichis	0.0000
 Pterostylis	0.0000
@@ -327,9 +327,9 @@ Ixyophora	0.0000
 Micropera	0.0000
 Oeonia	0.0000
 Coeloglossum	0.0000
-Orchis	1.1139
+Orchis	1.1461
 Epipactis	0.8451
-Platanthera	0.9542
+Platanthera	1.0000
 Cephalanthera	0.6021
 Vanilla	0.8451
 Pseudorchis	0.0000
@@ -354,7 +354,7 @@ Cryptocentrum	0.0000
 Corallorhiza	0.4771
 Spiranthes	0.6021
 Goodyera	1.0000
-Herminium	0.6990
+Herminium	0.9542
 Neottia	0.6021
 Himantoglossum	0.6021
 Malaxis	0.4771
@@ -380,7 +380,7 @@ Trisetella	0.0000
 Warmingia	0.0000
 Cryptostylis	0.0000
 Crepidium	0.6021
-Dithrix	0.0000
+Dithrix	0.3010
 Pleione	0.9031
 ×Brassolaeliocattleya	0.0000
 Cyrtopodium	0.6021
@@ -388,7 +388,7 @@ Rossioglossum	0.0000
 Dipodium	0.0000
 Cochleanthes	0.0000
 Schombolaelia	0.0000
-Orthochilus	0.0000
+Orthochilus	0.3010
 Amesiella	0.0000
 Acrorchis	0.0000
 Angraecopsis	0.0000
@@ -414,7 +414,7 @@ Aganisia	0.0000
 Acriopsis	0.0000
 Anguloa	0.0000
 Ancistrochilus	0.0000
-Aerides	0.6021
+Aerides	0.6990
 Galeandra	0.0000
 Angraecum	0.0000
 Santanderella	0.0000
@@ -424,9 +424,9 @@ Lankesteriana	0.0000
 Eclecticus	0.0000
 Didymoplexis	0.0000
 Corycium	0.0000
-Eria	0.4771
+Eria	0.6021
 Microstylis	0.0000
-Coelogyne	1.2788
+Coelogyne	1.3424
 Tsaiorchis	0.0000
 Horichia	0.0000
 Sarcostoma	0.0000
@@ -456,7 +456,7 @@ Gongora	0.0000
 Thunia	0.3010
 Neofinetia	0.3010
 Trichoglottis	0.0000
-Luisia	0.8451
+Luisia	0.9031
 Oberonioides	0.0000
 Vandopsis	0.0000
 Paphinia	0.0000
@@ -512,7 +512,7 @@ Porroglossum	0.0000
 Microcoelia	0.0000
 Euanthe	0.0000
 Renanthera	0.4771
-Phaius	0.3010
+Phaius	0.4771
 Sarcochilus	0.0000
 Stanhopea	0.6021
 Ponerorchis	0.4771
@@ -553,7 +553,7 @@ Eurystyles	0.0000
 Epistephium	0.0000
 Constantia	0.0000
 Stenorrhynchos	0.0000
-Pseudovanilla	0.0000
+Pseudovanilla	0.3010
 Mesadenella	0.0000
 Codonorchis	0.0000
 Duckeella	0.0000
@@ -590,7 +590,7 @@ Psilochilus	0.0000
 Kionophyton	0.0000
 Myrosmodes	0.0000
 Microthelys	0.0000
-Hetaeria	0.0000
+Hetaeria	0.3010
 Cotylolabium	0.0000
 Physogyne	0.0000
 Pseudogoodyera	0.0000
@@ -725,7 +725,7 @@ Ania	0.0000
 Hylophila	0.0000
 ×Brassocattleya	0.0000
 Ericksonella	0.0000
-Callostylis	0.0000
+Callostylis	0.3010
 ×Cattlianthe	0.0000
 Shizhenia	0.0000
 Warreopsis	0.0000
@@ -766,10 +766,10 @@ Papillilabium	0.0000
 Smitinandia	0.3010
 Trizeuxis	0.0000
 ×Miltonidium	0.0000
-Mycaranthes	0.0000
+Mycaranthes	0.3010
 Nabaluia	0.0000
 Pabstiella	0.0000
-Papilionanthe	0.3010
+Papilionanthe	0.4771
 Sanderella	0.0000
 Sarcanthopsis	0.0000
 Sarcoglyphis	0.0000

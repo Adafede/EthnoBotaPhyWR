@@ -4,6 +4,7 @@ DATASET_LABEL	Known species count
 COLOR	#334155
 DATA
 Myrmecophila	12
+Phreatia	219
 Oberonia	332
 Rhynchostylis	4
 Pholidota	40
@@ -17,6 +18,7 @@ Oreorchis	18
 Diplomeris	2
 Thelasis	28
 Gomesa	136
+Neogyna	1
 Hammarbya	1
 Peristylus	114
 Paphiopedilum	132
@@ -81,8 +83,10 @@ Robiquetia	82
 Bromheadia	30
 Cryptostylis	23
 Crepidium	284
+Dithrix	1
 Pleione	27
 Cyrtopodium	49
+Orthochilus	16
 Acampe	9
 Anthogonium	1
 Anoectochilus	50
@@ -124,9 +128,11 @@ Vanda	84
 Cyrtosia	5
 Arpophyllum	3
 Pleurothallis	530
+Pseudovanilla	8
 Dactylorhiza	116
 Bletia	36
 Deiregyne	25
+Hetaeria	29
 Thrixspermum	182
 Pachystoma	2
 Microtis	22
@@ -136,9 +142,11 @@ Isochilus	14
 Nidema	2
 Conchidium	17
 Oestlundia	5
+Callostylis	4
 Disa	188
 Satyrium	92
 Smitinandia	3
+Mycaranthes	36
 Papilionanthe	11
 Taprobanea	1
 Zeuxine	74

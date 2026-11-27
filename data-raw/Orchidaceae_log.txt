@@ -1,50 +1,53 @@
-INFO [2026-11-14 08:50:36] We found 290 Orchidaceae subtaxa with ethnobotanical use reported on Wikidata
-INFO [2026-11-14 08:50:36] We found 418 Orchidaceae subtaxa with ethnobotanical use reported locally
-INFO [2026-11-14 08:50:36] ... of which 318 are not on Wikidata yet. These should definitely be shared!
-INFO [2026-11-14 08:50:36] We found 608 Orchidaceae subtaxa with ethnobotanical use reported in total
-INFO [2026-11-14 08:50:36] We found 77727 Orchidaceae subtaxa in Wikidata
-INFO [2026-11-14 08:50:36] ... 2483 unique genera
-INFO [2026-11-14 08:50:36] ... 67466 unique species
-INFO [2026-11-14 08:50:36] ... and 3552 unique varieties
-INFO [2026-11-14 08:50:36] In comparison, Poaceae had 34145 subtaxa in Wikidata
-INFO [2026-11-14 08:50:36] In comparison, Fabaceae had 66751 subtaxa in Wikidata
-INFO [2026-11-14 08:50:36] In comparison, Asteraceae had 102610 subtaxa in Wikidata
-INFO [2026-11-14 08:50:36] In comparison, Orchidaceae had 77727 subtaxa in Wikidata
-INFO [2026-11-14 08:50:36] In comparison, Rosaceae had 21086 subtaxa in Wikidata
-INFO [2026-11-14 08:50:36] In comparison, Solanaceae had 10852 subtaxa in Wikidata
-INFO [2026-11-14 08:50:37] We found 31590 Orchidaceae subtaxa with an Open Tree of Life ID in Wikidata
-INFO [2026-11-14 08:50:37] ... 1271 unique genera
-INFO [2026-11-14 08:50:37] ... 29885 unique species
-INFO [2026-11-14 08:50:40] ... 128 unique varieties
-INFO [2026-11-14 08:50:45] We found 242 Orchidaceae subtaxa with at least one chemical compound reported in Wikidata
-INFO [2026-11-14 08:50:45] We found 242 Orchidaceae subtaxa with at least one chemical compound reported locally
-INFO [2026-11-14 08:50:45] ... of which 4 are not on Wikidata yet. These should definitely be shared!
-INFO [2026-11-14 08:50:45] We found 242 Orchidaceae subtaxa with chemical compounds reported in total
-INFO [2026-11-14 08:50:45] ... 3048 unique chemical compound-taxon pairs
-INFO [2026-11-14 08:50:45] ... 1669 unique chemical compounds
-INFO [2026-11-14 08:50:46] ... 1430 unique connectivities
-INFO [2026-11-14 08:50:46] In comparison, Poaceae had 1604 unique connectivities
-INFO [2026-11-14 08:50:46] In comparison, Fabaceae had 9601 unique connectivities
-INFO [2026-11-14 08:50:46] In comparison, Asteraceae had 17218 unique connectivities
-INFO [2026-11-14 08:50:46] In comparison, Orchidaceae had 1429 unique connectivities
-INFO [2026-11-14 08:50:46] In comparison, Rosaceae had 2257 unique connectivities
-INFO [2026-11-14 08:50:46] In comparison, Solanaceae had 4030 unique connectivities
-INFO [2026-11-14 08:51:02] And 151967 unique connectivities were found among all taxa in Wikidata
-INFO [2026-11-14 08:51:02] Among the 1430 unique connectivities found in Orchidaceae ...
-INFO [2026-11-14 08:51:41] ... 864 were specific to the family ...
-INFO [2026-11-14 08:51:51] ... ... of which 741 were specific to a genus within the family
-INFO [2026-11-14 08:51:51] ... ... of which 122 were found in multiple genera within the family
-INFO [2026-11-14 08:51:51] ... ... of which 3 were found in at least 10 genera within the family
-INFO [2026-11-14 08:51:51] ... ... ... these were OPPGAHUCKDKQJR, BMSPEISBKGSBTR, OZZPAAPLZANUHM
-INFO [2026-11-14 08:52:22] ... Using hypergeometric enrichment (FDR q < 0.05, log2 OR > 2) vs LOTUS, 9 widespread connectivities (>= 10 genera) were statistically enriched chemotaxonomic markers: VYQXIUVIYICVCM, RGHHSNMVTDWUBI, OPPGAHUCKDKQJR, JZIYNZGPIKGKQC, BMSPEISBKGSBTR, RDKDIPDDUFMMMT, OZZPAAPLZANUHM, SDXKZPQOVUDXIY, VUNWBEIDIFFPMG
-INFO [2026-11-14 08:52:38] Among the 1271 Orchidaceae genera and their subtaxa with an Open Tree of Life ID in Wikidata ...
-INFO [2026-11-14 08:52:38] ... 129 had an ethnobotanical use reported
-INFO [2026-11-14 08:52:38] ... 70 had at least one chemical compound reported in Wikidata
-INFO [2026-11-14 08:52:38] ... 55 had both
-INFO [2026-11-14 08:52:38] ... Fisher's exact test for ethnobotanical-phytochemical enrichment across genera: OR = 55.30 (95% CI [29.19, 110.58], p = 2.62e-46)
-INFO [2026-11-14 08:52:41] ... Arundina, Bletilla, Bulbophyllum, Calanthe, Coelogyne, Cymbidium, Cypripedium, Dactylorhiza, Dendrobium, Eulophia, Gastrodia, Gymnadenia, Habenaria, Liparis, Nervilia, Orchis, Peristylus, Pleione, Vanilla had at least 10 ethnobotanical uses or 50 compounds reported
-INFO [2026-11-14 08:52:41] ... ... they encompass 6415 species
-INFO [2026-11-14 08:52:42] ... ... ... of which 371 had at least one compound or ethnobotanical use reported
-INFO [2026-11-14 08:53:16] Phylogenetic signal across full genus tree (Blomberg's K): K = 0.005 (permutation p = 0.480 across 846 contrasts)
-INFO [2026-11-14 08:53:16] Phylogenetic signal across active phyto genus tree (Blomberg's K): K = 0.030 (permutation p = 0.295 across 143 contrasts)
-INFO [2026-11-14 08:53:16] Clade-level hypergeometric hot-node analysis identified 23 statistically significant ethnobotanical clades (FDR q < 0.05)
+WARN [2026-11-27 23:00:50] Wikidata request failed with a transient error; retrying in 2 seconds
+INFO [2026-11-27 23:00:53] We found 290 Orchidaceae subtaxa with ethnobotanical use reported on Wikidata
+INFO [2026-11-27 23:00:53] We found 418 Orchidaceae subtaxa with ethnobotanical use reported locally
+INFO [2026-11-27 23:00:53] ... of which 318 are not on Wikidata
+INFO [2026-11-27 23:00:53] We found 608 Orchidaceae subtaxa with ethnobotanical use reported in total
+INFO [2026-11-27 23:00:53] We found 77731 Orchidaceae subtaxa in Wikidata
+INFO [2026-11-27 23:00:53] ... 2483 unique genera
+INFO [2026-11-27 23:00:53] ... 67465 unique species
+INFO [2026-11-27 23:00:53] ... and 3552 unique varieties
+INFO [2026-11-27 23:00:53] In comparison, Poaceae had 34145 subtaxa in Wikidata
+INFO [2026-11-27 23:00:53] In comparison, Fabaceae had 66751 subtaxa in Wikidata
+INFO [2026-11-27 23:00:53] In comparison, Asteraceae had 102613 subtaxa in Wikidata
+INFO [2026-11-27 23:00:53] In comparison, Orchidaceae had 77731 subtaxa in Wikidata
+INFO [2026-11-27 23:00:53] In comparison, Rosaceae had 21083 subtaxa in Wikidata
+INFO [2026-11-27 23:00:53] In comparison, Solanaceae had 10852 subtaxa in Wikidata
+INFO [2026-11-27 23:00:53] We found 31590 Orchidaceae subtaxa with an Open Tree of Life ID in Wikidata
+INFO [2026-11-27 23:00:53] ... 1271 unique genera
+INFO [2026-11-27 23:00:54] ... 29884 unique species
+INFO [2026-11-27 23:00:54] ... 128 unique varieties
+WARN [2026-11-27 23:00:55] Wikidata request failed with a transient error; retrying in 2 seconds
+WARN [2026-11-27 23:00:58] Wikidata request failed with a transient error; retrying in 2 seconds
+INFO [2026-11-27 23:01:00] We found 242 Orchidaceae subtaxa with at least one chemical compound reported in Wikidata
+INFO [2026-11-27 23:01:00] We found 242 Orchidaceae subtaxa with at least one chemical compound reported locally
+INFO [2026-11-27 23:01:00] ... of which 4 are not on Wikidata
+INFO [2026-11-27 23:01:00] We found 242 Orchidaceae subtaxa with chemical compounds reported in total
+INFO [2026-11-27 23:01:00] ... 3048 unique chemical compound-taxon pairs
+INFO [2026-11-27 23:01:00] ... 1669 unique chemical compounds
+INFO [2026-11-27 23:01:01] ... 1430 unique connectivities
+INFO [2026-11-27 23:01:01] In comparison, Poaceae had 1604 unique connectivities
+INFO [2026-11-27 23:01:01] In comparison, Fabaceae had 9601 unique connectivities
+INFO [2026-11-27 23:01:01] In comparison, Asteraceae had 17218 unique connectivities
+INFO [2026-11-27 23:01:01] In comparison, Orchidaceae had 1429 unique connectivities
+INFO [2026-11-27 23:01:01] In comparison, Rosaceae had 2257 unique connectivities
+INFO [2026-11-27 23:01:01] In comparison, Solanaceae had 4030 unique connectivities
+INFO [2026-11-27 23:01:07] And 151968 unique connectivities were found among all taxa in Wikidata
+INFO [2026-11-27 23:01:07] Among the 1430 unique connectivities found in Orchidaceae ...
+INFO [2026-11-27 23:01:07] ... 864 were specific to the family ...
+INFO [2026-11-27 23:01:07] ... ... of which 741 were specific to a genus within the family
+INFO [2026-11-27 23:01:07] ... ... of which 122 were found in multiple genera within the family
+INFO [2026-11-27 23:01:07] ... ... of which 3 were found in at least 10 genera within the family
+INFO [2026-11-27 23:01:07] ... ... ... these were OPPGAHUCKDKQJR, BMSPEISBKGSBTR, OZZPAAPLZANUHM
+INFO [2026-11-27 23:01:08] ... Using hypergeometric enrichment (FDR q < 0.05, log2 OR > 2) vs LOTUS, 9 widespread connectivities (>= 10 genera) were statistically enriched chemotaxonomic markers: VYQXIUVIYICVCM, RGHHSNMVTDWUBI, OPPGAHUCKDKQJR, JZIYNZGPIKGKQC, BMSPEISBKGSBTR, RDKDIPDDUFMMMT, OZZPAAPLZANUHM, SDXKZPQOVUDXIY, VUNWBEIDIFFPMG
+INFO [2026-11-27 23:01:08] Among the 1271 Orchidaceae genera and their subtaxa with an Open Tree of Life ID in Wikidata ...
+INFO [2026-11-27 23:01:08] ... 137 had an ethnobotanical use reported
+INFO [2026-11-27 23:01:08] ... 70 had at least one chemical compound reported in Wikidata
+INFO [2026-11-27 23:01:08] ... 55 had both
+INFO [2026-11-27 23:01:08] ... Fisher's exact test for ethnobotanical-phytochemical enrichment across genera: OR = 49.60 (95% CI [26.31, 99.16], p = 1.66e-44)
+INFO [2026-11-27 23:01:08] ... Arundina, Bletilla, Bulbophyllum, Calanthe, Coelogyne, Cymbidium, Cypripedium, Dactylorhiza, Dendrobium, Eulophia, Gastrodia, Gymnadenia, Habenaria, Liparis, Orchis, Peristylus, Pleione, Vanilla had at least 10 ethnobotanical uses or 50 compounds reported
+INFO [2026-11-27 23:01:08] ... ... they encompass 6334 species
+INFO [2026-11-27 23:01:08] ... ... ... of which 367 had at least one compound or ethnobotanical use reported
+INFO [2026-11-27 23:01:29] Phylogenetic signal across full genus tree (Blomberg's K): K = 0.005 (permutation p = 0.380 across 846 contrasts)
+INFO [2026-11-27 23:01:29] Phylogenetic signal across active phyto genus tree (Blomberg's K): K = 0.026 (permutation p = 0.330 across 151 contrasts)
+INFO [2026-11-27 23:01:29] Clade-level hypergeometric hot-node analysis identified 29 statistically significant ethnobotanical clades (FDR q < 0.05)

@@ -141,3 +141,40 @@ test_that("connectivity collapsing and exemplar candidates ignore row order", {
   expect_identical(ref_c$taxon_id_ott, c("10", "20", "5"))
   expect_identical(candidates(spe[5:1, ], n = 2L), ref_c)
 })
+
+test_that("compound residuals exclude genera without known species", {
+  resid <- pkg_internal("compounds_residual")
+  cc <- c(10, 100, 3, 50, 0)
+  sp <- c(5, 40, 2, 10, 0)
+  fit <- stats::lm(log10(cc[1:4] + 1) ~ log10(sp[1:4] + 1))
+  expect_equal(
+    resid(cc, sp),
+    c(round(unname(stats::residuals(fit)), 4L), NA_real_)
+  )
+  expect_identical(resid(c(1, 2), c(0, 3)), c(NA_real_, NA_real_))
+})
+
+test_that("Wikidata retries only transient HTTP errors", {
+  retry <- pkg_internal("query_wikidata_with_retry")
+  state <- new.env(parent = emptyenv())
+  fail_with <- function(msg) {
+    state$calls <- 0L
+    testthat::local_mocked_bindings(
+      query_wikidata = function(...) {
+        state$calls <- state$calls + 1L
+        stop(msg)
+      },
+      .package = "EthnoBotaPhyWR"
+    )
+    suppressWarnings(try(
+      retry(max_retries = 3L, base_delay = 0),
+      silent = TRUE
+    ))
+    state$calls
+  }
+  expect_identical(fail_with("HTTP error 400."), 1L)
+  expect_identical(fail_with("HTTP 404 from https://x"), 1L)
+  expect_identical(fail_with("HTTP error 503."), 3L)
+  expect_identical(fail_with("HTTP error 429."), 3L)
+  expect_identical(fail_with("Timeout was reached: Operation timed out"), 3L)
+})

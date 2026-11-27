@@ -628,7 +628,10 @@ ethnobotafever_tree <- function(
   taxa_ethno <- taxa_spe_ott_cpd |>
     tidytable::select(-compound) |>
     tidytable::distinct() |>
-    tidytable::inner_join(table_ethnobotanical) |>
+    tidytable::inner_join(
+      tidytable::distinct(table_ethnobotanical, taxon_id_ott),
+      by = "taxon_id_ott"
+    ) |>
     tidytable::group_by(generic_epithet) |>
     tidytable::distinct(taxon_id_ott) |>
     tidytable::count() |>
@@ -911,20 +914,6 @@ ethnobotafever_tree <- function(
 
   exemplar_map <- resolve_exemplar_otts(taxa_spe_ott)
 
-  sp_log <- log10(taxa_ethno_counted$species_count + 1)
-  allom_resid <- if (
-    nrow(taxa_ethno_counted) >= 2L &&
-      is.finite(stats::sd(sp_log)) &&
-      stats::sd(sp_log) > 0
-  ) {
-    fit_allom <- stats::lm(
-      log10(taxa_ethno_counted$compounds_count + 1) ~ sp_log
-    )
-    round(as.numeric(stats::residuals(fit_allom)), 4L)
-  } else {
-    rep(0, nrow(taxa_ethno_counted))
-  }
-
   taxa_ethno_counted <- taxa_ethno_counted |>
     tidytable::left_join(hill_by_genus, by = c("taxon_name" = "organism")) |>
     tidytable::left_join(exemplar_map, by = "taxon_name") |>
@@ -933,7 +922,7 @@ ethnobotafever_tree <- function(
         eb_beta_binomial_rate(ethnobotanical_count, species_count),
         5L
       ),
-      compounds_residual = allom_resid,
+      compounds_residual = compounds_residual(compounds_count, species_count),
       shannon_diversity = tidytable::replace_na(shannon_diversity, 0),
       hill_q1 = tidytable::replace_na(hill_q1, 0)
     )
@@ -1219,5 +1208,32 @@ exemplar_candidates <- function(spe_df, n) {
     n
   out <- spe_df[keep, , drop = FALSE]
   rownames(out) <- NULL
+  out
+}
+
+#' Compound richness residuals
+#'
+#' OLS residuals of `log10(compounds_count + 1)` on
+#' `log10(species_count + 1)` across genera, rounded to 4 decimals. Genera with
+#' `species_count = 0` have no known species, are left out of the fit, and get
+#' `NA`. All values are `NA` when fewer than two genera with known species
+#' remain or their species counts do not vary.
+#'
+#' @param compounds_count Numeric. Connectivity layers per genus.
+#' @param species_count Numeric. Known species per genus.
+#'
+#' @return Numeric vector of residuals (`log10` units).
+#' @noRd
+compounds_residual <- function(compounds_count, species_count) {
+  out <- rep(NA_real_, length(compounds_count))
+  fit_rows <- is.finite(compounds_count) &
+    is.finite(species_count) &
+    species_count > 0
+  y <- log10(compounds_count[fit_rows] + 1)
+  x <- log10(species_count[fit_rows] + 1)
+  if (length(x) < 2L || stats::sd(x) == 0) {
+    return(out)
+  }
+  out[fit_rows] <- round(unname(stats::residuals(stats::lm(y ~ x))), 4L)
   out
 }

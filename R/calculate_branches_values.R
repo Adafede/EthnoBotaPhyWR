@@ -106,7 +106,18 @@ calculate_branches_values <- function(
     sp_count = sp_counts
   )
   node_values <- node_values[!is.na(node_values$node), , drop = FALSE]
-  node_values <- node_values[!duplicated(node_values$node), , drop = FALSE]
+  dup_node <- duplicated(node_values$node)
+  if (any(dup_node)) {
+    warning(
+      sprintf(
+        "%d rows map to %d tip(s); the first row per tip is used",
+        sum(dup_node) + length(unique(node_values$node[dup_node])),
+        length(unique(node_values$node[dup_node]))
+      ),
+      call. = FALSE
+    )
+  }
+  node_values <- node_values[!dup_node, , drop = FALSE]
 
   n_tips <- ape::Ntip(tree)
   n_nodes <- ape::Nnode(tree)
@@ -444,12 +455,15 @@ calculate_branches_values <- function(
 #'
 #' Posterior mean `(k + alpha) / (n + alpha + beta)` of a Beta(`alpha`, `beta`)
 #' prior fitted by the method of moments to the proportions `k / n` of taxa
-#' with `n > 0`: prior mean `m = sum(k) / sum(n)`, concentration
-#' `alpha + beta = m (1 - m) / var(k / n) - 1` clamped to `[1, 200]`. The
-#' binomial sampling variance is not subtracted from `var(k / n)`. When
-#' `m` is 0 or 1 or the variance is 0, `alpha + beta = 2` and `alpha`, `beta`
-#' are floored at `1e-3` so the prior stays proper. Taxa with `n = 0` have no
-#' observation and receive the prior mean.
+#' with `n > 0` (Kleinman 1973, \doi{10.1080/01621459.1973.10481332}): prior
+#' mean `m = sum(k) / sum(n)`; intra-class correlation
+#' `rho = (var(k / n) / (m (1 - m)) - h) / (1 - h)` with `h = mean(1 / n)`,
+#' which removes binomial sampling noise from `var(k / n)`; concentration
+#' `alpha + beta = 1 / rho - 1` clamped to `[1, 200]` (200 when `rho <= 0`,
+#' 1 when all `n = 1`, where `rho` is not identified). When `m` is 0 or 1 or
+#' the variance is 0, `alpha + beta = 2` and `alpha`, `beta` are floored at
+#' `1e-3` so the prior stays proper. Taxa with `n = 0` have no observation and
+#' receive the prior mean.
 #'
 #' @param k Numeric. Taxa with ethnobotanical use (successes), `0 <= k <= n`.
 #' @param n Numeric. Known species (trials).
@@ -473,7 +487,9 @@ eb_beta_binomial_rate <- function(k, n) {
   m <- sum(k[obs]) / sum(n[obs])
   v <- stats::var(k[obs] / n[obs])
   if (m > 0 && m < 1 && is.finite(v) && v > 0) {
-    conc <- max(1, min(200, m * (1 - m) / v - 1))
+    h <- mean(1 / n[obs])
+    rho <- if (h < 1) (v / (m * (1 - m)) - h) / (1 - h) else 1
+    conc <- if (rho <= 0) 200 else max(1, min(200, 1 / rho - 1))
     alpha <- m * conc
     beta <- (1 - m) * conc
   } else {

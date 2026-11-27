@@ -1,7 +1,9 @@
 #' @title Query Wikidata with retries
 #'
 #' @description
-#' Runs a Wikidata query and retries transient failures such as rate limits.
+#' Runs a Wikidata query and retries transient failures (HTTP 429 and 5xx,
+#' rate limits, timeouts) with linearly increasing delay. Other errors are
+#' raised immediately.
 #'
 #' @param ... Arguments passed to `query_wikidata()`.
 #' @param max_retries Integer. Maximum number of attempts before failing.
@@ -22,8 +24,8 @@ query_wikidata_with_retry <- function(..., max_retries = 5L, base_delay = 2) {
       error = function(e) {
         if (
           grepl(
-            "429|Too Many Requests|rate limit|HTTP",
-            e$message,
+            "HTTP (error )?(429|5[0-9]{2})|Too Many Requests|rate limit|time(d)? ?out",
+            conditionMessage(e),
             ignore.case = TRUE
           ) &&
             attempt < max_retries

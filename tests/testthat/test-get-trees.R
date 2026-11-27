@@ -106,6 +106,7 @@ test_that("get_trees validates inputs and maps mocked OTL subtrees with exemplar
   expect_true("GenusA" %in% res$tree_taxa_full$tip.label)
   # GenusB had phyto signal (compounds_count == 1) and was missing from Newick
   expect_identical(res$taxa_not_in_tree$taxon_name, "GenusB")
+  expect_identical(res$taxa_not_in_tree$ethnobotanical_count, 0L)
 })
 
 test_that("get_trees_cached does not persist star-tree fallbacks", {

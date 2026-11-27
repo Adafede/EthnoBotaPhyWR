@@ -17,7 +17,9 @@ query_wikidata_with_retry(..., max_retries = 5L, base_delay = 2)
 The query result returned by \code{query_wikidata()}.
 }
 \description{
-Runs a Wikidata query and retries transient failures such as rate limits.
+Runs a Wikidata query and retries transient failures (HTTP 429 and 5xx,
+rate limits, timeouts) with linearly increasing delay. Other errors are
+raised immediately.
 }
 \section{EDAM}{
 

@@ -9,8 +9,5 @@ make_plotted_classes <- function(df) {
 }
 
 make_orphan_df <- function(df_counted, rows = integer(0)) {
-  orphan <- df_counted[rows, , drop = FALSE]
-  names(orphan)[names(orphan) == "ethnobotanical_count"] <-
-    "ethnobotanical_species_count"
-  orphan
+  df_counted[rows, , drop = FALSE]
 }

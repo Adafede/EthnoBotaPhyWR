@@ -98,9 +98,11 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     )
   )
 
+  # The Q99 record carries GenBeta two's OTT ID under a different QID; use
+  # records join on OTT ID at genus and species level alike
   mock_uses <- data.frame(
-    taxon = c("Q11", "Q13", "Q21"),
-    taxon_id_ott = c("11", "13", "21"),
+    taxon = c("Q11", "Q13", "Q21", "Q99"),
+    taxon_id_ott = c("11", "13", "21", "22"),
     stringsAsFactors = FALSE
   )
 
@@ -187,6 +189,10 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   )
 
   cnt_df <- res$df_taxa_ethno_counted
+  expect_identical(
+    cnt_df$ethnobotanical_count[cnt_df$taxon_name == "GenBeta"],
+    2L
+  )
   # GenAlpha: QC1, QC2, QC6 are three compounds but two connectivity layers
   expect_identical(
     cnt_df$compounds_count[cnt_df$taxon_name == "GenAlpha"],

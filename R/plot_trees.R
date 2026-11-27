@@ -1480,8 +1480,8 @@ plot_trees <- function(
         plot_label = format_tip_labels(taxon_name, genus),
         species_count = sanitize_count(species_count, 0),
         tip_size = compute_tip_size(species_count),
-        ethnobotanical_species_count = sanitize_count(
-          ethnobotanical_species_count,
+        ethnobotanical_count = sanitize_count(
+          ethnobotanical_count,
           0
         ),
         values = ifelse(is.finite(values), values, 0),
@@ -1507,8 +1507,8 @@ plot_trees <- function(
           x = layout_full$orphan_point_x,
           size = tip_size,
           color = ifelse(
-            ethnobotanical_species_count > 0,
-            log10(ethnobotanical_species_count),
+            ethnobotanical_count > 0,
+            log10(ethnobotanical_count),
             NA_real_
           )
         ),
@@ -1533,8 +1533,8 @@ plot_trees <- function(
           y = plot_label,
           label = plot_label,
           color = ifelse(
-            ethnobotanical_species_count > 0,
-            log10(ethnobotanical_species_count),
+            ethnobotanical_count > 0,
+            log10(ethnobotanical_count),
             NA_real_
           )
         ),

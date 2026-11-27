@@ -162,18 +162,33 @@ test_that("Blomberg K matches exact vcv GLS formula, ignores NAs, and preserves 
 
 test_that("Beta-Binomial EB gives the prior mean to taxa without known species", {
   eb <- pkg_internal("eb_beta_binomial_rate")
-  k <- c(0, 1, 2, 0)
-  n <- c(0, 2, 4, 1)
+  k <- c(0, 0, 5, 0, 6)
+  n <- c(0, 10, 10, 10, 10)
 
-  # Moments over n > 0 only: m = 3 / 7, var(c(1/2, 1/2, 0)) = 1 / 12
-  m <- 3 / 7
-  conc <- (m * (1 - m)) / (1 / 12) - 1
+  # Moments over n > 0: Var(k / n) = m (1 - m) (rho + (1 - rho) mean(1 / n)),
+  # rho = 1 / (alpha + beta + 1) (Kleinman 1973)
+  m <- 11 / 40
+  v <- stats::var(c(0, 0.5, 0, 0.6))
+  rho <- (v / (m * (1 - m)) - 0.1) / (1 - 0.1)
+  expect_equal(m * (1 - m) * (rho + (1 - rho) * 0.1), v)
+  conc <- 1 / rho - 1
   alpha <- m * conc
   beta <- (1 - m) * conc
   expected <- c(m, (k[-1L] + alpha) / (n[-1L] + alpha + beta))
 
   expect_equal(eb(k, n), expected, tolerance = 1e-12)
   expect_identical(eb(c(1, NA), c(2, 3))[2L], NA_real_)
+})
+
+test_that("Beta-Binomial EB clamps the concentration when there is no overdispersion", {
+  eb <- pkg_internal("eb_beta_binomial_rate")
+  # Var(k / n) below binomial noise -> rho <= 0 -> alpha + beta = 200
+  k <- c(1, 2, 0)
+  n <- c(2, 4, 1)
+  m <- 3 / 7
+  expect_equal(eb(k, n), (k + 200 * m) / (n + 200), tolerance = 1e-12)
+  # Bernoulli trials only (all n = 1): rho not identified -> alpha + beta = 1
+  expect_equal(eb(c(1, 0, 0), c(1, 1, 1)), (c(1, 0, 0) + 1 / 3) / 2)
 })
 
 test_that("Beta-Binomial EB keeps a proper prior when no taxon has a use", {
@@ -196,6 +211,10 @@ test_that("zero-species tips are not counted as observed non-medicinal species",
   )
   res <- calc(tree, df, "value", "score", method = "phylo")
   tips <- res[res$is_tip, ]
+  expect_warning(
+    calc(tree, rbind(df, df[1L, ]), "value", "score"),
+    "2 rows map to 1 tip"
+  )
   expect_equal(
     tips$eb_rate[match(df$taxon_name, tips$label)],
     eb(df$value, df$species_count),

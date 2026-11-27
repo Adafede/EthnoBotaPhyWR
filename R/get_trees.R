@@ -271,11 +271,7 @@ get_trees <- function(ott_ids, df_counted, taxon_name) {
   }
 
   format_orphan_taxa <- function(mask) {
-    out <- df_counted[mask, , drop = FALSE]
-    names(out)[
-      names(out) == "ethnobotanical_count"
-    ] <- "ethnobotanical_species_count"
-    out
+    df_counted[mask, , drop = FALSE]
   }
 
   ott_ids_normalized <- normalize_ott_ids(ott_ids)

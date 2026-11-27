@@ -34,7 +34,6 @@ utils::globalVariables(c(
   "ethnobotanical",
   "ethnobotanical_count",
   "ethnobotanical_species_average",
-  "ethnobotanical_species_count",
   "generic_epithet",
   "group",
   "hill_q1",

@@ -231,7 +231,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="public-api-and-datasets">Public API and datasets</h2>
 <ul>
 <li>Exports <code>ethnobotafever_tree()</code> as the package’s main pipeline entry point.</li>
-<li>Bundles curated <em>Orchidaceae</em> datasets (<code>orchids_compounds</code>, <code>orchids_compound_classes</code>, <code>orchids_ethnobotanical</code>) as plain <code>data.frame</code> objects alongside precomputed tree caches (<code>trees_e1a66036902ac8626e2d3ab82784e768</code>, <code>trees_9f61da756dff1e09426c110eefce3824</code>) and iTOL v6 exports in <code>inst/extdata/itol/</code>.</li>
+<li>Bundles curated <em>Orchidaceae</em> datasets (<code>orchids_compounds</code>, <code>orchids_compound_classes</code>, <code>orchids_ethnobotanical</code>) as plain <code>data.frame</code> objects alongside precomputed tree caches (<code>trees_cbf1dc616d74ddce64fe477ad5643eb8</code>, <code>trees_ea286a4c532492ec3f77674a13985b38</code>) and iTOL v6 exports in <code>inst/extdata/itol/</code>.</li>
 </ul>
 </section>
 <section id="fixes-and-improvements" class="level2">
@@ -240,8 +240,15 @@ window.Quarto = {
 <li>Empirical Bayes rates (<code>ethnobotanical_rate_eb</code>, tree <code>eb_rate</code>) treated taxa with <code>species_count = 0</code> as one observed species without use; they now receive the prior mean, and the hot-node species pool no longer adds a species per tip. For <em>Orchidaceae</em>, 455 genera change from 0.00916 to 0.0186.</li>
 <li>Genus <code>compounds_count</code> counts distinct InChIKey connectivity layers, as species-level counts already did, instead of distinct compound QIDs. For <em>Orchidaceae</em>, 6 genera change (<em>Dendrobium</em> 559 to 529); <em>Nervilia</em> (50 to
 <ol start="46" type="1">
-<li>no longer meets <code>n_compounds_count_min = 50</code> and its 4 species leave the species-level outputs. The genus tree cache is renamed <code>trees_e1a66036902ac8626e2d3ab82784e768</code> (same tree).</li>
+<li>no longer meets <code>n_compounds_count_min = 50</code> and its species leave the species-level outputs.</li>
 </ol></li>
+<li>The Beta-Binomial prior uses the Kleinman (1973) moment estimator, which removes binomial sampling noise from the variance of <code>k / n</code>.</li>
+<li><code>compounds_residual</code> is fitted on genera with known species only; genera with <code>species_count = 0</code> get <code>NA</code>.</li>
+<li>Genus-level and species-level ethnobotanical counts join use records on the OTT ID alike.</li>
+<li><code>taxa_not_in_tree</code> keeps the column name <code>ethnobotanical_count</code>.</li>
+<li>Wikidata queries are retried on HTTP 429, 5xx and timeouts only.</li>
+<li><code>calculate_branches_values()</code> warns when several rows map to one tip.</li>
+<li><em>Orchidaceae</em> tables, figures, iTOL files, log, and tree caches were regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier on 2026-11-27.</li>
 <li>A failed Open Tree of Life request no longer writes its star-tree fallback to the tree cache.</li>
 <li>The family-vs-LOTUS connectivity enrichment counts carriers over all family taxa, matching the family total.</li>
 <li>Representative compounds per connectivity layer and exemplar species per genus no longer depend on SPARQL row order.</li>

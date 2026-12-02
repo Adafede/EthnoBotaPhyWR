@@ -13,7 +13,6 @@ plot_trees(
   offset = NULL,
   adjust_point = NULL,
   adjust_text = NULL,
-  adjust_margin = NULL,
   genus = TRUE,
   drop = FALSE,
   collapse_inactive = TRUE
@@ -41,9 +40,6 @@ orphan-panel points.}
 
 \item{adjust_text}{Numeric. Optional override for the x-position of
 orphan-panel labels.}
-
-\item{adjust_margin}{Numeric. Optional override for the orphan-panel left
-margin.}
 
 \item{genus}{Logical. If \code{TRUE}, tip labels are reduced to genus-level names.}
 

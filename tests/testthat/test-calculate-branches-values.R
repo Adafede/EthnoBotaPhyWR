@@ -228,3 +228,53 @@ test_that("zero-species tips are not counted as observed non-medicinal species",
     stats::phyper(2, m = 4, n = 7, k = 5, lower.tail = FALSE)
   )
 })
+
+test_that("calculate_branches_values handles empty clades, small trees, non-finite inputs, and OQ5 midpoint rule", {
+  calc <- pkg_internal("calculate_branches_values")
+
+  # Empty/all-zero clade (total_active == 0) and small tree (< 4 tips)
+  tr_small <- ape::read.tree(text = "(A:1,(B:1,C:1):1);")
+  df_zero <- data.frame(
+    taxon_name = c("A", "B", "C"),
+    value = c(0, 0, 0),
+    species_count = c(2, 3, 4),
+    stringsAsFactors = FALSE
+  )
+  res_zero <- calc(tr_small, df_zero, "value", "score", method = "phylo")
+  expect_true(all(is.na(res_zero$hot_node_pval)))
+  expect_false(any(res_zero$is_hot_node))
+  expect_true(is.na(attr(res_zero, "phylo_signal")$K))
+  expect_identical(attr(res_zero, "phylo_signal")$n_contrasts, 0L)
+
+  # NaN/Inf and structured warning on non-numeric variable string
+  tr4 <- ape::read.tree(text = "((A:1,B:1):1,(C:1,D:1):1);")
+  df_bad <- data.frame(
+    taxon_name = c("A", "B", "C", "D"),
+    value = c("4", "NaN", "Inf", "bad"),
+    species_count = c(10, Inf, NaN, 2),
+    stringsAsFactors = FALSE
+  )
+  expect_warning(
+    res_bad <- calc(tr4, df_bad, "value", "score", method = "mean"),
+    "calculate_branches_values\\(value\\)"
+  )
+  expect_equal(res_bad$score[which(res_bad$label == "A")], 4)
+  expect_true(is.na(res_bad$score[which(res_bad$label == "B")]))
+
+  # OQ5 display rule: tips unsmoothed, internal nodes = (node + parent) / 2
+  df_oq5 <- data.frame(
+    taxon_name = c("A", "B", "C", "D"),
+    value = c(10, 2, 0, 4),
+    species_count = c(10, 5, 5, 8),
+    stringsAsFactors = FALSE
+  )
+  for (m in c("mean", "phylo")) {
+    res_m <- calc(tr4, df_oq5, "value", "score", method = m)
+    col_src <- if (m == "phylo") "phylo_asr" else "count"
+    tips_m <- res_m[res_m$is_tip, ]
+    int_m <- res_m[!res_m$is_tip, ]
+    expect_equal(tips_m$score, tips_m[[col_src]])
+    p_vals <- res_m[[col_src]][match(int_m$parent, res_m$node)]
+    expect_equal(int_m$score, (int_m[[col_src]] + p_vals) / 2)
+  }
+})

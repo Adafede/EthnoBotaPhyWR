@@ -138,3 +138,42 @@ test_that("get_trees_cached does not persist star-tree fallbacks", {
   suppressWarnings(cached_fn(c(10L, 20L, 30L), df, "Fam", cache_dir))
   expect_length(list.files(cache_dir, pattern = "\\.rda$"), 0L)
 })
+
+test_that("get_trees emits structured warning on malformed OTL JSON and handles all-NA OTT IDs", {
+  get_tr <- pkg_internal("get_trees")
+
+  df <- data.frame(
+    taxon_name = c("GenusA", "GenusB"),
+    taxon_id_ott = c("10", "20"),
+    compounds_count = c(2L, 0L),
+    ethnobotanical_count = c(0L, 1L),
+    stringsAsFactors = FALSE
+  )
+
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(status_code = 502L, content = charToRaw("<html>502</html>"))
+    },
+    .package = "curl"
+  )
+  testthat::local_mocked_bindings(
+    tol_induced_subtree = function(...) stop("rotl offline"),
+    .package = "rotl"
+  )
+
+  res_fail <- NULL
+  warns <- testthat::capture_warnings({
+    res_fail <- get_tr(c("10", "20"), df, "Testaceae")
+  })
+  expect_length(warns, 2L)
+  expect_true(all(grepl("Testaceae.*invalid JSON", warns)))
+  expect_true(isTRUE(attr(res_fail, "otl_failed")))
+  expect_s3_class(res_fail$tree_taxa_full, "phylo")
+
+  res_na <- expect_no_warning(
+    get_tr(c(NA_character_, NA_character_), df, "Testaceae")
+  )
+  expect_s3_class(res_na$tree_taxa_full, "phylo")
+  expect_s3_class(res_na$tree_taxa_phyto, "phylo")
+  expect_identical(nrow(res_na$taxa_not_in_tree), 2L)
+})

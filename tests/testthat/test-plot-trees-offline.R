@@ -193,3 +193,92 @@ test_that("inject_tree_search_bar escapes HTML title and orphan plot handles zer
   )
   expect_s3_class(res$plot_orphan_taxa, "gg")
 })
+
+test_that("plot_trees handles empty df_classes, all-zero >60-tip trees, drop=TRUE, and genus=FALSE", {
+  plot_tr <- pkg_internal("plot_trees")
+
+  set.seed(99)
+  n_tips <- 65L
+  tip_names <- sprintf("Gen%02d_sp_ott%d", seq_len(n_tips), seq_len(n_tips))
+  tr_big <- ape::rcoal(n_tips, tip.label = tip_names)
+  df_zero <- data.frame(
+    taxon = paste0("Q", seq_len(n_tips)),
+    taxon_name = sprintf("Gen%02d sp", seq_len(n_tips)),
+    taxon_id_ott = as.character(seq_len(n_tips)),
+    compounds_count = rep(0L, n_tips),
+    species_count = rep(1L, n_tips),
+    ethnobotanical_count = rep(0L, n_tips),
+    stringsAsFactors = FALSE
+  )
+  empty_cls <- data.frame(
+    taxon_name = character(0),
+    ids = character(0),
+    values = numeric(0),
+    color = character(0),
+    parents = character(0),
+    group = integer(0),
+    subgroup = integer(0),
+    stringsAsFactors = FALSE
+  )
+
+  # Include an unmatched tip to verify drop = TRUE
+  tr_extra <- ape::rcoal(
+    n_tips + 1L,
+    tip.label = c(tip_names, "Extra_taxon_ott999")
+  )
+  res_zero <- plot_tr(
+    taxa_not_in_tree = df_zero[0, , drop = FALSE],
+    tree_taxa_full = tr_extra,
+    tree_taxa_phyto = ape::keep.tip(tr_big, tip_names[1:3]),
+    df_counted = df_zero,
+    df_classes = empty_cls,
+    genus = FALSE,
+    drop = TRUE,
+    collapse_inactive = TRUE
+  )
+  expect_s3_class(res_zero$plot_tree_taxa_bars, "gg")
+  expect_s3_class(res_zero$plot_tree_taxa_circular_bars, "gg")
+  expect_s3_class(res_zero$plot_tree_taxa_phyto_bars, "gg")
+  expect_s3_class(res_zero$plot_orphan_taxa, "gg")
+  expect_false("Extra taxon" %in% res_zero$plot_tree_taxa_bars$data$label)
+  expect_true("Gen01 sp" %in% res_zero$plot_tree_taxa_phyto_bars$data$label)
+})
+
+test_that("extracted plot_trees helpers behave accurately on boundary inputs", {
+  scale_fruit <- pkg_internal("scale_fruit_values_by_taxon")
+  leg_fn <- pkg_internal("build_hierarchical_legend_spec")
+  post_fn <- pkg_internal("postorder_subtrees")
+
+  empty_res <- scale_fruit(
+    data.frame(
+      label = character(0),
+      values = numeric(0),
+      stringsAsFactors = FALSE
+    ),
+    data.frame(
+      label = character(0),
+      compounds_count = numeric(0),
+      stringsAsFactors = FALSE
+    )
+  )
+  expect_identical(nrow(empty_res), 0L)
+  expect_true(all(
+    c("values_plot", "bar_frac", "display_count") %in% names(empty_res)
+  ))
+
+  zero_leg <- leg_fn(
+    data.frame(
+      taxon_name = "A",
+      ids = NA_character_,
+      color = "#000000",
+      stringsAsFactors = FALSE
+    )
+  )
+  expect_identical(length(zero_leg$limits), 0L)
+
+  tr <- ape::read.tree(text = "(A:1,(B:1,C:1):1);")
+  parts <- post_fn(tr)
+  expect_length(parts, 2L)
+  expect_setequal(parts[[1L]], 1:3)
+  expect_setequal(parts[[2L]], 2:3)
+})

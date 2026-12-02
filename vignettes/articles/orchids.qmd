@@ -62,7 +62,6 @@ Load the package and available datasets:
 
 library(EthnoBotaPhyWR)
 
-# Load all three datasets
 data(orchids_compounds)
 data(orchids_compound_classes)
 data(orchids_ethnobotanical)
@@ -161,7 +160,6 @@ head(orchids_compound_classes, 3)
 ```{r}
 #| label: datasets_terpenoids
 
-# Find all classes of terpenoids
 terpenoids <- orchids_compound_classes |>
   tidytable::filter(pathway == "Terpenoids")
 
@@ -199,10 +197,9 @@ Use `taxon_id_ott` to build phylogenetic trees:
 ```{r}
 #| label: datasets_tree
 
-# Prepare data for tree building
 tree_data <- orchids_ethnobotanical |>
   tidytable::mutate(
-    compounds_count = 0, # or merge with orchids_compounds
+    compounds_count = 0,
     ethnobotanical_count = 1
   ) |>
   tidytable::distinct(taxon_id_ott, taxon_name, .keep_all = TRUE)
@@ -218,15 +215,12 @@ Combine datasets to analyze which species have both compounds and uses:
 ```{r}
 #| label: datasets_both
 
-# Species with compounds
 spp_compounds <- orchids_compounds |>
   tidytable::distinct(taxon, taxon_name)
 
-# Species with ethnobotanical uses
 spp_ethnobotany <- orchids_ethnobotanical |>
   tidytable::distinct(taxon, taxon_name)
 
-# Find intersection
 both <- tidytable::inner_join(
   spp_compounds,
   spp_ethnobotany,

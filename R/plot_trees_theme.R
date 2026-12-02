@@ -154,17 +154,6 @@ scale_compound_fill <- function(leg_spec) {
 #' @noRd
 build_tree_guides <- function(leg_spec, shape_guide = NULL) {
   args <- list(
-    fill = ggplot2::guide_legend(
-      ncol = 6L,
-      byrow = TRUE,
-      title.position = "top",
-      order = 1L,
-      override.aes = list(
-        alpha = leg_spec$alphas,
-        tooltip = NULL,
-        data_id = NULL
-      )
-    ),
     colour = ggplot2::guide_colorbar(
       title.position = "top",
       title.hjust = 0.5,
@@ -180,6 +169,19 @@ build_tree_guides <- function(leg_spec, shape_guide = NULL) {
       order = 3L
     )
   )
+  if (length(leg_spec$limits) > 0L) {
+    args$fill <- ggplot2::guide_legend(
+      ncol = 6L,
+      byrow = TRUE,
+      title.position = "top",
+      order = 1L,
+      override.aes = list(
+        alpha = leg_spec$alphas,
+        tooltip = NULL,
+        data_id = NULL
+      )
+    )
+  }
   if (!is.null(shape_guide)) {
     args$shape <- shape_guide
   }

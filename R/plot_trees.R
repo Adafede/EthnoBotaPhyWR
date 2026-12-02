@@ -250,160 +250,166 @@ build_tree_bars_plot <- function(
   }
 
   with_fruit_geom(
-    p_base +
-      ggplot2::geom_segment(
-        data = leader_df,
-        mapping = ggplot2::aes(
-          x = x,
-          xend = tick_x,
-          y = y,
-          yend = y
-        ),
-        linetype = "dotted",
-        linewidth = 0.25,
-        color = "#cbd5e1",
-        inherit.aes = FALSE
-      ) +
-      ggtreeExtra::geom_fruit(
-        data = df_cls_sub,
-        geom = "geom_col",
-        mapping = fruit_mapping,
-        offset = layout_cfg$fruit_offset,
-        pwidth = layout_cfg$fruit_width,
-        axis.params = list(axis = "none"),
-        show.legend = c(fill = TRUE, size = FALSE, colour = FALSE)
-      ) +
-      ggplot2::geom_segment(
-        data = grid_df,
-        mapping = ggplot2::aes(
-          x = tick_x,
-          xend = tick_x,
-          y = y,
-          yend = tick_y
-        ),
-        linetype = "dashed",
-        linewidth = 0.22,
-        color = "#cbd5e1",
-        alpha = 0.55,
-        inherit.aes = FALSE
-      ) +
-      ggplot2::annotate(
-        "segment",
-        x = bar_x0,
-        xend = bar_x0,
-        y = 0.25,
-        yend = n_tips_tree + 0.90,
-        color = "#64748b",
-        linewidth = 0.35
-      ) +
-      ggplot2::geom_text(
-        data = function(d) {
-          d[d$isTip & nzchar(d$bar_count_label), , drop = FALSE]
-        },
-        mapping = ggplot2::aes(
-          x = bar_x0 + bar_span * tip_bar_frac + 0.008 * max_x,
-          y = y,
-          label = bar_count_label
-        ),
-        hjust = 0,
-        size = layout_cfg$label_size * 0.80,
-        color = "#334155",
-        inherit.aes = FALSE
-      ) +
-      ggplot2::annotate(
-        "segment",
-        x = 0,
-        xend = max_x * 0.96,
-        y = n_tips_tree + 0.85,
-        yend = n_tips_tree + 0.85,
-        color = "#cbd5e1",
-        linewidth = 0.30
-      ) +
-      ggplot2::annotate(
-        "segment",
-        x = label_x,
-        xend = bar_x0 - 0.01 * max_x,
-        y = n_tips_tree + 0.85,
-        yend = n_tips_tree + 0.85,
-        color = "#cbd5e1",
-        linewidth = 0.30
-      ) +
-      ggplot2::annotate(
-        "segment",
-        x = bar_x0,
-        xend = bar_x0 + bar_span,
-        y = n_tips_tree + 0.85,
-        yend = n_tips_tree + 0.85,
-        color = "#64748b",
-        linewidth = 0.35
-      ) +
-      ggplot2::annotate(
-        "segment",
-        x = bar_x0,
-        xend = bar_x0 + bar_span,
-        y = 0.25,
-        yend = 0.25,
-        color = "#64748b",
-        linewidth = 0.35
-      ) +
-      ggplot2::geom_segment(
-        data = rbind(tick_df, tick_bottom_df),
-        mapping = ggplot2::aes(
-          x = tick_x,
-          xend = tick_x,
-          y = tick_y - 0.22,
-          yend = tick_y + 0.22
-        ),
-        color = "#64748b",
-        linewidth = 0.35,
-        inherit.aes = FALSE
-      ) +
-      ggplot2::geom_text(
-        data = tick_df,
-        mapping = ggplot2::aes(
-          x = tick_x,
-          y = tick_y + 0.45,
-          label = tick_label
-        ),
-        size = layout_cfg$label_size * 0.76,
-        color = "#475569",
-        vjust = 0,
-        inherit.aes = FALSE
-      ) +
-      ggplot2::geom_text(
-        data = tick_bottom_df,
-        mapping = ggplot2::aes(
-          x = tick_x,
-          y = tick_y - 0.45,
-          label = tick_label
-        ),
-        size = layout_cfg$label_size * 0.76,
-        color = "#475569",
-        vjust = 1,
-        inherit.aes = FALSE
-      ) +
-      header_annot(
-        max_x * 0.48,
-        "Phylogenetic topology (Open Tree of Life)"
-      ) +
-      header_annot(label_x, taxon_hdr_label, hjust = 0) +
-      header_annot(bar_x0 + bar_span / 2, "Reported compounds (log scale)") +
-      scale_compound_fill(leg_spec) +
-      build_tree_guides(
-        leg_spec,
-        shape_guide = if (has_collapsed) {
-          ggplot2::guide_legend(
-            title.position = "top",
-            title.hjust = 0.5,
-            nrow = 1L,
-            override.aes = list(size = 3.2, colour = "#334155"),
-            order = 4L
-          )
-        } else {
-          "none"
-        }
-      ) +
-      ggplot2::coord_cartesian(clip = "off"),
+    {
+      p_out <- p_base +
+        ggplot2::geom_segment(
+          data = leader_df,
+          mapping = ggplot2::aes(
+            x = x,
+            xend = tick_x,
+            y = y,
+            yend = y
+          ),
+          linetype = "dotted",
+          linewidth = 0.25,
+          color = "#cbd5e1",
+          inherit.aes = FALSE
+        )
+      if (nrow(df_cls_sub) > 0L) {
+        p_out <- p_out +
+          ggtreeExtra::geom_fruit(
+            data = df_cls_sub,
+            geom = "geom_col",
+            mapping = fruit_mapping,
+            offset = layout_cfg$fruit_offset,
+            pwidth = layout_cfg$fruit_width,
+            axis.params = list(axis = "none"),
+            show.legend = c(fill = TRUE, size = FALSE, colour = FALSE)
+          ) +
+          scale_compound_fill(leg_spec)
+      }
+      p_out +
+        ggplot2::geom_segment(
+          data = grid_df,
+          mapping = ggplot2::aes(
+            x = tick_x,
+            xend = tick_x,
+            y = y,
+            yend = tick_y
+          ),
+          linetype = "dashed",
+          linewidth = 0.22,
+          color = "#cbd5e1",
+          alpha = 0.55,
+          inherit.aes = FALSE
+        ) +
+        ggplot2::annotate(
+          "segment",
+          x = bar_x0,
+          xend = bar_x0,
+          y = 0.25,
+          yend = n_tips_tree + 0.90,
+          color = "#64748b",
+          linewidth = 0.35
+        ) +
+        ggplot2::geom_text(
+          data = function(d) {
+            d[d$isTip & nzchar(d$bar_count_label), , drop = FALSE]
+          },
+          mapping = ggplot2::aes(
+            x = bar_x0 + bar_span * tip_bar_frac + 0.008 * max_x,
+            y = y,
+            label = bar_count_label
+          ),
+          hjust = 0,
+          size = layout_cfg$label_size * 0.80,
+          color = "#334155",
+          inherit.aes = FALSE
+        ) +
+        ggplot2::annotate(
+          "segment",
+          x = 0,
+          xend = max_x * 0.96,
+          y = n_tips_tree + 0.85,
+          yend = n_tips_tree + 0.85,
+          color = "#cbd5e1",
+          linewidth = 0.30
+        ) +
+        ggplot2::annotate(
+          "segment",
+          x = label_x,
+          xend = bar_x0 - 0.01 * max_x,
+          y = n_tips_tree + 0.85,
+          yend = n_tips_tree + 0.85,
+          color = "#cbd5e1",
+          linewidth = 0.30
+        ) +
+        ggplot2::annotate(
+          "segment",
+          x = bar_x0,
+          xend = bar_x0 + bar_span,
+          y = n_tips_tree + 0.85,
+          yend = n_tips_tree + 0.85,
+          color = "#64748b",
+          linewidth = 0.35
+        ) +
+        ggplot2::annotate(
+          "segment",
+          x = bar_x0,
+          xend = bar_x0 + bar_span,
+          y = 0.25,
+          yend = 0.25,
+          color = "#64748b",
+          linewidth = 0.35
+        ) +
+        ggplot2::geom_segment(
+          data = rbind(tick_df, tick_bottom_df),
+          mapping = ggplot2::aes(
+            x = tick_x,
+            xend = tick_x,
+            y = tick_y - 0.22,
+            yend = tick_y + 0.22
+          ),
+          color = "#64748b",
+          linewidth = 0.35,
+          inherit.aes = FALSE
+        ) +
+        ggplot2::geom_text(
+          data = tick_df,
+          mapping = ggplot2::aes(
+            x = tick_x,
+            y = tick_y + 0.45,
+            label = tick_label
+          ),
+          size = layout_cfg$label_size * 0.76,
+          color = "#475569",
+          vjust = 0,
+          inherit.aes = FALSE
+        ) +
+        ggplot2::geom_text(
+          data = tick_bottom_df,
+          mapping = ggplot2::aes(
+            x = tick_x,
+            y = tick_y - 0.45,
+            label = tick_label
+          ),
+          size = layout_cfg$label_size * 0.76,
+          color = "#475569",
+          vjust = 1,
+          inherit.aes = FALSE
+        ) +
+        header_annot(
+          max_x * 0.48,
+          "Phylogenetic topology (Open Tree of Life)"
+        ) +
+        header_annot(label_x, taxon_hdr_label, hjust = 0) +
+        header_annot(bar_x0 + bar_span / 2, "Reported compounds (log scale)") +
+        build_tree_guides(
+          leg_spec,
+          shape_guide = if (has_collapsed) {
+            ggplot2::guide_legend(
+              title.position = "top",
+              title.hjust = 0.5,
+              nrow = 1L,
+              override.aes = list(size = 3.2, colour = "#334155"),
+              order = 4L
+            )
+          } else {
+            "none"
+          }
+        ) +
+        ggplot2::coord_cartesian(clip = "off")
+    },
     interactive = use_ggiraph
   )
 }
@@ -499,36 +505,42 @@ build_circular_si_plot <- function(
 
   with_ggtree_handlers(
     with_fruit_geom(
-      p_circ +
-        ggtreeExtra::geom_fruit(
-          data = df_cls_sub,
-          geom = "geom_col",
-          mapping = fruit_mapping,
-          offset = 0.026,
-          pwidth = 0.20,
-          axis.params = list(axis = "none"),
-          grid.params = list(
-            linetype = "dashed",
-            color = "#cbd5e1",
-            size = 0.25
-          ),
-          show.legend = c(fill = TRUE, size = FALSE, colour = FALSE)
-        ) +
-        ggplot2::geom_text(
-          data = circ_tick_df,
-          mapping = ggplot2::aes(
-            x = tick_x,
-            y = tick_y,
-            label = tick_label
-          ),
-          size = 2.2,
-          fontface = "bold",
-          color = "#475569",
-          na.rm = TRUE,
-          inherit.aes = FALSE
-        ) +
-        scale_compound_fill(leg_spec) +
-        build_tree_guides(leg_spec),
+      {
+        p_circ_out <- p_circ
+        if (nrow(df_cls_sub) > 0L) {
+          p_circ_out <- p_circ_out +
+            ggtreeExtra::geom_fruit(
+              data = df_cls_sub,
+              geom = "geom_col",
+              mapping = fruit_mapping,
+              offset = 0.026,
+              pwidth = 0.20,
+              axis.params = list(axis = "none"),
+              grid.params = list(
+                linetype = "dashed",
+                color = "#cbd5e1",
+                size = 0.25
+              ),
+              show.legend = c(fill = TRUE, size = FALSE, colour = FALSE)
+            ) +
+            scale_compound_fill(leg_spec)
+        }
+        p_circ_out +
+          ggplot2::geom_text(
+            data = circ_tick_df,
+            mapping = ggplot2::aes(
+              x = tick_x,
+              y = tick_y,
+              label = tick_label
+            ),
+            size = 2.2,
+            fontface = "bold",
+            color = "#475569",
+            na.rm = TRUE,
+            inherit.aes = FALSE
+          ) +
+          build_tree_guides(leg_spec)
+      },
       interactive = use_ggiraph
     )
   )

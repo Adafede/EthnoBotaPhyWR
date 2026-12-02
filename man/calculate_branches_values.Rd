@@ -26,26 +26,27 @@ column for the variable of interest.}
 \code{tip_weight}-weighted mean of descendant tip values) or \code{"phylo"}
 (Brownian-motion ML ancestral states by two-pass Felsenstein pruning on the
 tree's branch lengths, or Grafen branch lengths with \code{power = 1} when the
-tree has none). Terminal branches of tips with \code{tip_weight} \code{w} have length
-\code{b / w}.}
+tree has none). Terminal branches of collapsed tips with \code{tip_weight} \code{w}
+enter ASR with effective branch length \code{b / w}, equivalent to \code{w}
+independent observations at distance \code{b}.}
 }
 \value{
 A \code{data.frame} with \code{parent}, \code{node}, \code{label}, \code{count}, \code{phylo_asr},
 \code{eb_rate}, \code{hot_node_pval}, \code{hot_node_qval}, \code{is_hot_node}, \code{is_tip},
 \code{parent_count}, and the branch value (named by \code{name}): the node value for
 tips and the mean of node and parent values for internal nodes. Attribute
-\code{phylo_signal} holds Blomberg et al. (2003, \doi{10.1111/j.0014-3820.2003.tb00285.x})
-\code{K} of \code{log1p(variable)} on the finite tips (polytomies resolved with
-zero-length branches), \code{p_val} (one-sided permutation p-value of the
-contrast mean square from 199 tip shuffles with seed 42; the caller's RNG
-state is restored), and \code{n_contrasts}. \code{eb_rate} is the
-\code{eb_beta_binomial_rate()} posterior with \code{variable} as successes and
-\code{species_count} as trials, propagated to internal nodes with the \code{"phylo"}
-reconstruction. \code{hot_node_pval} is the hypergeometric upper tail of
-successes within each clade (species pool when any \code{species_count > 1},
-otherwise tips with \code{variable > 0}); \code{hot_node_qval} is its
-Benjamini-Hochberg adjustment over internal nodes, and \code{is_hot_node} is
-\code{hot_node_qval < 0.05}.
+\code{phylo_signal} holds Blomberg et al. (2003,
+\doi{10.1111/j.0014-3820.2003.tb00285.x}) \code{K} of \code{log1p(variable)} on the
+finite tips (polytomies resolved with zero-length branches), \code{p_val}
+(one-sided permutation p-value of the contrast mean square from 199 tip
+shuffles with seed 42; the caller's RNG state is restored), and
+\code{n_contrasts}. \code{eb_rate} is the \code{eb_beta_binomial_rate()} posterior with
+\code{variable} as successes and \code{species_count} as trials, propagated to internal
+nodes with the \code{"phylo"} reconstruction. \code{hot_node_pval} is the
+hypergeometric upper tail of successes within each clade (species pool when
+any \code{species_count > 1}, otherwise tips with \code{variable > 0});
+\code{hot_node_qval} is its Benjamini-Hochberg adjustment over internal nodes, and
+\code{is_hot_node} is \code{hot_node_qval < 0.05}.
 }
 \description{
 Calculates values for each branch (node) in a phylogenetic tree. Assigns tip
@@ -56,6 +57,21 @@ branch lengths. Also computes Empirical Bayes Beta-Binomial shrunk rates
 (\code{eb_rate}), clade-level hypergeometric "hot node" enrichment p/q-values
 (\code{hot_node_pval}, \code{hot_node_qval}, \code{is_hot_node}), and Blomberg's K
 phylogenetic signal (\code{attr(result, "phylo_signal")}).
+}
+\details{
+\itemize{
+\item \strong{Branch display rule}: Tips take their own observed (\code{method = "mean"})
+or reconstructed (\code{method = "phylo"}) value without smoothing, whereas
+internal edges take the midpoint \code{(node + parent) / 2} to produce smooth
+internal branch gradients while keeping exact tip values intact.
+\item \strong{Nested-clade multiple testing}: \code{hot_node_pval} evaluates the
+hypergeometric upper tail of successes within each internal clade. Because
+nested clades are positively dependent, Benjamini-Hochberg adjustment
+(\code{hot_node_qval}) relies on positive regression dependence on a subset
+(PRDS; Benjamini & Yekutieli 2001) as a standard exploratory approximation
+rather than an exact guarantee for arbitrary tree topologies; \code{is_hot_node}
+should therefore be interpreted as an exploratory clade-enrichment flag.
+}
 }
 \section{EDAM}{
 

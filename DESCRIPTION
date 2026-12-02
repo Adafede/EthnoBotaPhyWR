@@ -49,6 +49,7 @@ Suggests:
 ByteCompile: TRUE
 Collate:
     'EthnoBotaPhyWR-package.R'
+    'phylo_comparative.R'
     'normalize_ott_ids.R'
     'calculate_branches_values.R'
     'cascade_colors.R'

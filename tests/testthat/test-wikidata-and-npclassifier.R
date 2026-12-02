@@ -138,3 +138,80 @@ test_that("validate_taxon_qid enforces QID format and taxon_name_to_qid escapes 
   expect_identical(res, "Q42")
   expect_true(grepl('Genus \\\\"x\\\\"\\\\\\\\y', state$sparql))
 })
+
+test_that("query_wikidata rejects malformed SPARQL JSON and parses valid JSON edge cases", {
+  q_wd <- pkg_internal("query_wikidata")
+
+  for (bad_json in c(
+    "{bad",
+    "{}",
+    '{"head":{"vars":["a"]},"results":{}}'
+  )) {
+    testthat::local_mocked_bindings(
+      curl_download = function(url, destfile, handle = NULL, quiet = TRUE) {
+        writeLines("<html>502 Bad Gateway</html>", destfile)
+        destfile
+      },
+      curl_fetch_memory = function(url, handle = NULL) {
+        list(status_code = 200L, content = charToRaw(bad_json))
+      },
+      .package = "curl"
+    )
+    expect_error(
+      q_wd(
+        sparql_query = "SELECT ?a WHERE {}",
+        endpoint = "https://qlever.dev/api/wikidata",
+        fallback = FALSE
+      ),
+      "Malformed SPARQL JSON"
+    )
+  }
+
+  empty_json <- '{"head":{"vars":["taxon","name"]},"results":{"bindings":[]}}'
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(status_code = 200L, content = charToRaw(empty_json))
+    },
+    .package = "curl"
+  )
+  empty_dt <- q_wd(
+    sparql_query = "SELECT ?taxon ?name WHERE {}",
+    endpoint = "https://qlever.dev/api/wikidata",
+    headers = "application/sparql-results+json",
+    fallback = FALSE
+  )
+  expect_identical(nrow(empty_dt), 0L)
+  expect_identical(names(empty_dt), c("taxon", "name"))
+
+  dt_json <- paste0(
+    '{"head":{"vars":["taxon","modified"]},',
+    '"results":{"bindings":[{"taxon":{"type":"uri",',
+    '"value":"http://www.wikidata.org/entity/Q123"},',
+    '"modified":{"type":"literal",',
+    '"datatype":"http://www.w3.org/2001/XMLSchema#dateTime",',
+    '"value":"2026-01-15T12:30:00Z"}}]}}'
+  )
+  testthat::local_mocked_bindings(
+    curl_download = function(url, destfile, handle = NULL, quiet = TRUE) {
+      writeLines("<html>502</html>", destfile)
+      destfile
+    },
+    curl_fetch_memory = function(url, handle = NULL) {
+      if (grepl("qlever", url, fixed = TRUE)) {
+        return(list(status_code = 200L, content = charToRaw(dt_json)))
+      }
+      list(status_code = 500L, content = raw(0))
+    },
+    .package = "curl"
+  )
+  expect_warning(
+    fb_dt <- q_wd(
+      sparql_query = "SELECT ?taxon ?modified WHERE {}",
+      endpoint = "https://query.wikidata.org/sparql",
+      fallback = TRUE
+    ),
+    "Primary endpoint failed"
+  )
+  expect_identical(fb_dt$taxon, "Q123")
+  expect_s3_class(fb_dt$modified, "POSIXct")
+})

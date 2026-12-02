@@ -48,8 +48,5 @@ taxon_name_to_qid <- function(taxon_name) {
     sparql_query = query
   ) |>
     tidytable::pull(taxon) |>
-    sub(
-      pattern = "^https?://www\\.wikidata\\.org/entity/",
-      replacement = ""
-    )
+    strip_wikidata_entity_prefix()
 }

@@ -142,7 +142,7 @@ query_wikidata <- function(
     for (j in char_j) {
       v <- dt[[j]]
       if (any(grepl(wd, v, perl = TRUE), na.rm = TRUE)) {
-        data.table::set(dt, j = j, value = sub(wd, "", v, perl = TRUE))
+        data.table::set(dt, j = j, value = strip_wikidata_entity_prefix(v))
       }
     }
     dt
@@ -192,11 +192,44 @@ query_wikidata <- function(
       stop("HTTP ", resp$status_code, " from ", ep, call. = FALSE)
     }
 
-    body <- jsonlite::fromJSON(
-      rawToChar(resp$content),
-      simplifyVector = FALSE
+    body <- tryCatch(
+      jsonlite::fromJSON(rawToChar(resp$content), simplifyVector = FALSE),
+      error = function(e) {
+        stop(
+          "Malformed SPARQL JSON response from ",
+          ep,
+          ": ",
+          conditionMessage(e),
+          call. = FALSE
+        )
+      }
     )
-    col_names <- unlist(body$head$vars)
+    if (
+      !is.list(body) ||
+        !is.list(body$head) ||
+        is.null(body$head$vars) ||
+        !is.list(body$results) ||
+        !is.list(body$results$bindings)
+    ) {
+      stop(
+        "Malformed SPARQL JSON response from ",
+        ep,
+        ": missing 'head$vars' or 'results$bindings'.",
+        call. = FALSE
+      )
+    }
+    col_names <- unlist(body$head$vars, use.names = FALSE)
+    if (length(col_names) == 0L) {
+      return(data.table::data.table())
+    }
+    if (!is.character(col_names)) {
+      stop(
+        "Malformed SPARQL JSON response from ",
+        ep,
+        ": 'head$vars' must contain variable names.",
+        call. = FALSE
+      )
+    }
     bindings <- body$results$bindings
 
     if (length(bindings) == 0L) {
@@ -277,12 +310,12 @@ query_wikidata <- function(
     tryCatch(
       preferred(ep, accept = preferred_accept, use_post = use_post),
       error = function(e) {
-        message(
+        logger::log_warn(
           "Preferred format attempt failed on ",
           ep,
           " (",
           conditionMessage(e),
-          ") - retrying with alternate format."
+          "); retrying with alternate format."
         )
         alternate(ep, accept = alternate_accept, use_post = use_post)
       }

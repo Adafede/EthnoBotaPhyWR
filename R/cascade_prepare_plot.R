@@ -73,21 +73,17 @@ prepare_plot <- function(dataframe, organism = "species") {
     tidytable::distinct(group) |>
     tidytable::pull()
 
-  if (length(tempval) != 0L) {
-    samples_0 <- presamples |>
-      tidytable::filter(group == tempval) |>
-      tidytable::mutate(group = 666)
-
-    samples_1 <- presamples |>
-      tidytable::filter(group > tempval) |>
-      tidytable::mutate(group = group - 1)
-
-    samples_2 <- presamples |>
-      tidytable::filter(group < tempval)
-
-    samples <- tidytable::bind_rows(samples_0, samples_1, samples_2)
+  samples <- if (length(tempval) != 0L) {
+    presamples |>
+      tidytable::mutate(
+        group = ifelse(
+          group == tempval,
+          666,
+          ifelse(group > tempval, group - 1, group)
+        )
+      )
   } else {
-    samples <- presamples
+    presamples
   }
 
   shade_mat <- do.call(rbind, microshades)

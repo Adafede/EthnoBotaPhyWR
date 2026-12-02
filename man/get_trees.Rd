@@ -13,14 +13,14 @@ get_trees(ott_ids, df_counted, taxon_name)
 \code{compounds_count}, and \code{ethnobotanical_count} columns, and optionally
 \code{exemplar_ott_id}.}
 
-\item{taxon_name}{Character. Name of the focal taxon used for logging and
-fallback naming.}
+\item{taxon_name}{Character. Name of the focal taxon used for warning and log
+context when Open Tree of Life retrieval fails.}
 }
 \value{
 A list with the taxa missing from the full tree, the full tree
 object, and the phytochemical tree object. When an Open Tree of Life query
-fails, the affected tree is a star tree and the list carries
-\code{attr(, "otl_failed") = TRUE}.
+fails, the affected tree is a star tree, a warning is emitted, and the list
+carries \code{attr(, "otl_failed") = TRUE}.
 }
 \description{
 Builds the full and phytochemical trees for a collection of OTT IDs via the

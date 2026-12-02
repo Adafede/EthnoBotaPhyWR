@@ -73,8 +73,13 @@ prepare_hierarchy <- function(dataframe) {
     sample_col
   }
   w_col <- if ("weight" %in% names(df)) {
-    w <- suppressWarnings(as.numeric(df$weight))
-    ifelse(is.finite(w) & w > 0, w, 1)
+    parse_numeric_clean(
+      df$weight,
+      default = 1,
+      min_val = 0,
+      strict_min = TRUE,
+      warn_context = "prepare_hierarchy(weight)"
+    )
   } else {
     rep(1, nrow(df))
   }

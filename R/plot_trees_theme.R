@@ -311,6 +311,17 @@ build_hierarchical_legend_spec <- function(df_cls, tip_labels = NULL) {
 }
 
 #' @noRd
+compute_tree_span <- function(tree) {
+  if (!is.null(tree$edge.length) && !anyNA(tree$edge.length)) {
+    max(ape::node.depth.edgelength(tree), na.rm = TRUE)
+  } else if (ape::Ntip(tree) <= 1L || nrow(tree$edge) == 0L) {
+    1
+  } else {
+    max(ape::node.depth(tree, method = 2), na.rm = TRUE) - 1
+  }
+}
+
+#' @noRd
 estimate_tree_layout <- function(
   tree,
   preferred_offset = NULL,
@@ -325,8 +336,7 @@ estimate_tree_layout <- function(
   max_label_width <- max(nchar(tip_labels), 0L, na.rm = TRUE)
   max_visual_width <- max(visual_str_width(tip_labels), 1, na.rm = TRUE)
 
-  p_tmp <- ggtree::ggtree(tree, layout = "rectangular")
-  tree_span <- max(1, max(p_tmp$data$x, na.rm = TRUE))
+  tree_span <- max(1, compute_tree_span(tree))
 
   label_size <- if (n_tips <= 160L) {
     2.9

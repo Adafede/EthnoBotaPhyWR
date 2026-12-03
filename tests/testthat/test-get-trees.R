@@ -177,3 +177,129 @@ test_that("get_trees emits structured warning on malformed OTL JSON and handles 
   expect_s3_class(res_na$tree_taxa_phyto, "phylo")
   expect_identical(nrow(res_na$taxa_not_in_tree), 2L)
 })
+
+test_that("fetch_otl_induced_subtree prunes unknown OTT IDs and query_otl_induced uses rotl fallback", {
+  fetch_fn <- pkg_internal("fetch_otl_induced_subtree")
+  q_otl <- pkg_internal("query_otl_induced")
+  ph_fn <- pkg_internal("build_placeholder_tree")
+  get_tr <- pkg_internal("get_trees")
+
+  # Input guards in get_trees
+  df_min <- data.frame(
+    taxon_name = c("GenA", "GenB"),
+    taxon_id_ott = c("10", "20"),
+    compounds_count = c(1L, 0L),
+    ethnobotanical_count = c(0L, 1L),
+    stringsAsFactors = FALSE
+  )
+  expect_error(get_tr(list(1), df_min, "Fam"), "ott_ids")
+  expect_error(get_tr(c(10, 20), df_min, ""), "taxon_name")
+
+  # 1-tip placeholder tree
+  ph1 <- ph_fn("10", df_min)
+  expect_identical(ape::Ntip(ph1), 1L)
+  expect_identical(ph1$tip.label, "GenA")
+  expect_identical(ph1$tip_id_ott, "10")
+
+  # <2 valid IDs guard in query_otl_induced
+  res_short <- q_otl(c(10L))
+  expect_null(res_short$tree)
+  expect_true(grepl("fewer than 2", res_short$error))
+
+  # HTTP 400 with unknown IDs leaving >=2 valid IDs retries and succeeds
+  state <- new.env(parent = emptyenv())
+  state$calls <- 0L
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      state$calls <- state$calls + 1L
+      if (state$calls == 1L) {
+        payload <- list(unknown = list(ott999 = "not_found"))
+        return(list(
+          status_code = 400L,
+          content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+        ))
+      }
+      payload <- list(newick = "(GenA_ott10:1,GenB_ott20:1);")
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+      )
+    },
+    .package = "curl"
+  )
+  res_pruned <- q_otl(c(10L, 20L, 999L))
+  expect_identical(state$calls, 2L)
+  expect_s3_class(res_pruned$tree, "phylo")
+  expect_null(res_pruned$error)
+
+  # HTTP 400 leaving <2 valid IDs stops without second request
+  state$calls2 <- 0L
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      state$calls2 <- state$calls2 + 1L
+      payload <- list(
+        unknown = list(ott999 = "not_found", ott888 = "not_found")
+      )
+      list(
+        status_code = 400L,
+        content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+      )
+    },
+    .package = "curl"
+  )
+  res_too_few <- q_otl(c(10L, 888L, 999L))
+  expect_identical(state$calls2, 1L)
+  expect_null(res_too_few$tree)
+  expect_true(grepl("after pruning unknown", res_too_few$error))
+
+  # HTTP 500 JSON without newick
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(status_code = 500L, content = charToRaw('{"error":"down"}'))
+    },
+    .package = "curl"
+  )
+  res_no_nwk <- q_otl(c(10L, 20L))
+  expect_null(res_no_nwk$tree)
+  expect_true(grepl("without a Newick tree", res_no_nwk$error))
+
+  # Non-list JSON payload error in fetch_otl_induced_subtree
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(status_code = 200L, content = charToRaw('"just a string"'))
+    },
+    .package = "curl"
+  )
+  expect_error(fetch_fn(c(10L, 20L)), "invalid JSON payload")
+
+  # rotl::tol_induced_subtree fallback success when OTL v3 errors
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) stop("otl v3 down"),
+    .package = "curl"
+  )
+  testthat::local_mocked_bindings(
+    tol_induced_subtree = function(...) {
+      ape::read.tree(text = "(GenA_ott10:1,GenB_ott20:1);")
+    },
+    .package = "rotl"
+  )
+  res_rotl <- q_otl(c(10L, 20L))
+  expect_s3_class(res_rotl$tree, "phylo")
+  expect_null(res_rotl$error)
+
+  # Unresolved tip labels without _ott suffix match cleaned taxon_name or keep label
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      payload <- list(newick = "(GenA:1,Mystery_sp:1);")
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+      )
+    },
+    .package = "curl"
+  )
+  res_unres <- get_tr(c("10", "20"), df_min, "Fam")
+  expect_true(all(
+    c("GenA", "Mystery sp") %in% res_unres$tree_taxa_full$tip.label
+  ))
+})

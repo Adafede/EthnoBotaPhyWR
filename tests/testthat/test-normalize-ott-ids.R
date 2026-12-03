@@ -69,4 +69,7 @@ test_that("parse_numeric_clean and parse_integer_clean validate and coerce clean
     "ictx: 1 non-integer value\\(s\\) coerced to NA"
   )
   expect_identical(bad_int, c(1L, 0L))
+  expect_identical(p_int(factor(c("3", "4"))), c(3L, 4L))
+  expect_error(p_num(list(1)), "Expected numeric")
+  expect_error(p_int(list(1)), "Expected integer")
 })

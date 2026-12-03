@@ -215,3 +215,207 @@ test_that("query_wikidata rejects malformed SPARQL JSON and parses valid JSON ed
   expect_identical(fb_dt$taxon, "Q123")
   expect_s3_class(fb_dt$modified, "POSIXct")
 })
+
+test_that("get_results_wd helpers construct valid QLever SPARQL queries and validate QIDs", {
+  sub_wd <- pkg_internal("get_subtaxa_wd")
+  ott_wd <- pkg_internal("get_ott_ids_wd")
+  cpd_wd <- pkg_internal("get_compounds_wd")
+  use_wd <- pkg_internal("get_uses_wd")
+  lot_wd <- pkg_internal("get_lotus_wd")
+  q_retry <- pkg_internal("query_wikidata_with_retry")
+
+  calls <- new.env(parent = emptyenv())
+  calls$records <- list()
+  testthat::local_mocked_bindings(
+    query_wikidata = function(endpoint, sparql_query, ...) {
+      calls$records[[length(calls$records) + 1L]] <- list(
+        endpoint = endpoint,
+        sparql_query = sparql_query
+      )
+      data.table::data.table(ok = "1")
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+
+  expect_identical(sub_wd("Q133080")$ok, "1")
+  expect_identical(ott_wd("Q133080")$ok, "1")
+  expect_identical(cpd_wd("Q133080")$ok, "1")
+  expect_identical(use_wd("Q133080")$ok, "1")
+  expect_identical(lot_wd()$ok, "1")
+
+  expect_length(calls$records, 5L)
+  for (rec in calls$records) {
+    expect_identical(rec$endpoint, "https://qlever.dev/api/wikidata")
+  }
+  expect_true(grepl(
+    "wd:Q133080",
+    calls$records[[1L]]$sparql_query,
+    fixed = TRUE
+  ))
+  expect_true(grepl("wdt:P105", calls$records[[1L]]$sparql_query, fixed = TRUE))
+  expect_true(grepl("wdt:P225", calls$records[[1L]]$sparql_query, fixed = TRUE))
+  expect_true(grepl(
+    "wd:Q133080",
+    calls$records[[2L]]$sparql_query,
+    fixed = TRUE
+  ))
+  expect_true(grepl(
+    "wdt:P9157",
+    calls$records[[2L]]$sparql_query,
+    fixed = TRUE
+  ))
+  expect_true(grepl(
+    "wd:Q133080",
+    calls$records[[3L]]$sparql_query,
+    fixed = TRUE
+  ))
+  expect_true(grepl("wdt:P703", calls$records[[3L]]$sparql_query, fixed = TRUE))
+  expect_true(grepl(
+    "wd:Q133080",
+    calls$records[[4L]]$sparql_query,
+    fixed = TRUE
+  ))
+  expect_true(grepl("p:P366", calls$records[[4L]]$sparql_query, fixed = TRUE))
+  expect_true(grepl(
+    "prov:wasDerivedFrom/pr:P248",
+    calls$records[[4L]]$sparql_query,
+    fixed = TRUE
+  ))
+  expect_false(grepl("wd:Q", calls$records[[5L]]$sparql_query, fixed = TRUE))
+  expect_true(grepl("wdt:P235", calls$records[[5L]]$sparql_query, fixed = TRUE))
+
+  expect_error(ott_wd("bad"), "QID")
+  expect_error(cpd_wd("Q0"), "QID")
+  expect_error(use_wd(NA_character_), "QID")
+  expect_error(q_retry(max_retries = 0L), "failed after retries")
+})
+
+test_that("query_wikidata validates all parameters, supports POST/remove_url=FALSE, and handles JSON edge cases", {
+  q_wd <- pkg_internal("query_wikidata")
+  build_url <- pkg_internal("sparql_build_url")
+
+  expect_error(q_wd("SELECT *", remove_url = "yes"), "remove_url")
+  expect_error(q_wd("SELECT *", endpoint = 123), "endpoint")
+  expect_error(q_wd("SELECT *", agent = NA_character_), "agent")
+  expect_error(q_wd("SELECT *", headers = 123), "headers")
+  expect_error(q_wd("SELECT *", fallback = NA), "fallback")
+  expect_error(q_wd("SELECT *", post = "no"), "post")
+
+  expect_true(grepl(
+    "&query=",
+    build_url("https://ep.example/sparql?format=csv", "SELECT *"),
+    fixed = TRUE
+  ))
+
+  # remove_url = FALSE + post = TRUE via CSV
+  seen_urls <- new.env(parent = emptyenv())
+  seen_urls$urls <- character(0)
+  testthat::local_mocked_bindings(
+    curl_download = function(url, destfile, handle = NULL, quiet = TRUE) {
+      seen_urls$urls <- c(seen_urls$urls, url)
+      writeLines(
+        c(
+          "taxon,name",
+          "http://www.wikidata.org/entity/Q100,Dendrobium"
+        ),
+        destfile
+      )
+      destfile
+    },
+    .package = "curl"
+  )
+  dt_raw <- q_wd(
+    sparql_query = "SELECT ?taxon ?name WHERE {}",
+    remove_url = FALSE,
+    endpoint = "https://qlever.dev/api/wikidata",
+    fallback = FALSE,
+    post = TRUE
+  )
+  expect_identical(seen_urls$urls, "https://qlever.dev/api/wikidata")
+  expect_identical(dt_raw$taxon, "http://www.wikidata.org/entity/Q100")
+
+  # JSON edge cases: empty vars, non-character vars, mixed null/missing + dateTime
+  empty_vars_json <- '{"head":{"vars":[]},"results":{"bindings":[]}}'
+  bad_vars_json <- '{"head":{"vars":[1,2]},"results":{"bindings":[]}}'
+  mixed_json <- paste0(
+    '{"head":{"vars":["taxon","label","modified"]},',
+    '"results":{"bindings":[',
+    '{"taxon":{"type":"uri","value":"http://www.wikidata.org/entity/Q1"},',
+    '"modified":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#dateTime","value":"2026-01-15T12:30:00Z"}},',
+    '{"taxon":{"type":"uri","value":"http://www.wikidata.org/entity/Q2"},',
+    '"label":{"type":"literal","value":"Two"}}',
+    "]}}"
+  )
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(status_code = 200L, content = charToRaw(empty_vars_json))
+    },
+    .package = "curl"
+  )
+  dt_ev <- q_wd(
+    "SELECT * WHERE {}",
+    endpoint = "https://qlever.dev/api/wikidata",
+    headers = "application/sparql-results+json",
+    fallback = FALSE
+  )
+  expect_identical(ncol(dt_ev), 0L)
+
+  testthat::local_mocked_bindings(
+    curl_download = function(url, destfile, handle = NULL, quiet = TRUE) {
+      stop("csv disabled")
+    },
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(status_code = 200L, content = charToRaw(bad_vars_json))
+    },
+    .package = "curl"
+  )
+  expect_error(
+    pkg_internal("sparql_execute_json")(
+      "https://qlever.dev/api/wikidata",
+      "SELECT * WHERE {}",
+      "EthnoBotaPhyWR",
+      10L,
+      TRUE
+    ),
+    "variable names"
+  )
+
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(status_code = 200L, content = charToRaw(mixed_json))
+    },
+    .package = "curl"
+  )
+  dt_mix <- q_wd(
+    "SELECT ?taxon ?label ?modified WHERE {}",
+    endpoint = "https://qlever.dev/api/wikidata",
+    headers = "application/sparql-results+json",
+    fallback = FALSE
+  )
+  expect_identical(dt_mix$taxon, c("Q1", "Q2"))
+  expect_identical(dt_mix$label, c(NA_character_, "Two"))
+  expect_s3_class(dt_mix$modified, "POSIXct")
+  expect_true(is.na(dt_mix$modified[2L]))
+
+  # Both primary and fallback failing raises combined error after warning
+  testthat::local_mocked_bindings(
+    curl_download = function(url, destfile, handle = NULL, quiet = TRUE) {
+      stop("csv down")
+    },
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(status_code = 503L, content = raw(0))
+    },
+    .package = "curl"
+  )
+  expect_warning(
+    expect_error(
+      q_wd(
+        "SELECT * WHERE {}",
+        endpoint = "https://query.wikidata.org/sparql",
+        fallback = TRUE
+      ),
+      "Both endpoints failed.*Primary.*Fallback"
+    ),
+    "Primary endpoint failed"
+  )
+})

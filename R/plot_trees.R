@@ -155,77 +155,19 @@ build_tree_bars_plot <- function(
   df_cls_sub <- fruit_data$df_cls_sub
   fruit_mapping <- fruit_data$fruit_mapping
 
-  bar_x0 <- max_x * (1 + layout_cfg$fruit_offset)
-  bar_span <- max_x * layout_cfg$fruit_width
-  n_tips_tree <- max(1L, length(tree$tip.label))
-  max_log_val <- log1p(max(1, max_display_compounds))
-  raw_ticks <- c(0, 1, 10, 50, 100, 250, 500, 1000)
-  keep_ticks <- raw_ticks[raw_ticks <= max(1, max_display_compounds)]
-  if (
-    length(keep_ticks) > 0L &&
-      max_display_compounds > max(keep_ticks) * 1.15
-  ) {
-    keep_ticks <- c(keep_ticks, as.integer(round(max_display_compounds)))
-  }
-  tick_x_vals <- bar_x0 + bar_span * (log1p(keep_ticks) / max_log_val)
-  tick_df <- data.frame(
-    tick_x = tick_x_vals,
-    tick_y = rep(n_tips_tree + 0.9, length(keep_ticks)),
-    tick_label = as.character(keep_ticks),
-    stringsAsFactors = FALSE
+  geom <- compute_bar_axis_geometry(
+    tree = tree,
+    p_base_data = p_base$data,
+    layout_cfg = layout_cfg,
+    max_display_compounds = max_display_compounds
   )
-  tick_bottom_df <- data.frame(
-    tick_x = tick_x_vals,
-    tick_y = rep(0.25, length(keep_ticks)),
-    tick_label = as.character(keep_ticks),
-    stringsAsFactors = FALSE
-  )
-  pos_tick_x <- tick_x_vals[keep_ticks > 0]
-  grid_df <- if (length(pos_tick_x) > 0L) {
-    data.frame(
-      tick_x = pos_tick_x,
-      y = rep(0.45, length(pos_tick_x)),
-      tick_y = rep(n_tips_tree + 0.65, length(pos_tick_x)),
-      stringsAsFactors = FALSE
-    )
-  } else {
-    data.frame(
-      tick_x = numeric(0),
-      y = numeric(0),
-      tick_y = numeric(0),
-      stringsAsFactors = FALSE
-    )
-  }
-
-  tip_rows <- p_base$data[
-    p_base$data$isTip &
-      !is.na(p_base$data$tip_bar_frac) &
-      p_base$data$tip_bar_frac > 0,
-    ,
-    drop = FALSE
-  ]
-  leader_df <- if (nrow(tip_rows) > 0L) {
-    vw_i <- visual_str_width(tip_rows$label)
-    max_vw <- max(1, layout_cfg$max_visual_width)
-    label_col_w <- max(0.01 * max_x, bar_x0 - label_x)
-    x_start <- label_x +
-      label_col_w * pmin(0.95, (vw_i / max_vw) * 0.90 + 0.04)
-    x_end <- rep(bar_x0 - 0.005 * max_x, nrow(tip_rows))
-    keep_ldr <- x_end > (x_start + 0.006 * max_x)
-    data.frame(
-      x = x_start[keep_ldr],
-      tick_x = x_end[keep_ldr],
-      y = tip_rows$y[keep_ldr],
-      stringsAsFactors = FALSE
-    )
-  } else {
-    data.frame(
-      x = numeric(0),
-      tick_x = numeric(0),
-      y = numeric(0),
-      stringsAsFactors = FALSE
-    )
-  }
+  bar_x0 <- geom$bar_x0
+  bar_span <- geom$bar_span
+  n_tips_tree <- geom$n_tips_tree
+  tick_df <- geom$tick_df
+  tick_bottom_df <- geom$tick_bottom_df
+  grid_df <- geom$grid_df
+  leader_df <- geom$leader_df
 
   taxon_hdr_label <- if (has_collapsed) {
     "Taxon (+N collapsed)"

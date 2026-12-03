@@ -366,3 +366,120 @@ resolve_exemplar_otts <- function(spe_df) {
     stringsAsFactors = FALSE
   )
 }
+
+#' @noRd
+summarize_family_connectivity_enrichment <- function(
+  taxa_compounds,
+  lotus_compounds,
+  taxa_gen,
+  taxa_spe,
+  taxa_var,
+  taxon_name,
+  n_multiple_genera
+) {
+  n_connectivities <- taxa_compounds |>
+    tidytable::distinct(connectivity_layer) |>
+    nrow()
+  logger::log_info(
+    "And ",
+    lotus_compounds |> tidytable::distinct(connectivity_layer) |> nrow(),
+    " unique connectivities were found among all taxa in Wikidata"
+  )
+  logger::log_info(
+    "Among the ",
+    n_connectivities,
+    " unique connectivities found in ",
+    taxon_name,
+    " ..."
+  )
+  taxa_compounds_specific <- taxa_compounds |>
+    tidytable::anti_join(
+      lotus_compounds |>
+        tidytable::anti_join(
+          taxa_compounds,
+          by = c("taxon" = "taxon")
+        ),
+      by = c("connectivity_layer" = "connectivity_layer")
+    )
+  logger::log_info(
+    "... ",
+    taxa_compounds_specific |>
+      tidytable::distinct(connectivity_layer) |>
+      nrow(),
+    " were specific to the family ..."
+  )
+
+  taxa_compounds_specific_genus <- map_compounds_to_genera(
+    taxa_compounds_specific,
+    taxa_gen,
+    taxa_spe,
+    taxa_var
+  ) |>
+    tidytable::distinct(connectivity_layer, generic_epithet) |>
+    tidytable::group_by(connectivity_layer) |>
+    tidytable::count(sort = TRUE)
+  logger::log_info(
+    "... ... of which ",
+    taxa_compounds_specific_genus |>
+      tidytable::filter(n == 1L) |>
+      nrow(),
+    " were specific to a genus within the family"
+  )
+  logger::log_info(
+    "... ... of which ",
+    taxa_compounds_specific_genus |>
+      tidytable::filter(n > 1L) |>
+      nrow(),
+    " were found in multiple genera within the family"
+  )
+  widespread_connectivities <- taxa_compounds_specific_genus |>
+    tidytable::filter(n >= n_multiple_genera) |>
+    tidytable::pull(connectivity_layer)
+  logger::log_info(
+    "... ... of which ",
+    length(widespread_connectivities),
+    " were found in at least ",
+    n_multiple_genera,
+    " genera within the family"
+  )
+  logger::log_info(
+    "... ... ... these were ",
+    paste0(widespread_connectivities, collapse = ", ")
+  )
+
+  lotus_outside <- lotus_compounds |>
+    tidytable::anti_join(taxa_compounds, by = c("taxon" = "taxon"))
+  conn_genera <- map_compounds_to_genera(
+    taxa_compounds,
+    taxa_gen,
+    taxa_spe,
+    taxa_var
+  ) |>
+    tidytable::summarize(
+      n_genera = tidytable::n_distinct(generic_epithet),
+      .by = connectivity_layer
+    )
+  conn_enrichment <- connectivity_enrichment(taxa_compounds, lotus_outside) |>
+    tidytable::inner_join(conn_genera, by = "connectivity_layer") |>
+    tidytable::arrange(-n_genera, -log2_or)
+  enriched_widespread <- conn_enrichment |>
+    tidytable::filter(
+      n_genera >= n_multiple_genera & q_val < 0.05 & log2_or > 2
+    )
+  logger::log_info(
+    "... Using hypergeometric enrichment (FDR q < 0.05, log2 OR > 2) vs LOTUS, ",
+    nrow(enriched_widespread),
+    " widespread connectivities (>= ",
+    n_multiple_genera,
+    " genera) were statistically enriched chemotaxonomic markers: ",
+    paste0(enriched_widespread$connectivity_layer, collapse = ", ")
+  )
+
+  invisible(list(
+    specific = taxa_compounds_specific,
+    specific_genus = taxa_compounds_specific_genus,
+    widespread = widespread_connectivities,
+    enrichment = conn_enrichment,
+    enriched_widespread = enriched_widespread
+  ))
+}

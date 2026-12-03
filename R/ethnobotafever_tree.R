@@ -309,99 +309,14 @@ ethnobotafever_tree <- function(
 
   lotus_compounds <- get_lotus_wd() |>
     collapse_to_connectivity()
-  logger::log_info(
-    "And ",
-    lotus_compounds |> tidytable::distinct(connectivity_layer) |> nrow(),
-    " unique connectivities were found among all taxa in Wikidata"
-  )
-  logger::log_info(
-    "Among the ",
-    n_connectivities,
-    " unique connectivities found in ",
-    taxon_name,
-    " ..."
-  )
-  taxa_compounds_specific <- taxa_compounds |>
-    tidytable::anti_join(
-      lotus_compounds |>
-        tidytable::anti_join(
-          taxa_compounds,
-          by = c("taxon" = "taxon")
-        ),
-      by = c("connectivity_layer" = "connectivity_layer")
-    )
-  logger::log_info(
-    "... ",
-    taxa_compounds_specific |>
-      tidytable::distinct(connectivity_layer) |>
-      nrow(),
-    " were specific to the family ..."
-  )
-
-  taxa_compounds_specific_genus <- map_compounds_to_genera(
-    taxa_compounds_specific,
-    taxa_gen,
-    taxa_spe,
-    taxa_var
-  ) |>
-    tidytable::distinct(connectivity_layer, generic_epithet) |>
-    tidytable::group_by(connectivity_layer) |>
-    tidytable::count(sort = TRUE)
-  logger::log_info(
-    "... ... of which ",
-    taxa_compounds_specific_genus |>
-      tidytable::filter(n == 1L) |>
-      nrow(),
-    " were specific to a genus within the family"
-  )
-  logger::log_info(
-    "... ... of which ",
-    taxa_compounds_specific_genus |>
-      tidytable::filter(n > 1L) |>
-      nrow(),
-    " were found in multiple genera within the family"
-  )
-  widespread_connectivities <- taxa_compounds_specific_genus |>
-    tidytable::filter(n >= n_multiple_genera) |>
-    tidytable::pull(connectivity_layer)
-  logger::log_info(
-    "... ... of which ",
-    length(widespread_connectivities),
-    " were found in at least ",
-    n_multiple_genera,
-    " genera within the family"
-  )
-  logger::log_info(
-    "... ... ... these were ",
-    paste0(widespread_connectivities, collapse = ", ")
-  )
-
-  lotus_outside <- lotus_compounds |>
-    tidytable::anti_join(taxa_compounds, by = c("taxon" = "taxon"))
-  conn_genera <- map_compounds_to_genera(
-    taxa_compounds,
-    taxa_gen,
-    taxa_spe,
-    taxa_var
-  ) |>
-    tidytable::summarize(
-      n_genera = tidytable::n_distinct(generic_epithet),
-      .by = connectivity_layer
-    )
-  conn_enrichment <- connectivity_enrichment(taxa_compounds, lotus_outside) |>
-    tidytable::inner_join(conn_genera, by = "connectivity_layer") |>
-    tidytable::arrange(-n_genera, -log2_or)
-  enriched_widespread <- conn_enrichment |>
-    tidytable::filter(
-      n_genera >= n_multiple_genera & q_val < 0.05 & log2_or > 2
-    )
-  logger::log_info(
-    "... Using hypergeometric enrichment (FDR q < 0.05, log2 OR > 2) vs LOTUS, ",
-    nrow(enriched_widespread),
-    " widespread connectivities (>= ",
-    n_multiple_genera,
-    " genera) were statistically enriched chemotaxonomic markers: ",
-    paste0(enriched_widespread$connectivity_layer, collapse = ", ")
+  summarize_family_connectivity_enrichment(
+    taxa_compounds = taxa_compounds,
+    lotus_compounds = lotus_compounds,
+    taxa_gen = taxa_gen,
+    taxa_spe = taxa_spe,
+    taxa_var = taxa_var,
+    taxon_name = taxon_name,
+    n_multiple_genera = n_multiple_genera
   )
 
   genus_agg <- aggregate_genus_counts(
@@ -416,62 +331,7 @@ ethnobotafever_tree <- function(
   taxa_var_ott_cpd <- genus_agg$taxa_var_ott_cpd
   taxa_ethno_counted <- genus_agg$taxa_ethno_counted
 
-  count_distinct_genera <- function(df) {
-    df |>
-      tidytable::distinct(taxon_name, taxon, taxon_id_ott) |>
-      nrow()
-  }
-  logger::log_info(
-    "Among the ",
-    count_distinct_genera(taxa_ethno_counted),
-    " ",
-    taxon_name,
-    " genera and their subtaxa with an Open Tree of Life ID in Wikidata ..."
-  )
-  logger::log_info(
-    "... ",
-    count_distinct_genera(
-      tidytable::filter(taxa_ethno_counted, ethnobotanical_count >= 1L)
-    ),
-    " had an ethnobotanical use reported"
-  )
-  logger::log_info(
-    "... ",
-    count_distinct_genera(
-      tidytable::filter(taxa_ethno_counted, compounds_count >= 1L)
-    ),
-    " had at least one chemical compound reported in Wikidata"
-  )
-  logger::log_info(
-    "... ",
-    count_distinct_genera(
-      tidytable::filter(
-        taxa_ethno_counted,
-        ethnobotanical_count >= 1L & compounds_count >= 1L
-      )
-    ),
-    " had both"
-  )
-
-  tab_2x2 <- table(
-    has_ethno = taxa_ethno_counted$ethnobotanical_count >= 1L,
-    has_cpd = taxa_ethno_counted$compounds_count >= 1L
-  )
-  if (all(dim(tab_2x2) == c(2L, 2L))) {
-    ft_res <- stats::fisher.test(tab_2x2)
-    logger::log_info(
-      sprintf(
-        paste0(
-          "... Fisher's exact test for ethnobotanical-phytochemical ",
-          "enrichment across genera: OR = %.2f (95%% CI [%.2f, %.2f], p = %.3g)"
-        ),
-        unname(ft_res$estimate),
-        ft_res$conf.int[1L],
-        ft_res$conf.int[2L],
-        ft_res$p.value
-      )
-    )
-  }
+  log_genus_summary_and_fisher(taxa_ethno_counted, taxon_name)
 
   sub_agg <- aggregate_species_subset(
     taxa_ethno_counted = taxa_ethno_counted,

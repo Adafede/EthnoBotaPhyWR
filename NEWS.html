@@ -47,7 +47,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-6c7515bc2a27c7d59068e971062efa9f.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-496100900734993f27a0ae565c6adc01.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -261,6 +261,11 @@ window.Quarto = {
 <li>Switched NPClassifier SMILES query encoding in internal <code>get_npclassifier_taxonomy()</code> to <code>curl::curl_escape()</code>, recovering classifications for SMILES containing <code>%10</code>/<code>%11</code> ring closures and formal charges; repaired the 19 affected rows in <code>data-raw/</code> TSVs and updated tree caches and iTOL outputs.</li>
 <li>Hardened input path validation, SPARQL literal escaping in internal <code>taxon_name_to_qid()</code>, strict QID regex validation, edge guards around <code>lm()</code> compound-richness residuals, HTML title escaping in <code>plot_trees()</code>, and guarded <code>log10()</code> of zero ethnobotanical counts.</li>
 <li>Added automated offline test suites, <code>.lintr</code> configuration, <code>jarl</code> and coverage CI workflows, and synced citation/package metadata.</li>
+<li>Decomposed <code>ethnobotafever_tree()</code>, <code>plot_trees()</code>, <code>collapse_unstudied_clades()</code>, and <code>query_wikidata()</code> into focused internal modules and helper functions across <code>pipeline_*</code>, <code>plot_trees_*</code>, <code>phylo_comparative</code>, <code>utils_coercion</code>, and SPARQL transport helpers.</li>
+<li>Hardened SPARQL JSON and Open Tree of Life JSON payload parsing against malformed payloads, non-list JSON bodies, and missing binding fields.</li>
+<li>Fixed <code>plot_trees()</code> so empty <code>df_classes</code> tables render cleanly without failing <code>ggtreeExtra::geom_fruit()</code>.</li>
+<li>Documented internal branch midpoint display rules, nested-clade Benjamini-Hochberg (PRDS) interpretation for <code>is_hot_node</code>, and species-level richness and count semantics.</li>
+<li>Optimized phylogenetic layout estimation via direct <code>ape</code> depth calculations, vectorized Blomberg’s <span class="math inline">\(K\)</span> permutation contrasts in postorder, and reduced SPARQL JSON binding extraction to a single pass per column.</li>
 </ul>
 
 

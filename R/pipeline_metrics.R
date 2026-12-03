@@ -130,7 +130,7 @@ compounds_residual <- function(compounds_count, species_count) {
   if (length(x) < 2L || stats::sd(x) == 0) {
     return(out)
   }
-  out[fit_rows] <- round(unname(stats::residuals(stats::lm(y ~ x))), 4L)
+  out[fit_rows] <- round(unname(stats::lm.fit(cbind(1, x), y)$residuals), 4L)
   out
 }
 

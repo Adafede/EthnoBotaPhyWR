@@ -230,6 +230,13 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   expect_true(file.exists(file.path(out_dir, "full.svg")))
   expect_true(file.exists(file.path(out_dir, "full.pdf")))
   expect_gt(file.info(file.path(out_dir, "full.pdf"))$size, 0)
+  if (
+    requireNamespace("ggiraph", quietly = TRUE) &&
+      requireNamespace("htmlwidgets", quietly = TRUE)
+  ) {
+    expect_true(file.exists(file.path(out_dir, "full.html")))
+    expect_gt(file.info(file.path(out_dir, "full.html"))$size, 0)
+  }
   expect_true(file.exists(file.path(out_dir, "counts.tsv")))
   expect_true(file.exists(file.path(out_dir, "counts_sub.tsv")))
   expect_true(file.exists(res$log_file))
@@ -335,6 +342,9 @@ test_that("ethnobotafever_tree logs Fisher 2x2 enrichment, example families, loc
   )
   tr_phyto_struct <- ape::keep.tip(tr_gen_struct, sprintf("Gen%d", 1:6))
 
+  export_state <- new.env(parent = emptyenv())
+  export_state$calls <- 0L
+
   testthat::local_mocked_bindings(
     taxon_name_to_qid = function(taxon_name) {
       if (identical(taxon_name, "Fabaceae")) "Q44448" else "Q1000"
@@ -385,6 +395,16 @@ test_that("ethnobotafever_tree logs Fisher 2x2 enrichment, example families, loc
         )
       }
     },
+    export_tree_bundle = function(
+      plot_obj,
+      girafe_obj,
+      layout_cfg,
+      file_path,
+      title = "Phylogenetic Tree"
+    ) {
+      export_state$calls <- export_state$calls + 1L
+      invisible(file_path)
+    },
     .package = "EthnoBotaPhyWR"
   )
 
@@ -407,6 +427,7 @@ test_that("ethnobotafever_tree logs Fisher 2x2 enrichment, example families, loc
     log_dir = out_dir
   )
 
+  expect_identical(export_state$calls, 4L)
   log_lines <- readLines(res$log_file)
   expect_true(any(grepl("Fisher's exact test", log_lines, fixed = TRUE)))
   expect_true(any(grepl("Blomberg's K", log_lines, fixed = TRUE)))

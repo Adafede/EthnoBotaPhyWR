@@ -201,6 +201,106 @@ compute_hot_nodes <- function(partitions, tip_val_vec, tip_sp_vec, valid_tips) {
   list(pval = internal_hot_p, qval = internal_hot_q)
 }
 
+#' Precompute postorder binary PIC contrast topology and weights
+#'
+#' @param tr_bin Dichotomous `phylo` object with `edge.length`.
+#' @return List with node indices, contrast weights, inverse variance sums, and
+#'   root variance.
+#' @noRd
+prepare_binary_pic <- function(tr_bin) {
+  n_s <- ape::Ntip(tr_bin)
+  tr_p <- ape::reorder.phylo(tr_bin, "postorder")
+  e_mat <- tr_p$edge
+  elen <- tr_p$edge.length
+  n_int <- tr_p$Nnode
+  p_order <- unique(e_mat[, 1L], fromLast = TRUE)
+  p_pos <- match(e_mat[, 1L], p_order)
+
+  e1 <- integer(n_int)
+  e2 <- integer(n_int)
+  for (idx in seq_len(nrow(e_mat))) {
+    pos <- p_pos[idx]
+    if (e1[pos] == 0L) {
+      e1[pos] <- idx
+    } else {
+      e2[pos] <- idx
+    }
+  }
+
+  c1 <- e_mat[e1, 2L]
+  c2 <- e_mat[e2, 2L]
+  l1 <- elen[e1]
+  l2 <- elen[e2]
+  w1 <- numeric(n_int)
+  w2 <- numeric(n_int)
+  inv_s <- numeric(n_int)
+  var_d <- numeric(n_s + n_int)
+
+  for (k in seq_len(n_int)) {
+    s1 <- l1[k] + var_d[c1[k]]
+    s2 <- l2[k] + var_d[c2[k]]
+    s_tot <- s1 + s2
+    if (s_tot <= 1e-12) {
+      inv_s[k] <- 0
+      w1[k] <- 0.5
+      w2[k] <- 0.5
+      var_d[p_order[k]] <- 0
+    } else {
+      inv_s[k] <- 1 / s_tot
+      w1[k] <- s2 * inv_s[k]
+      w2[k] <- s1 * inv_s[k]
+      var_d[p_order[k]] <- (s1 * s2) * inv_s[k]
+    }
+  }
+
+  list(
+    n_s = n_s,
+    n_int = n_int,
+    p_order = p_order,
+    c1 = c1,
+    c2 = c2,
+    w1 = w1,
+    w2 = w2,
+    inv_s = inv_s,
+    root_var = var_d[n_s + 1L]
+  )
+}
+
+#' Evaluate vectorized postorder PIC MSE across a matrix of tip vectors
+#'
+#' @param pic_spec Output of `prepare_binary_pic()`.
+#' @param x_mat Numeric matrix (`n_s x n_eval`), one tip trait vector per column.
+#' @return List with `mse` (length `n_eval`) and `root_state` (length `n_eval`).
+#' @noRd
+eval_pic_mse_matrix <- function(pic_spec, x_mat) {
+  n_s <- pic_spec$n_s
+  n_int <- pic_spec$n_int
+  n_eval <- ncol(x_mat)
+  p_order <- pic_spec$p_order
+  c1 <- pic_spec$c1
+  c2 <- pic_spec$c2
+  w1 <- pic_spec$w1
+  w2 <- pic_spec$w2
+  inv_s <- pic_spec$inv_s
+
+  vals <- matrix(0, nrow = n_eval, ncol = n_s + n_int)
+  vals[, seq_len(n_s)] <- t(x_mat)
+  sum_sq <- numeric(n_eval)
+
+  for (k in seq_len(n_int)) {
+    v1 <- vals[, c1[k]]
+    v2 <- vals[, c2[k]]
+    d <- v1 - v2
+    sum_sq <- sum_sq + (d * d) * inv_s[k]
+    vals[, p_order[k]] <- w1[k] * v1 + w2[k] * v2
+  }
+
+  list(
+    mse = sum_sq / n_int,
+    root_state = vals[, n_s + 1L]
+  )
+}
+
 #' Analytical Blomberg's K and permutation test on log1p tip values
 #'
 #' @param tree `phylo` object.
@@ -231,49 +331,9 @@ compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
   # Clamp existing branch lengths before multi2di so resolved polytomy edges stay 0
   tr_bin <- ape::multi2di(tr_sig, random = FALSE)
   tip_idx_orig <- match(tr_bin$tip.label, tree$tip.label)
-  x_sig <- stats::setNames(
-    log1p(pmax(0, tip_val_vec[tip_idx_orig])),
-    tr_bin$tip.label
-  )
+  x_sig <- log1p(pmax(0, tip_val_vec[tip_idx_orig]))
   n_s <- length(x_sig)
-  pic_obs <- ape::pic(x_sig, tr_bin)
-  mse_obs <- mean(pic_obs^2)
-
-  tr_p <- ape::reorder.phylo(tr_bin, "postorder")
-  e_mat <- tr_p$edge
-  mu_d <- c(unname(x_sig), rep(NA_real_, tr_p$Nnode))
-  var_d <- numeric(length(mu_d))
-  children_by_parent <- split(seq_len(nrow(e_mat)), e_mat[, 1L])
-  for (u in unique(e_mat[, 1L], fromLast = TRUE)) {
-    e_idx <- children_by_parent[[as.character(u)]]
-    ch <- e_mat[e_idx, 2L]
-    v_ch <- tr_p$edge.length[e_idx] + var_d[ch]
-    z <- v_ch <= 1e-12
-    if (any(z)) {
-      mu_d[u] <- mean(mu_d[ch[z]])
-      var_d[u] <- 0
-    } else {
-      w_ch <- 1 / v_ch
-      mu_d[u] <- sum(w_ch * mu_d[ch]) / sum(w_ch)
-      var_d[u] <- 1 / sum(w_ch)
-    }
-  }
-  root_id <- n_s + 1L
-  a_hat <- mu_d[root_id]
-  one_cinv_one <- 1 / var_d[root_id]
-  tr_c <- sum(ape::node.depth.edgelength(tr_bin)[seq_len(n_s)])
-  mse0 <- sum((x_sig - a_hat)^2) / (n_s - 1L)
-  s_factor <- (tr_c - n_s / one_cinv_one) / (n_s - 1L)
-  k_stat <- if (
-    is.finite(mse_obs) &&
-      mse_obs > 0 &&
-      is.finite(s_factor) &&
-      s_factor > 0
-  ) {
-    (mse0 / mse_obs) / s_factor
-  } else {
-    NA_real_
-  }
+  pic_spec <- prepare_binary_pic(tr_bin)
 
   has_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old_seed <- if (has_seed) {
@@ -294,15 +354,36 @@ compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
     add = TRUE
   )
   set.seed(seed)
-  mse_perm <- replicate(n_perm, {
-    x_p <- sample(x_sig)
-    names(x_p) <- tr_bin$tip.label
-    mean(ape::pic(x_p, tr_bin)^2, na.rm = TRUE)
-  })
+  x_mat <- matrix(0, nrow = n_s, ncol = n_perm + 1L)
+  x_mat[, 1L] <- x_sig
+  for (j in seq_len(n_perm)) {
+    x_mat[, j + 1L] <- sample(x_sig)
+  }
+
+  eval_res <- eval_pic_mse_matrix(pic_spec, x_mat)
+  mse_obs <- eval_res$mse[1L]
+  mse_perm <- eval_res$mse[-1L]
+  a_hat <- eval_res$root_state[1L]
+  one_cinv_one <- 1 / pic_spec$root_var
+
+  tr_c <- sum(ape::node.depth.edgelength(tr_bin)[seq_len(n_s)])
+  mse0 <- sum((x_sig - a_hat)^2) / (n_s - 1L)
+  s_factor <- (tr_c - n_s / one_cinv_one) / (n_s - 1L)
+  k_stat <- if (
+    is.finite(mse_obs) &&
+      mse_obs > 0 &&
+      is.finite(s_factor) &&
+      s_factor > 0
+  ) {
+    (mse0 / mse_obs) / s_factor
+  } else {
+    NA_real_
+  }
+
   p_sig <- (sum(mse_perm <= mse_obs, na.rm = TRUE) + 1) / (n_perm + 1)
   list(
     K = as.numeric(k_stat),
     p_val = as.numeric(p_sig),
-    n_contrasts = length(pic_obs)
+    n_contrasts = pic_spec$n_int
   )
 }

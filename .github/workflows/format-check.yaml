@@ -32,3 +32,17 @@ jobs:
 
       - name: Lint (jarl)
         run: jarl check .
+
+      - name: Set up tombi
+        uses: tombi-toml/setup-tombi@v1
+
+      - name: Lint (tombi)
+        run: tombi lint .
+
+      - name: Install panache
+        run: |
+          pipx install panache-cli
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Lint (panache)
+        run: panache lint .

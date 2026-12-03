@@ -205,7 +205,7 @@ sparql_execute_json <- function(
 }
 
 #' @noRd
-sparql_execute_with_format_fallback <- function(
+sparql_execute_with_fallback <- function(
   ep,
   sparql_query,
   agent,
@@ -372,7 +372,7 @@ query_wikidata <- function(
   fallback_ep <- "https://qlever.dev/api/wikidata"
 
   tryCatch(
-    sparql_execute_with_format_fallback(
+    sparql_execute_with_fallback(
       ep = endpoint,
       sparql_query = sparql_query,
       agent = agent,
@@ -391,7 +391,7 @@ query_wikidata <- function(
           call. = FALSE
         )
         tryCatch(
-          sparql_execute_with_format_fallback(
+          sparql_execute_with_fallback(
             ep = fallback_ep,
             sparql_query = sparql_query,
             agent = agent,

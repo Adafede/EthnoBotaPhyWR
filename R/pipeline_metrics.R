@@ -368,7 +368,7 @@ resolve_exemplar_otts <- function(spe_df) {
 }
 
 #' @noRd
-summarize_family_connectivity_enrichment <- function(
+summarize_family_enrichment <- function(
   taxa_compounds,
   lotus_compounds,
   taxa_gen,

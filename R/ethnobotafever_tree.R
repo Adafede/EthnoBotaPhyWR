@@ -309,7 +309,7 @@ ethnobotafever_tree <- function(
 
   lotus_compounds <- get_lotus_wd() |>
     collapse_to_connectivity()
-  summarize_family_connectivity_enrichment(
+  summarize_family_enrichment(
     taxa_compounds = taxa_compounds,
     lotus_compounds = lotus_compounds,
     taxa_gen = taxa_gen,

@@ -1,4 +1,66 @@
 #' @noRd
+log_genus_summary_and_fisher <- function(taxa_ethno_counted, taxon_name) {
+  count_distinct_genera <- function(df) {
+    df |>
+      tidytable::distinct(taxon_name, taxon, taxon_id_ott) |>
+      nrow()
+  }
+  logger::log_info(
+    "Among the ",
+    count_distinct_genera(taxa_ethno_counted),
+    " ",
+    taxon_name,
+    " genera and their subtaxa with an Open Tree of Life ID in Wikidata ..."
+  )
+  logger::log_info(
+    "... ",
+    count_distinct_genera(
+      tidytable::filter(taxa_ethno_counted, ethnobotanical_count >= 1L)
+    ),
+    " had an ethnobotanical use reported"
+  )
+  logger::log_info(
+    "... ",
+    count_distinct_genera(
+      tidytable::filter(taxa_ethno_counted, compounds_count >= 1L)
+    ),
+    " had at least one chemical compound reported in Wikidata"
+  )
+  logger::log_info(
+    "... ",
+    count_distinct_genera(
+      tidytable::filter(
+        taxa_ethno_counted,
+        ethnobotanical_count >= 1L & compounds_count >= 1L
+      )
+    ),
+    " had both"
+  )
+
+  tab_2x2 <- table(
+    has_ethno = taxa_ethno_counted$ethnobotanical_count >= 1L,
+    has_cpd = taxa_ethno_counted$compounds_count >= 1L
+  )
+  ft_res <- NULL
+  if (all(dim(tab_2x2) == c(2L, 2L))) {
+    ft_res <- stats::fisher.test(tab_2x2)
+    logger::log_info(
+      sprintf(
+        paste0(
+          "... Fisher's exact test for ethnobotanical-phytochemical ",
+          "enrichment across genera: OR = %.2f (95%% CI [%.2f, %.2f], p = %.3g)"
+        ),
+        unname(ft_res$estimate),
+        ft_res$conf.int[1L],
+        ft_res$conf.int[2L],
+        ft_res$p.value
+      )
+    )
+  }
+  invisible(ft_res)
+}
+
+#' @noRd
 log_phylo_signal <- function(sig, label) {
   if (!is.null(sig) && is.finite(sig$K)) {
     logger::log_info(

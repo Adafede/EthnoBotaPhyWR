@@ -119,6 +119,37 @@ postorder_subtrees <- function(tr) {
 }
 
 #' @noRd
+clean_clade_node_label <- function(lbl) {
+  if (is.null(lbl) || is.na(lbl) || !nzchar(lbl) || grepl("^mrca", lbl)) {
+    return(NA_character_)
+  }
+  lbl <- sub(" ott[0-9]+$", "", lbl)
+  lbl <- sub(" [(].*[)]$", "", lbl)
+  if (
+    lbl %in%
+      c(
+        "Eukaryota",
+        "Euphyllophyta",
+        "Mesangiospermae",
+        "Pezizomycotina"
+      )
+  ) {
+    return(NA_character_)
+  }
+  lbl
+}
+
+#' @noRd
+format_collapsed_label <- function(base_nm, total_w, existing) {
+  extra <- max(1L, as.integer(total_w) - 1L)
+  cand <- sprintf("%s (+%d)", base_nm, extra)
+  if (cand %in% existing) {
+    cand <- make.unique(c(existing, cand))[length(existing) + 1L]
+  }
+  cand
+}
+
+#' @noRd
 collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
   n_orig <- length(tree$tip.label)
   if (n_orig <= 60L) {
@@ -158,35 +189,6 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
     tree$tip.label
   )
 
-  clean_node_label <- function(lbl) {
-    if (is.null(lbl) || is.na(lbl) || !nzchar(lbl) || grepl("^mrca", lbl)) {
-      return(NA_character_)
-    }
-    lbl <- sub(" ott[0-9]+$", "", lbl)
-    lbl <- sub(" [(].*[)]$", "", lbl)
-    if (
-      lbl %in%
-        c(
-          "Eukaryota",
-          "Euphyllophyta",
-          "Mesangiospermae",
-          "Pezizomycotina"
-        )
-    ) {
-      return(NA_character_)
-    }
-    lbl
-  }
-
-  format_collapsed_name <- function(base_nm, total_w, existing) {
-    extra <- max(1L, as.integer(total_w) - 1L)
-    cand <- sprintf("%s (+%d)", base_nm, extra)
-    if (cand %in% existing) {
-      cand <- make.unique(c(existing, cand))[length(existing) + 1L]
-    }
-    cand
-  }
-
   collapse_tip_group <- function(idx, node_lbl = NA_character_) {
     lbls <- state$tree$tip.label[idx]
     best_local <- which.max(state$tip_species[lbls])
@@ -203,7 +205,7 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
     } else {
       state$tip_base[rep_lbl]
     }
-    new_lbl <- format_collapsed_name(
+    new_lbl <- format_collapsed_label(
       base_nm,
       total_w,
       state$tree$tip.label[-rep_idx]
@@ -244,7 +246,7 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
       to_drop <- unlist(
         lapply(max_inodes, function(nd) {
           nl <- if (!is.null(state$tree$node.label)) {
-            clean_node_label(state$tree$node.label[nd - n_tips])
+            clean_clade_node_label(state$tree$node.label[nd - n_tips])
           } else {
             NA_character_
           }
@@ -461,5 +463,97 @@ compute_enriched_tree <- function(
       genus = genus
     ),
     phylo_signal = attr(raw_bv, "phylo_signal")
+  )
+}
+
+#' @noRd
+compute_bar_axis_geometry <- function(
+  tree,
+  p_base_data,
+  layout_cfg,
+  max_display_compounds
+) {
+  max_x <- layout_cfg$tree_span
+  label_x <- max_x + layout_cfg$tip_label_offset
+  bar_x0 <- max_x * (1 + layout_cfg$fruit_offset)
+  bar_span <- max_x * layout_cfg$fruit_width
+  n_tips_tree <- max(1L, length(tree$tip.label))
+  max_log_val <- log1p(max(1, max_display_compounds))
+  raw_ticks <- c(0, 1, 10, 50, 100, 250, 500, 1000)
+  keep_ticks <- raw_ticks[raw_ticks <= max(1, max_display_compounds)]
+  if (
+    length(keep_ticks) > 0L &&
+      max_display_compounds > max(keep_ticks) * 1.15
+  ) {
+    keep_ticks <- c(keep_ticks, as.integer(round(max_display_compounds)))
+  }
+  tick_x_vals <- bar_x0 + bar_span * (log1p(keep_ticks) / max_log_val)
+  tick_df <- data.frame(
+    tick_x = tick_x_vals,
+    tick_y = rep(n_tips_tree + 0.9, length(keep_ticks)),
+    tick_label = as.character(keep_ticks),
+    stringsAsFactors = FALSE
+  )
+  tick_bottom_df <- data.frame(
+    tick_x = tick_x_vals,
+    tick_y = rep(0.25, length(keep_ticks)),
+    tick_label = as.character(keep_ticks),
+    stringsAsFactors = FALSE
+  )
+  pos_tick_x <- tick_x_vals[keep_ticks > 0]
+  grid_df <- if (length(pos_tick_x) > 0L) {
+    data.frame(
+      tick_x = pos_tick_x,
+      y = rep(0.45, length(pos_tick_x)),
+      tick_y = rep(n_tips_tree + 0.65, length(pos_tick_x)),
+      stringsAsFactors = FALSE
+    )
+  } else {
+    data.frame(
+      tick_x = numeric(0),
+      y = numeric(0),
+      tick_y = numeric(0),
+      stringsAsFactors = FALSE
+    )
+  }
+
+  tip_rows <- p_base_data[
+    p_base_data$isTip &
+      !is.na(p_base_data$tip_bar_frac) &
+      p_base_data$tip_bar_frac > 0,
+    ,
+    drop = FALSE
+  ]
+  leader_df <- if (nrow(tip_rows) > 0L) {
+    vw_i <- visual_str_width(tip_rows$label)
+    max_vw <- max(1, layout_cfg$max_visual_width)
+    label_col_w <- max(0.01 * max_x, bar_x0 - label_x)
+    x_start <- label_x +
+      label_col_w * pmin(0.95, (vw_i / max_vw) * 0.90 + 0.04)
+    x_end <- rep(bar_x0 - 0.005 * max_x, nrow(tip_rows))
+    keep_ldr <- x_end > (x_start + 0.006 * max_x)
+    data.frame(
+      x = x_start[keep_ldr],
+      tick_x = x_end[keep_ldr],
+      y = tip_rows$y[keep_ldr],
+      stringsAsFactors = FALSE
+    )
+  } else {
+    data.frame(
+      x = numeric(0),
+      tick_x = numeric(0),
+      y = numeric(0),
+      stringsAsFactors = FALSE
+    )
+  }
+
+  list(
+    bar_x0 = bar_x0,
+    bar_span = bar_span,
+    n_tips_tree = n_tips_tree,
+    tick_df = tick_df,
+    tick_bottom_df = tick_bottom_df,
+    grid_df = grid_df,
+    leader_df = leader_df
   )
 }

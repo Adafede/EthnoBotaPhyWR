@@ -168,29 +168,30 @@ sparql_execute_json <- function(
   }
 
   dt_uri <- "http://www.w3.org/2001/XMLSchema#dateTime"
-  n_rows <- length(bindings)
   cols <- vector("list", length(col_names))
   names(cols) <- col_names
   for (j in seq_along(col_names)) {
     col <- col_names[j]
-    vals <- rep(NA_character_, n_rows)
-    is_datetime <- FALSE
-    for (i in seq_len(n_rows)) {
-      cell <- bindings[[i]][[col]]
-      if (!is.null(cell)) {
-        val <- cell$value
-        if (!is.null(val)) {
-          vals[i] <- val
+    dt_state <- new.env(parent = emptyenv())
+    dt_state$is_datetime <- FALSE
+    vals <- vapply(
+      bindings,
+      function(row) {
+        cell <- row[[col]]
+        if (is.null(cell)) {
+          return(NA_character_)
         }
-        if (!is_datetime) {
+        if (!dt_state$is_datetime) {
           dt_type <- cell$datatype
           if (!is.null(dt_type) && identical(dt_type, dt_uri)) {
-            is_datetime <- TRUE
+            dt_state$is_datetime <- TRUE
           }
         }
-      }
-    }
-    cols[[j]] <- if (is_datetime) {
+        cell$value %||% NA_character_
+      },
+      character(1L)
+    )
+    cols[[j]] <- if (dt_state$is_datetime) {
       as.POSIXct(vals, format = "%Y-%m-%dT%H:%M:%SZ", tz = "GMT")
     } else {
       vals

@@ -131,11 +131,20 @@ test_that("get_trees_cached does not persist star-tree fallbacks", {
     .package = "rotl"
   )
 
-  res <- suppressWarnings(get_tr(c(10L, 20L, 30L), df, "Fam"))
+  res <- NULL
+  warns_tr <- testthat::capture_warnings({
+    res <- get_tr(c(10L, 20L, 30L), df, "Fam")
+  })
+  expect_length(warns_tr, 2L)
+  expect_true(all(grepl("Fam.*network down", warns_tr)))
   expect_true(isTRUE(attr(res, "otl_failed")))
   expect_identical(ape::Nnode(res$tree_taxa_full), 1L)
 
-  suppressWarnings(cached_fn(c(10L, 20L, 30L), df, "Fam", cache_dir))
+  warns_cache <- testthat::capture_warnings(
+    cached_fn(c(10L, 20L, 30L), df, "Fam", cache_dir)
+  )
+  expect_length(warns_cache, 2L)
+  expect_true(all(grepl("Fam.*network down", warns_cache)))
   expect_length(list.files(cache_dir, pattern = "\\.rda$"), 0L)
 })
 

@@ -164,10 +164,14 @@ test_that("Wikidata retries only transient HTTP errors", {
       },
       .package = "EthnoBotaPhyWR"
     )
-    suppressWarnings(try(
-      retry(max_retries = 3L, base_delay = 0),
-      silent = TRUE
-    ))
+    warns <- testthat::capture_warnings(
+      expect_error(
+        retry(max_retries = 3L, base_delay = 0),
+        msg,
+        fixed = TRUE
+      )
+    )
+    expect_length(warns, 0L)
     state$calls
   }
   expect_identical(fail_with("HTTP error 400."), 1L)

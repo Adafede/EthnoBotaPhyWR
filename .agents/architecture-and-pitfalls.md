@@ -6,6 +6,7 @@
 
 1. **Query, Coercion & ID Resolution** (`utils_coercion.R`, `cascade_query_wikidata.R`, `cascade_taxon_name_to_qid.R`, `get_results_wd.R`, `normalize_ott_ids.R`):
    - QLever SPARQL queries retrieve family subtaxa, Open Tree of Life (OTT) IDs, Wikidata compounds (`compound_smiles_canonical`, `compound_inchikey`, `connectivity_layer`), ethnobotanical use claims, and LOTUS background frequencies.
+   - `query_wikidata()` delegates transport, handle setup, URL stripping, and CSV/JSON execution to `sparql_*` helpers (`sparql_build_url()`, `sparql_make_handle()`, `sparql_strip_wd_dt()`, `sparql_execute_csv()`, `sparql_execute_json()`, `sparql_execute_with_fallback()`).
    - `taxon_name_to_qid()` escapes quotes/backslashes cleanly; `validate_taxon_qid()` enforces `^Q[1-9][0-9]*$`.
    - `parse_numeric_clean()` / `parse_integer_clean()` validate and coerce inputs without `suppressWarnings()`.
 2. **Chemical Taxonomy** (`get_npclassifier_taxonomy.R`):
@@ -15,8 +16,9 @@
    - `get_trees_cache_key()` computes `"tree-v2"` MD5 over sorted OTT IDs plus `df_counted` (`taxon_id_ott`, `taxon_name`, `compounds_count`, `ethnobotanical_count`, `exemplar_ott_id`), reading/writing `data/trees_<hash>.rda`.
    - Changing `df_counted` counts (genus or species) changes the MD5 hash: regenerate `data/trees_*.rda`, `git rm` superseded `.rda`/`.Rd` files, update `R/data.R`, and run `roxygen2::roxygenise()`.
 4. **Comparative Methods, Pipeline, Visualization & Exports** (`phylo_comparative.R`, `calculate_branches_values.R`, `cascade_prepare_hierarchy.R`, `cascade_prepare_plot.R`, `pipeline_inputs.R`, `pipeline_metrics.R`, `pipeline_exports.R`, `plot_trees.R`, `plot_trees_theme.R`, `plot_trees_data.R`, `plot_trees_export.R`):
-   - `calculate_branches_values()` delegates to `phylo_comparative.R` for `phylo_asr` (`felsenstein_asr()`, two-pass Felsenstein pruning on Grafen branch lengths), `eb_rate` (`eb_beta_binomial_rate()`, shared with genus-level `ethnobotanical_rate_eb`; `species_count = 0` means no observation and yields the prior mean), `hot_node_pval`/`hot_node_qval` (`compute_hot_nodes()`, clade hypergeometric BH FDR), and exact analytical Blomberg's `K` (`compute_blombergs_k()`).
-   - `ethnobotafever_tree()` renders `.svg`/`.pdf`/interactive `.html` bundles via `plot_trees()` and writes 12 Newick/iTOL v6 files (`*_full_genera`, `*_phyto_genera`, `*_phyto_species`).
+   - `calculate_branches_values()` delegates to `phylo_comparative.R` for `phylo_asr` (`felsenstein_asr()`, two-pass Felsenstein pruning on Grafen branch lengths), `eb_rate` (`eb_beta_binomial_rate()`, shared with genus-level `ethnobotanical_rate_eb`; `species_count = 0` means no observation and yields the prior mean), `hot_node_pval`/`hot_node_qval` (`compute_hot_nodes()`, clade hypergeometric BH FDR), and exact analytical Blomberg's `K` (`compute_blombergs_k()`, precomputing postorder contrast specs via `prepare_binary_pic()` and evaluating observed/permuted tip matrices via `eval_pic_mse_matrix()`).
+   - `ethnobotafever_tree()` delegates family scaffold enrichment reporting to `summarize_family_enrichment()` (`pipeline_metrics.R`), genus-level count/Fisher 2x2 logging to `log_genus_summary_and_fisher()` (`pipeline_exports.R`), renders `.svg`/`.pdf`/interactive `.html` bundles via `plot_trees()`, and writes 12 Newick/iTOL v6 files (`*_full_genera`, `*_phyto_genera`, `*_phyto_species`).
+   - `estimate_tree_layout()` computes tree depth via `compute_tree_span()` (`plot_trees_theme.R`), and `plot_trees()` computes compound-bar tick/grid/label coordinates via `compute_bar_axis_geometry()` (`plot_trees_data.R`).
 
 ## Nine Verified Pitfalls
 

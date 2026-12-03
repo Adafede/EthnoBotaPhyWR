@@ -1,51 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://adafede.github.io/EthnoBotaPhyWR/vignettes/articles/orchids.html</loc>
-    <lastmod>2026-11-27T22:55:07.705Z</lastmod>
-  </url>
-  <url>
-    <loc>https://adafede.github.io/EthnoBotaPhyWR/index.html</loc>
-    <lastmod>2026-11-27T22:55:05.636Z</lastmod>
-  </url>
-  <url>
-    <loc>https://adafede.github.io/EthnoBotaPhyWR/NEWS.html</loc>
-    <lastmod>2026-11-27T22:55:05.617Z</lastmod>
-  </url>
-  <url>
-    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/orchids_ethnobotanical.html</loc>
-    <lastmod>2026-11-27T22:55:07.508Z</lastmod>
+    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/orchids_compounds.html</loc>
+    <lastmod>2026-12-03T10:15:09.334Z</lastmod>
   </url>
   <url>
     <loc>https://adafede.github.io/EthnoBotaPhyWR/man/orchids_compound_classes.html</loc>
-    <lastmod>2026-11-27T22:55:07.444Z</lastmod>
+    <lastmod>2026-12-03T10:15:09.302Z</lastmod>
   </url>
   <url>
-    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/orchids_compounds.html</loc>
-    <lastmod>2026-11-27T22:55:07.476Z</lastmod>
+    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/orchids_ethnobotanical.html</loc>
+    <lastmod>2026-12-03T10:15:09.364Z</lastmod>
   </url>
   <url>
-    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/ethnobotafever_tree.html</loc>
-    <lastmod>2026-11-27T22:55:06.125Z</lastmod>
+    <loc>https://adafede.github.io/EthnoBotaPhyWR/vignettes/articles/orchids.html</loc>
+    <lastmod>2026-12-03T10:15:09.556Z</lastmod>
   </url>
   <url>
-    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/trees_ea286a4c532492ec3f77674a13985b38.html</loc>
-    <lastmod>2026-11-27T22:55:07.681Z</lastmod>
-  </url>
-  <url>
-    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/trees_cbf1dc616d74ddce64fe477ad5643eb8.html</loc>
-    <lastmod>2026-11-27T22:55:07.644Z</lastmod>
+    <loc>https://adafede.github.io/EthnoBotaPhyWR/NEWS.html</loc>
+    <lastmod>2026-12-03T10:15:07.673Z</lastmod>
   </url>
   <url>
     <loc>https://adafede.github.io/EthnoBotaPhyWR/LICENSE.html</loc>
-    <lastmod>2026-11-27T22:55:05.624Z</lastmod>
+    <lastmod>2026-12-03T10:15:07.680Z</lastmod>
   </url>
   <url>
     <loc>https://adafede.github.io/EthnoBotaPhyWR/CITATION.html</loc>
-    <lastmod>2026-11-27T22:55:05.666Z</lastmod>
+    <lastmod>2026-12-03T10:15:07.720Z</lastmod>
+  </url>
+  <url>
+    <loc>https://adafede.github.io/EthnoBotaPhyWR/index.html</loc>
+    <lastmod>2026-12-03T10:15:07.691Z</lastmod>
   </url>
   <url>
     <loc>https://adafede.github.io/EthnoBotaPhyWR/vignettes/articles/ethnobota_fever_tree.html</loc>
-    <lastmod>2026-11-27T22:55:07.705Z</lastmod>
+    <lastmod>2026-12-03T10:15:09.556Z</lastmod>
+  </url>
+  <url>
+    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/ethnobotafever_tree.html</loc>
+    <lastmod>2026-12-03T10:15:07.905Z</lastmod>
+  </url>
+  <url>
+    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/trees_ea286a4c532492ec3f77674a13985b38.html</loc>
+    <lastmod>2026-12-03T10:15:09.534Z</lastmod>
+  </url>
+  <url>
+    <loc>https://adafede.github.io/EthnoBotaPhyWR/man/trees_cbf1dc616d74ddce64fe477ad5643eb8.html</loc>
+    <lastmod>2026-12-03T10:15:09.499Z</lastmod>
   </url>
 </urlset>

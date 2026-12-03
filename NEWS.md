@@ -67,3 +67,17 @@
   guarded `log10()` of zero ethnobotanical counts.
 - Added automated offline test suites, `.lintr` configuration, `jarl` and
   coverage CI workflows, and synced citation/package metadata.
+- Decomposed `ethnobotafever_tree()`, `plot_trees()`,
+  `collapse_unstudied_clades()`, and `query_wikidata()` into focused internal
+  modules and helper functions across `pipeline_*`, `plot_trees_*`,
+  `phylo_comparative`, `utils_coercion`, and SPARQL transport helpers.
+- Hardened SPARQL JSON and Open Tree of Life JSON payload parsing against
+  malformed payloads, non-list JSON bodies, and missing binding fields.
+- Fixed `plot_trees()` so empty `df_classes` tables render cleanly without
+  failing `ggtreeExtra::geom_fruit()`.
+- Documented internal branch midpoint display rules, nested-clade
+  Benjamini-Hochberg (PRDS) interpretation for `is_hot_node`, and species-level
+  richness and count semantics.
+- Optimized phylogenetic layout estimation via direct `ape` depth calculations,
+  vectorized Blomberg's $K$ permutation contrasts in postorder, and reduced
+  SPARQL JSON binding extraction to a single pass per column.

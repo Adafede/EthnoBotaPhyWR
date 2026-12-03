@@ -1,7 +1,4 @@
 test_that("ethnobotafever_tree produces species-level counts, superclass Hill diversity, and exports offline", {
-  skip_if_not_installed("ggtree")
-  skip_if_not_installed("ggtreeExtra")
-
   out_dir <- tempfile("pipeline_offline_")
   dir.create(out_dir, recursive = TRUE)
   on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
@@ -236,4 +233,191 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   expect_true(file.exists(file.path(out_dir, "counts.tsv")))
   expect_true(file.exists(file.path(out_dir, "counts_sub.tsv")))
   expect_true(file.exists(res$log_file))
+})
+
+test_that("ethnobotafever_tree logs Fisher 2x2 enrichment, example families, local merges, and hot clades", {
+  out_dir <- tempfile("pipeline_hot_")
+  dir.create(out_dir, recursive = TRUE)
+  on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
+
+  # Pre-existing log file exercises overwrite removal branch
+  writeLines("stale log", file.path(out_dir, "Testaceae_log.txt"))
+  cache_dir <- file.path(out_dir, "cache")
+
+  # 8 genera: G1-G4 in one clade (all ethno-rich) vs G5-G8 (0 ethno)
+  # 2x2 table: both (G1,G2), ethno-only (G3,G4), cpd-only (G5,G6), neither (G7,G8)
+  gen_names <- sprintf("Gen%d", 1:8)
+  gen_qids <- sprintf("Q%d0", 1:8)
+  gen_otts <- sprintf("%d0", 1:8)
+
+  sp_rows <- do.call(
+    rbind,
+    lapply(1:8, function(g) {
+      data.frame(
+        taxon = sprintf("Q%d%d", g, 1:4),
+        taxon_name = sprintf("Gen%d sp%d", g, 1:4),
+        taxon_rank = "Q7432",
+        stringsAsFactors = FALSE
+      )
+    })
+  )
+  mock_subtaxa <- rbind(
+    data.frame(
+      taxon = gen_qids,
+      taxon_name = gen_names,
+      taxon_rank = "Q34740",
+      stringsAsFactors = FALSE
+    ),
+    sp_rows
+  )
+  mock_otts <- data.frame(
+    taxon = mock_subtaxa$taxon,
+    taxon_id_ott = c(gen_otts, sprintf("%d%d", rep(1:8, each = 4L), 1:4)),
+    stringsAsFactors = FALSE
+  )
+
+  # Wikidata compounds for G1, G5; local molecules add G2, G6
+  mock_compounds_wd <- data.frame(
+    compound = c("QC1", "QC5"),
+    compound_smiles_canonical = c("CCO", "CCC"),
+    compound_inchikey = c("IKONE-0000-01", "IKFIV-0000-01"),
+    taxon = c("Q11", "Q51"),
+    stringsAsFactors = FALSE
+  )
+  local_molecules <- data.frame(
+    compound = c("QC1", "QC2", "QC6"),
+    compound_smiles_canonical = c("CCO", "CCN", "CC=O"),
+    compound_inchikey = c("IKONE-0000-01", "IKTWO-0000-01", "IKSIX-0000-01"),
+    taxon = c("Q11", "Q21", "Q61"),
+    stringsAsFactors = FALSE
+  )
+
+  # Wikidata uses for G1, G3; local uses add G2, G4 across all 4 species each
+  use_idx_wd <- c(11:14, 31:34)
+  mock_uses_wd <- data.frame(
+    taxon = paste0("Q", use_idx_wd),
+    taxon_id_ott = as.character(use_idx_wd),
+    stringsAsFactors = FALSE
+  )
+  use_idx_loc <- c(11, 21:24, 41:44)
+  local_ethno <- data.frame(
+    taxon = paste0("Q", use_idx_loc),
+    taxon_id_ott = as.character(use_idx_loc),
+    stringsAsFactors = FALSE
+  )
+
+  mock_lotus <- data.frame(
+    compound = c("QC1", "QL1"),
+    compound_smiles_canonical = c("CCO", "c1ccccc1"),
+    compound_inchikey = c("IKONE-0000-01", "IKOUT-0000-01"),
+    taxon = c("Q11", "Q999"),
+    stringsAsFactors = FALSE
+  )
+  seed_classes <- data.frame(
+    query = c("CCO", "CCC", "CCN", "CC=O"),
+    pathway = c("Terpenoids", "Terpenoids", "Alkaloids", "Terpenoids"),
+    superclass = c(
+      "Monoterpenoids",
+      "Sesquiterpenoids",
+      "Indoles",
+      "Diterpenoids"
+    ),
+    class = c("Iridoids", "Eudesmanes", "Simple", "Abietanes"),
+    glycoside = c(FALSE, FALSE, FALSE, FALSE),
+    stringsAsFactors = FALSE
+  )
+
+  tr_gen_struct <- ape::read.tree(
+    text = paste0(
+      "(((Gen1:1,Gen2:1):1,(Gen3:1,Gen4:1):1):1,",
+      "((Gen5:1,Gen6:1):1,(Gen7:1,Gen8:1):1):1);"
+    )
+  )
+  tr_phyto_struct <- ape::keep.tip(tr_gen_struct, sprintf("Gen%d", 1:6))
+
+  testthat::local_mocked_bindings(
+    taxon_name_to_qid = function(taxon_name) {
+      if (identical(taxon_name, "Fabaceae")) "Q44448" else "Q1000"
+    },
+    get_subtaxa_wd = function(taxon_qid) {
+      if (identical(taxon_qid, "Q44448")) {
+        mock_subtaxa[1:4, , drop = FALSE]
+      } else {
+        mock_subtaxa
+      }
+    },
+    get_ott_ids_wd = function(taxon_qid) mock_otts,
+    get_compounds_wd = function(taxon_qid) {
+      if (identical(taxon_qid, "Q44448")) {
+        mock_compounds_wd[1L, , drop = FALSE]
+      } else {
+        mock_compounds_wd
+      }
+    },
+    get_uses_wd = function(taxon_qid) mock_uses_wd,
+    get_lotus_wd = function() mock_lotus,
+    fetch_otl_induced_subtree = function(ids_int, timeout = 30L) {
+      list(ids_clean = ids_int, broken = character())
+    },
+    get_trees_cached = function(ott_ids, df_counted, taxon_name, cache_dir) {
+      if (nrow(df_counted) == 8L) {
+        tr_gen_struct$tip_id_ott <- df_counted$taxon_id_ott[
+          match(tr_gen_struct$tip.label, df_counted$taxon_name)
+        ]
+        tr_phyto_struct$tip_id_ott <- df_counted$taxon_id_ott[
+          match(tr_phyto_struct$tip.label, df_counted$taxon_name)
+        ]
+        list(
+          taxa_not_in_tree = make_orphan_df(df_counted),
+          tree_taxa_full = tr_gen_struct,
+          tree_taxa_phyto = tr_phyto_struct
+        )
+      } else {
+        tips <- df_counted$taxon_name
+        tr_s <- ape::stree(length(tips), type = "star")
+        tr_s$tip.label <- tips
+        tr_s$tip_id_ott <- df_counted$taxon_id_ott
+        tr_s$edge.length <- rep(1, nrow(tr_s$edge))
+        list(
+          taxa_not_in_tree = make_orphan_df(df_counted),
+          tree_taxa_full = tr_s,
+          tree_taxa_phyto = tr_s
+        )
+      }
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+
+  res <- EthnoBotaPhyWR::ethnobotafever_tree(
+    taxon_name = "Testaceae",
+    n_multiple_genera = 1,
+    n_ethnobotanical_count_min = 1,
+    n_compounds_count_min = 1,
+    example_family_names = c("Fabaceae"),
+    path_molecules = local_molecules,
+    path_classes = seed_classes,
+    path_ethnobotanical = local_ethno,
+    export_tree_full = file.path(out_dir, "full.svg"),
+    export_tree_phyto = file.path(out_dir, "phyto.svg"),
+    export_tree_phyto_sub = file.path(out_dir, "phyto_sub.svg"),
+    export_table_classified = file.path(out_dir, "classified.tsv"),
+    export_table_counts = file.path(out_dir, "counts.tsv"),
+    export_table_counts_sub = file.path(out_dir, "counts_sub.tsv"),
+    local_cache = cache_dir,
+    log_dir = out_dir
+  )
+
+  log_lines <- readLines(res$log_file)
+  expect_true(any(grepl("Fisher's exact test", log_lines, fixed = TRUE)))
+  expect_true(any(grepl("Blomberg's K", log_lines, fixed = TRUE)))
+  expect_true(any(grepl("Fabaceae", log_lines, fixed = TRUE)))
+  expect_true(any(grepl("reported locally", log_lines, fixed = TRUE)))
+  expect_gte(
+    sum(
+      !res$plots_gen$tree_data_phyto$is_tip &
+        res$plots_gen$tree_data_phyto$is_hot_node,
+      na.rm = TRUE
+    ),
+    1L
+  )
 })

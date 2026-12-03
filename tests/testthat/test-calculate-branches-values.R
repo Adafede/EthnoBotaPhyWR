@@ -278,3 +278,73 @@ test_that("calculate_branches_values handles empty clades, small trees, non-fini
     expect_equal(int_m$score, (int_m[[col_src]] + p_vals) / 2)
   }
 })
+
+test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and polytomous trees", {
+  k_fn <- pkg_internal("compute_blombergs_k")
+  prep_fn <- pkg_internal("prepare_binary_pic")
+  eval_fn <- pkg_internal("eval_pic_mse_matrix")
+  eb_fn <- pkg_internal("eb_beta_binomial_rate")
+  asr_fn <- pkg_internal("felsenstein_asr")
+  hot_fn <- pkg_internal("compute_hot_nodes")
+
+  verify_against_ape_pic <- function(tr_in, vals, seed = 42L, n_perm = 49L) {
+    res_k <- k_fn(tr_in, vals, n_perm = n_perm, seed = seed)
+    tr_sig <- tr_in
+    if (is.null(tr_sig$edge.length)) {
+      tr_sig <- ape::compute.brlen(tr_sig, method = "Grafen", power = 1)
+    }
+    tr_sig$edge.length <- pmax(1e-8, as.numeric(tr_sig$edge.length))
+    tr_bin <- ape::multi2di(tr_sig, random = FALSE)
+    x_sig <- stats::setNames(
+      log1p(pmax(0, vals[match(tr_bin$tip.label, tr_in$tip.label)])),
+      tr_bin$tip.label
+    )
+    mse_obs <- mean(ape::pic(x_sig, tr_bin)^2)
+    set.seed(seed)
+    mse_perm <- replicate(n_perm, {
+      xp <- sample(x_sig)
+      names(xp) <- tr_bin$tip.label
+      mean(ape::pic(xp, tr_bin)^2, na.rm = TRUE)
+    })
+    p_ref <- (sum(mse_perm <= mse_obs, na.rm = TRUE) + 1) / (n_perm + 1)
+
+    spec <- prep_fn(tr_bin)
+    set.seed(seed)
+    xm <- matrix(0, nrow = length(x_sig), ncol = n_perm + 1L)
+    xm[, 1L] <- x_sig
+    for (j in seq_len(n_perm)) {
+      xm[, j + 1L] <- sample(x_sig)
+    }
+    ev <- eval_fn(spec, xm)
+    expect_equal(ev$mse, c(mse_obs, mse_perm), tolerance = 1e-12)
+    expect_equal(res_k$p_val, p_ref, tolerance = 1e-12)
+    expect_identical(res_k$n_contrasts, length(x_sig) - 1L)
+  }
+
+  set.seed(7)
+  verify_against_ape_pic(
+    ape::rcoal(20L),
+    sample(0:50, 20L, replace = TRUE)
+  )
+  tr_poly <- ape::read.tree(
+    text = "((T1,T2,T3,T4),(T5,T6,(T7,T8,T9)),T10);"
+  )
+  verify_against_ape_pic(
+    tr_poly,
+    c(100, 90, 95, 88, 1, 2, 0, 1, 0, 5)
+  )
+
+  # Boundary guards in comparative helpers
+  expect_error(eb_fn(c(5), c(2)), "0 <= k <= n")
+  expect_true(all(is.na(eb_fn(c(0, 0), c(0, 0)))))
+  tr1 <- ape::read.tree(text = "(A);")
+  tr1$Nnode <- 0L
+  expect_identical(asr_fn(tr1, 1, 1), 1)
+  expect_identical(
+    hot_fn(list(), c(1, 2), c(2, 2), c(TRUE, TRUE)),
+    list(pval = numeric(0L), qval = numeric(0L))
+  )
+  expect_true(all(is.na(
+    hot_fn(list(c(1L)), c(1, 2), c(2, 2), c(TRUE, TRUE))$pval
+  )))
+})

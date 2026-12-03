@@ -1,7 +1,4 @@
 test_that("plot_trees handles empty orphans, >60-tip clade collapsing, and fan layout", {
-  skip_if_not_installed("ggtree")
-  skip_if_not_installed("ggtreeExtra")
-
   plot_tr <- pkg_internal("plot_trees")
 
   set.seed(123)
@@ -65,9 +62,6 @@ test_that("plot_trees handles empty orphans, >60-tip clade collapsing, and fan l
 })
 
 test_that("export_itol_files and export_tree_bundle write valid offline outputs", {
-  skip_if_not_installed("ggtree")
-  skip_if_not_installed("ggtreeExtra")
-
   exp_itol <- pkg_internal("export_itol_files")
 
   tr <- ape::read.tree(text = "(Alpha_ott1:1,(Beta_ott2:1,Gamma_ott3:1):1);")
@@ -143,9 +137,6 @@ test_that("export_itol_files and export_tree_bundle write valid offline outputs"
 })
 
 test_that("inject_tree_search_bar escapes HTML title and orphan plot handles zero counts", {
-  skip_if_not_installed("ggtree")
-  skip_if_not_installed("ggtreeExtra")
-
   inj <- pkg_internal("inject_tree_search_bar")
   plot_tr <- pkg_internal("plot_trees")
 
@@ -281,4 +272,186 @@ test_that("extracted plot_trees helpers behave accurately on boundary inputs", {
   expect_length(parts, 2L)
   expect_setequal(parts[[1L]], 1:3)
   expect_setequal(parts[[2L]], 2:3)
+  tr1 <- ape::read.tree(text = "(A);")
+  tr1$Nnode <- 0L
+  expect_identical(post_fn(tr1), list())
+
+  drop_fn <- pkg_internal("drop_tree_tips")
+  expect_identical(drop_fn(tr, character(0)), tr)
+  expect_identical(drop_fn(tr, c("A", "B", "C")), tr)
+  expect_identical(ape::Ntip(drop_fn(tr, 1L)), 2L)
+})
+
+test_that("compute_tree_span and estimate_tree_layout match ggtree span to 1e-12", {
+  span_fn <- pkg_internal("compute_tree_span")
+  lay_fn <- pkg_internal("estimate_tree_layout")
+
+  e <- new.env(parent = emptyenv())
+  utils::data(
+    "trees_cbf1dc616d74ddce64fe477ad5643eb8",
+    package = "EthnoBotaPhyWR",
+    envir = e
+  )
+  tr_orch <- e$trees_cbf1dc616d74ddce64fe477ad5643eb8$tree_taxa_full
+
+  set.seed(12)
+  tr_no_bl <- ape::rtree(15L)
+  tr_no_bl$edge.length <- NULL
+  tr_un_bl <- ape::unroot(ape::rtree(15L))
+  tr_un_nobl <- ape::unroot(ape::rtree(15L))
+  tr_un_nobl$edge.length <- NULL
+
+  cases <- list(
+    orchid_full = tr_orch,
+    orchid_grafen = ape::compute.brlen(tr_orch, method = "Grafen"),
+    rooted_bl = ape::rtree(15L),
+    rooted_nobl = tr_no_bl,
+    unrooted_bl = tr_un_bl,
+    unrooted_nobl = tr_un_nobl,
+    poly_nobl = ape::read.tree(text = "(A,B,(C,D,E));"),
+    poly_bl = ape::read.tree(text = "(A:1,B:2,(C:0.5,D:1.5,E:2.5):3);")
+  )
+  for (nm in names(cases)) {
+    tr_i <- cases[[nm]]
+    ref_x <- max(
+      ggtree::ggtree(tr_i, layout = "rectangular")$data$x,
+      na.rm = TRUE
+    )
+    expect_equal(span_fn(tr_i), ref_x, tolerance = 1e-12, info = nm)
+    expect_equal(
+      lay_fn(tr_i)$tree_span,
+      max(1, ref_x),
+      tolerance = 1e-12,
+      info = nm
+    )
+  }
+
+  tr1 <- ape::read.tree(text = "(Solo);")
+  expect_identical(span_fn(tr1), 1)
+  expect_identical(lay_fn(ape::rtree(200L))$label_size, 2.5)
+})
+
+test_that("clade label, axis geometry, legend spec, and static plot helpers cover all branches", {
+  clean_lbl <- pkg_internal("clean_clade_node_label")
+  fmt_lbl <- pkg_internal("format_collapsed_label")
+  geom_fn <- pkg_internal("compute_bar_axis_geometry")
+  leg_fn <- pkg_internal("build_hierarchical_legend_spec")
+  vw_fn <- pkg_internal("visual_str_width")
+  bars_fn <- pkg_internal("build_tree_bars_plot")
+  circ_fn <- pkg_internal("build_circular_si_plot")
+  theme_fn <- pkg_internal("build_base_tree_theme")
+  lay_fn <- pkg_internal("estimate_tree_layout")
+
+  expect_true(is.na(clean_lbl(NULL)))
+  expect_true(is.na(clean_lbl(NA_character_)))
+  expect_true(is.na(clean_lbl("mrcaott1ott2")))
+  expect_true(is.na(clean_lbl("Eukaryota")))
+  expect_identical(clean_lbl("Epidendroideae ott123"), "Epidendroideae")
+  expect_identical(clean_lbl("Vandeae (tribe)"), "Vandeae")
+
+  expect_identical(fmt_lbl("Clade", 3L, c("Other")), "Clade (+2)")
+  expect_identical(fmt_lbl("Clade", 3L, c("Clade (+2)")), "Clade (+2).1")
+
+  expect_equal(unname(vw_fn(c("", NA_character_))), c(0, 0))
+
+  tr <- ape::read.tree(text = "(GenA:1,(GenB:1,GenC_very_long_name:1):1);")
+  lay <- lay_fn(tr)
+  p_dat <- data.frame(
+    isTip = c(TRUE, TRUE, TRUE, FALSE, FALSE),
+    label = c("GenA", "GenB", "GenC_very_long_name", "", ""),
+    y = c(1, 2, 3, 1.5, 2.5),
+    tip_bar_frac = c(0.8, 0.2, 0, NA, NA),
+    stringsAsFactors = FALSE
+  )
+  g_hi <- geom_fn(tr, p_dat, lay, max_display_compounds = 1500)
+  expect_true("1500" %in% g_hi$tick_df$tick_label)
+  expect_gt(nrow(g_hi$grid_df), 0L)
+  expect_gt(nrow(g_hi$leader_df), 0L)
+
+  g_zero <- geom_fn(
+    tr,
+    transform(p_dat, tip_bar_frac = 0),
+    lay,
+    max_display_compounds = 0
+  )
+  expect_identical(nrow(g_zero$grid_df), 1L)
+  expect_identical(nrow(g_zero$leader_df), 0L)
+
+  df_leg <- data.frame(
+    taxon_name = c("GenA", "GenA", "GenA", "GenA", "GenA", "GenA", "GenA"),
+    ids = c(
+      "Terpenoids-Terpenoids Mono",
+      "Terpenoids-Other",
+      "Terpenoids-",
+      "Terpenoids-Sesqui",
+      "Terpenoids-Di",
+      "Terpenoids-Tri",
+      "Alkaloids-Indoles"
+    ),
+    color = rep("#112233", 7L),
+    stringsAsFactors = FALSE
+  )
+  spec <- leg_fn(df_leg)
+  expect_true("Mono" %in% spec$labels)
+  expect_true("Other superclass" %in% spec$labels)
+  expect_true("Unclassified" %in% spec$labels)
+
+  # Non-interactive (use_ggiraph = FALSE) plot builders
+  tr_static <- ape::read.tree(text = "(GenA:1,(GenB:1,GenC:1):1);")
+  lay_static <- lay_fn(tr_static)
+  df_cnt <- data.frame(
+    taxon = c("Q1", "Q2", "Q3"),
+    taxon_name = c("GenA", "GenB", "GenC"),
+    label = c("GenA", "GenB", "GenC"),
+    taxon_id_ott = c("1", "2", "3"),
+    compounds_count = c(3L, 1L, 0L),
+    species_count = c(5L, 2L, 1L),
+    ethnobotanical_count = c(2L, 0L, 1L),
+    is_collapsed = FALSE,
+    collapsed_members = "",
+    stringsAsFactors = FALSE
+  )
+  df_cls <- data.frame(
+    organism = c("GenA", "GenB"),
+    species = c("GenA", "GenB"),
+    sample = c("GenA", "GenB"),
+    best_candidate_1 = c("Terpenoids", "Alkaloids"),
+    best_candidate_2 = c("Monoterpenoids", "Indoles"),
+    best_candidate_3 = c("Iridoids", "Simple"),
+    stringsAsFactors = FALSE
+  ) |>
+    make_plotted_classes() |>
+    tidytable::mutate(
+      taxon_name_original = taxon_name,
+      plot_label = taxon_name,
+      label = taxon_name
+    ) |>
+    pkg_internal("scale_fruit_values_by_taxon")(df_cnt) |>
+    tidytable::mutate(bar_tooltip = "tip")
+  tr_data <- pkg_internal("compute_enriched_tree")(
+    tr_static,
+    df_cnt,
+    pkg_internal("summarize_compounds_by_label")(df_cls),
+    genus = TRUE
+  )$data
+  p_static <- bars_fn(
+    tr_static,
+    tr_data,
+    lay_static,
+    df_cls,
+    max_display_compounds = 3,
+    genus = TRUE,
+    use_ggiraph = FALSE,
+    base_tree_theme = theme_fn()
+  )
+  p_circ <- circ_fn(
+    tr_static,
+    tr_data,
+    df_cls,
+    max_display_compounds = 3,
+    use_ggiraph = FALSE,
+    base_tree_theme = theme_fn()
+  )
+  expect_s3_class(p_static, "gg")
+  expect_s3_class(p_circ, "gg")
 })

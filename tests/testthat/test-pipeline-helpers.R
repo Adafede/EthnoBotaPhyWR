@@ -37,20 +37,18 @@ test_that("prepare_hierarchy, prepare_plot, and plot_trees work offline", {
     c("taxon_name", "ids", "values", "color") %in% names(plotted_classes)
   ))
 
-  if (requireNamespace("ggtree", quietly = TRUE)) {
-    tree_multi <- ape::read.tree(text = "(GenusA:1,(GenusB:1,GenusC:1):1);")
-    plots <- plot_tr(
-      taxa_not_in_tree = trees$taxa_not_in_tree,
-      tree_taxa_full = tree_multi,
-      tree_taxa_phyto = tree_multi,
-      df_counted = df_counted,
-      df_classes = plotted_classes
-    )
+  tree_multi <- ape::read.tree(text = "(GenusA:1,(GenusB:1,GenusC:1):1);")
+  plots <- plot_tr(
+    taxa_not_in_tree = trees$taxa_not_in_tree,
+    tree_taxa_full = tree_multi,
+    tree_taxa_phyto = tree_multi,
+    df_counted = df_counted,
+    df_classes = plotted_classes
+  )
 
-    expect_s3_class(plots$plot_tree_taxa_bars, "gg")
-    expect_s3_class(plots$plot_tree_taxa_phyto_bars, "gg")
-    expect_s3_class(plots$plot_orphan_taxa, "gg")
-  }
+  expect_s3_class(plots$plot_tree_taxa_bars, "gg")
+  expect_s3_class(plots$plot_tree_taxa_phyto_bars, "gg")
+  expect_s3_class(plots$plot_orphan_taxa, "gg")
 })
 
 test_that("Wikidata and NPClassifier helpers validate inputs", {
@@ -177,4 +175,151 @@ test_that("Wikidata retries only transient HTTP errors", {
   expect_identical(fail_with("HTTP error 503."), 3L)
   expect_identical(fail_with("HTTP error 429."), 3L)
   expect_identical(fail_with("Timeout was reached: Operation timed out"), 3L)
+})
+
+test_that("pipeline input validation, file resolution, QID resolution, and SMILES cache work offline", {
+  val_args <- pkg_internal("validate_pipeline_args")
+  res_tbl <- pkg_internal("resolve_input_table")
+  res_qid <- pkg_internal("resolve_single_taxon_qid")
+  merge_wd <- pkg_internal("merge_local_with_wd")
+  cls_cache <- pkg_internal("classify_smiles_cached")
+  res_ex <- pkg_internal("resolve_exemplar_otts")
+
+  base_args <- list(
+    taxon_name = "Orchidaceae",
+    n_multiple_genera = 2,
+    n_ethnobotanical_count_min = 1,
+    n_compounds_count_min = 1,
+    example_family_names = c("Fabaceae"),
+    export_tree_full = "a.svg",
+    export_tree_phyto = "b.svg",
+    export_tree_phyto_sub = "c.svg",
+    export_table_classified = "d.tsv",
+    export_table_counts = "e.tsv",
+    export_table_counts_sub = "f.tsv",
+    local_cache = NULL,
+    log_dir = "logs"
+  )
+  fams <- do.call(val_args, base_args)
+  expect_identical(names(fams), "Fabaceae")
+
+  bad_fams <- base_args
+  bad_fams$example_family_names <- 123
+  expect_error(do.call(val_args, bad_fams), "example_family_names")
+
+  bad_path <- base_args
+  bad_path$export_tree_full <- ""
+  expect_error(do.call(val_args, bad_path), "export_tree_full")
+
+  bad_cache <- base_args
+  bad_cache$local_cache <- ""
+  expect_error(do.call(val_args, bad_cache), "local_cache")
+
+  # resolve_input_table: NULL, data.frame, temp TSV, missing path
+  expect_null(res_tbl(NULL, "lbl"))
+  df_in <- data.frame(a = 1:2, b = c("x", "y"), stringsAsFactors = FALSE)
+  expect_identical(res_tbl(df_in, "lbl"), df_in)
+  tmp_tsv <- tempfile(fileext = ".tsv")
+  on.exit(unlink(tmp_tsv), add = TRUE)
+  data.table::fwrite(df_in, tmp_tsv, sep = "\t")
+  expect_identical(res_tbl(tmp_tsv, "lbl"), df_in)
+  expect_error(
+    res_tbl(file.path(tempdir(), "does_not_exist.tsv"), "lbl"),
+    "lbl must"
+  )
+
+  # resolve_single_taxon_qid: 0 QIDs error, >1 QIDs first returned
+  testthat::local_mocked_bindings(
+    taxon_name_to_qid = function(name) character(0),
+    .package = "EthnoBotaPhyWR"
+  )
+  expect_error(res_qid("UnknownTaxon"), "Could not resolve Wikidata QID")
+
+  testthat::local_mocked_bindings(
+    taxon_name_to_qid = function(name) c("Q10", "Q20"),
+    .package = "EthnoBotaPhyWR"
+  )
+  expect_identical(res_qid("AmbigTaxon"), "Q10")
+
+  # merge_local_with_wd: NULL local and overlapping + local-only rows
+  wd_df <- data.frame(
+    taxon = c("Q1", "Q2"),
+    val = c(1L, 2L),
+    stringsAsFactors = FALSE
+  )
+  expect_identical(merge_wd(NULL, wd_df, "Fam", "loc", "tot"), wd_df)
+  loc_df <- data.frame(
+    taxon = c("Q2", "Q3"),
+    val = c(2L, 3L),
+    stringsAsFactors = FALSE
+  )
+  merged <- merge_wd(loc_df, wd_df, "Fam", "loc", "tot")
+  expect_setequal(merged$taxon, c("Q1", "Q2", "Q3"))
+
+  # classify_smiles_cached: partial cache hit + TSV writeback + NULL cache
+  cache_tsv <- tempfile(fileext = ".tsv")
+  on.exit(unlink(cache_tsv), add = TRUE)
+  seed_df <- data.frame(
+    query = c("CCO", "BAD"),
+    pathway = c("Terpenoids", NA_character_),
+    superclass = c("Mono", NA_character_),
+    class = c("Iridoid", NA_character_),
+    glycoside = c(FALSE, NA),
+    stringsAsFactors = FALSE
+  )
+  data.table::fwrite(seed_df, cache_tsv, sep = "\t")
+
+  seen_smiles <- new.env(parent = emptyenv())
+  seen_smiles$queries <- character(0)
+  testthat::local_mocked_bindings(
+    get_npclassifier_taxonomy = function(smiles) {
+      seen_smiles$queries <- c(seen_smiles$queries, smiles)
+      lapply(smiles, function(s) {
+        data.frame(
+          query = s,
+          pathway = "Alkaloids",
+          superclass = "Indoles",
+          class = "Simple",
+          glycoside = FALSE,
+          stringsAsFactors = FALSE
+        )
+      })
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  cls_res <- cls_cache(c("CCO", "CCN", "BAD", ""), cache_tsv)
+  expect_setequal(seen_smiles$queries, c("CCN", "BAD"))
+  expect_true(all(c("CCO", "CCN", "BAD") %in% cls_res$query))
+  written_back <- data.table::fread(cache_tsv)
+  expect_true("CCN" %in% written_back$query)
+
+  cls_null <- cls_cache(c("CCC"), NULL)
+  expect_identical(cls_null$query, "CCC")
+
+  # resolve_exemplar_otts: empty input, malformed response, error fallback
+  expect_identical(
+    nrow(res_ex(data.frame(
+      generic_epithet = character(0),
+      taxon_id_ott = character(0)
+    ))),
+    0L
+  )
+  spe_df <- data.frame(
+    generic_epithet = c("GenA", "GenA"),
+    taxon_id_ott = c("10", "20"),
+    stringsAsFactors = FALSE
+  )
+  testthat::local_mocked_bindings(
+    fetch_otl_induced_subtree = function(...) list(broken = character()),
+    .package = "EthnoBotaPhyWR"
+  )
+  ex_mal <- res_ex(spe_df)
+  expect_identical(ex_mal$exemplar_ott_id, "10")
+
+  testthat::local_mocked_bindings(
+    fetch_otl_induced_subtree = function(...) stop("otl timeout"),
+    .package = "EthnoBotaPhyWR"
+  )
+  ex_err <- res_ex(spe_df)
+  expect_identical(ex_err$exemplar_ott_id, "10")
 })

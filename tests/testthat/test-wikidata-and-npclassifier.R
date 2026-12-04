@@ -419,3 +419,62 @@ test_that("query_wikidata validates all parameters, supports POST/remove_url=FAL
     "Primary endpoint failed"
   )
 })
+
+test_that("taxon_name_to_qid and query_wikidata_with_retry validate boundaries and backoff", {
+  t2q <- pkg_internal("taxon_name_to_qid")
+  q_retry <- pkg_internal("query_wikidata_with_retry")
+  val_qid <- pkg_internal("validate_taxon_qid")
+
+  expect_error(t2q(""), "taxon_name")
+  expect_error(t2q(123), "taxon_name")
+  expect_error(t2q(c("A", "B")), "taxon_name")
+  expect_error(val_qid(NA_character_), "QID")
+
+  state <- new.env(parent = emptyenv())
+  state$calls <- 0L
+  testthat::local_mocked_bindings(
+    query_wikidata = function(...) {
+      state$calls <- state$calls + 1L
+      "ok"
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  expect_identical(q_retry(max_retries = 1L, base_delay = 0), "ok")
+  expect_identical(state$calls, 1L)
+
+  state$calls <- 0L
+  testthat::local_mocked_bindings(
+    query_wikidata = function(...) {
+      state$calls <- state$calls + 1L
+      stop("TOO MANY REQUESTS")
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  log_env <- new.env(parent = emptyenv())
+  log_env$msgs <- character(0)
+  prev_app <- logger::log_appender()
+  on.exit(
+    logger::log_appender(
+      if (is.function(prev_app)) {
+        prev_app
+      } else {
+        get(
+          as.character(prev_app),
+          mode = "function",
+          envir = asNamespace("logger")
+        )
+      }
+    ),
+    add = TRUE
+  )
+  logger::log_appender(function(lines) {
+    log_env$msgs <- c(log_env$msgs, lines)
+  })
+  expect_error(
+    q_retry(max_retries = 3L, base_delay = 0.001),
+    "TOO MANY REQUESTS"
+  )
+  expect_identical(state$calls, 3L)
+  expect_true(any(grepl("0.001 seconds", log_env$msgs, fixed = TRUE)))
+  expect_true(any(grepl("0.002 seconds", log_env$msgs, fixed = TRUE)))
+})

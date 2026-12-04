@@ -46,6 +46,21 @@ test_that("prepare_hierarchy conserves mass across all 3 levels and maps Other",
 
   expect_true("Other" %in% lvl1$ids)
   expect_equal(sum(lvl1$values[lvl1$ids == "Other"]), 2)
+  expect_true("Iridoids" %in% lvl3$labels)
+  expect_true("Other Other Other" %in% lvl3$labels)
+
+  # cl == sc_label falls back to "<sc_label> Other"
+  df_same_cl <- data.frame(
+    sample = "SpD",
+    species = "SpD",
+    best_candidate_1 = "Terpenoids",
+    best_candidate_2 = "Monoterpenoids",
+    best_candidate_3 = "Monoterpenoids",
+    stringsAsFactors = FALSE
+  )
+  h_same <- prep_h(df_same_cl)
+  expect_true("Monoterpenoids Other" %in% h_same$labels)
+  expect_false("Monoterpenoids-Monoterpenoids" %in% h_same$ids)
 })
 
 test_that("prepare_hierarchy folds superclasses beyond top 4 per pathway and handles empty df", {
@@ -175,4 +190,47 @@ test_that("prepare_hierarchy and prepare_plot handle column fallbacks, empty row
   h_na$values[h_na$sample == "SpA"] <- NA_real_
   p_na <- prep_p(h_na)
   expect_true(all(c("SpA", "SpC") %in% as.character(p_na$sample)))
+})
+
+test_that("prepare_hierarchy enforces sample/organism/species precedence, strict_min weight, mixed-case bad tokens, and >4 superclass rollup", {
+  prep_h <- pkg_internal("prepare_hierarchy")
+
+  # sample takes precedence over organism, species stays distinct from sample,
+  # weight = 0 defaults to 1 (strict_min = TRUE), mixed-case NotAnnotated -> Other
+  df_prec <- data.frame(
+    sample = c("Samp1", "Samp2"),
+    organism = c("Org1", "Org2"),
+    species = c("Spec1", "Spec2"),
+    weight = c(0, 2),
+    best_candidate_1 = c("NotAnnotated", "Terpenoids"),
+    best_candidate_2 = c("notClassified", "Monoterpenoids"),
+    best_candidate_3 = c("Other", "Iridoids"),
+    stringsAsFactors = FALSE
+  )
+  h_prec <- prep_h(df_prec)
+  expect_true(all(h_prec$sample %in% c("Samp1", "Samp2")))
+  expect_false(any(h_prec$sample %in% c("Org1", "Org2")))
+  expect_true(all(h_prec$species %in% c("Spec1", "Spec2")))
+  expect_identical(h_prec$values[h_prec$sample == "Samp1"][1L], 1)
+  expect_true("Other" %in% h_prec$ids[h_prec$sample == "Samp1"])
+
+  # Explicit "Other" pathway with non-NA superclass alongside >12 pathways and >4 superclasses
+  pws <- c(paste0("Pw", seq_len(13L)), "Other")
+  df_roll <- data.frame(
+    sample = rep("SpX", 19L),
+    species = rep("SpX", 19L),
+    weight = c(rep(10, 12L), 1, 5, rep(1, 5L)),
+    best_candidate_1 = c(pws, rep("Pw1", 5L)),
+    best_candidate_2 = c(
+      paste0("Sc", seq_len(13L)),
+      "ExplicitOtherSc",
+      paste0("Pw1Sc", seq_len(5L))
+    ),
+    best_candidate_3 = paste0("Cl", seq_len(19L)),
+    stringsAsFactors = FALSE
+  )
+  h_roll <- prep_h(df_roll)
+  expect_true("Other-Other Pw13" %in% h_roll$ids)
+  expect_true("Other-ExplicitOtherSc" %in% h_roll$ids)
+  expect_true("Pw1-Pw1 Other" %in% h_roll$ids)
 })

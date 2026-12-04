@@ -19,6 +19,91 @@ test_that("get_trees_cache_key normalizes integer/character OTT IDs and ignores 
 
   expect_identical(k1, k2)
   expect_false(identical(k1, k3))
+
+  # Changing any keyed column or ott_ids must alter key; NAs & optional cols handled cleanly
+  df_cpd <- df1
+  df_cpd$compounds_count[1L] <- 99L
+  expect_false(identical(k1, key_fn(c("200", "100"), df_cpd, "Orchidaceae")))
+
+  df_eth <- df1
+  df_eth$ethnobotanical_count[1L] <- 99L
+  expect_false(identical(k1, key_fn(c("200", "100"), df_eth, "Orchidaceae")))
+
+  df_ex <- df1
+  df_ex$exemplar_ott_id[1L] <- "999"
+  expect_false(identical(k1, key_fn(c("200", "100"), df_ex, "Orchidaceae")))
+
+  df_nm <- df1
+  df_nm$taxon_name[1L] <- "GenusZ"
+  expect_false(identical(k1, key_fn(c("200", "100"), df_nm, "Orchidaceae")))
+
+  expect_identical(
+    k1,
+    key_fn(c("200", NA_character_, "100"), df1, "Orchidaceae")
+  )
+  df_with_na <- rbind(
+    df1,
+    data.frame(
+      taxon_name = "MissingOtt",
+      taxon_id_ott = NA_character_,
+      compounds_count = 1L,
+      ethnobotanical_count = 1L,
+      exemplar_ott_id = NA_character_,
+      stringsAsFactors = FALSE
+    )
+  )
+  expect_identical(k1, key_fn(c("200", "100"), df_with_na, "Orchidaceae"))
+
+  df_min_cols <- df1[,
+    c("taxon_id_ott", "compounds_count", "ethnobotanical_count"),
+    drop = FALSE
+  ]
+  k_min <- key_fn(c("200", "100"), df_min_cols, "Orchidaceae")
+  expect_false(identical(k1, k_min))
+  expect_type(
+    key_fn(character(0), df_min_cols[0, , drop = FALSE], "Orchidaceae"),
+    "character"
+  )
+
+  # Different ott_ids with identical df_counted must alter key
+  expect_false(identical(
+    key_fn(c("100", "200"), df1, "Orchidaceae"),
+    key_fn(c("100", "300"), df1, "Orchidaceae")
+  ))
+  # Leading-zero/prefixed OTT IDs and factor taxon_name normalize to same key
+  df_norm <- df1
+  df_norm$taxon_name <- factor(df_norm$taxon_name)
+  df_norm$taxon_id_ott <- c("0200", " 100 ")
+  expect_identical(k1, key_fn(c("200", "100"), df_norm, "Orchidaceae"))
+  # Tie-break ordering on taxon_name when taxon_id_ott duplicates
+  df_tie1 <- data.frame(
+    taxon_name = c("Zeta", "Alpha"),
+    taxon_id_ott = c("100", "100"),
+    compounds_count = c(1L, 2L),
+    ethnobotanical_count = c(0L, 1L),
+    stringsAsFactors = FALSE
+  )
+  df_tie2 <- df_tie1[2:1, , drop = FALSE]
+  expect_identical(
+    key_fn("100", df_tie1, "Fam"),
+    key_fn("100", df_tie2, "Fam")
+  )
+  # exemplar_ott_id missing column vs all-NA column must differ
+  df_na_ex <- df1
+  df_na_ex$exemplar_ott_id <- NA_character_
+  df_no_ex <- df1[, setdiff(names(df1), "exemplar_ott_id"), drop = FALSE]
+  expect_false(identical(
+    key_fn(c("100", "200"), df_na_ex, "Orchidaceae"),
+    key_fn(c("100", "200"), df_no_ex, "Orchidaceae")
+  ))
+  expect_type(
+    key_fn(
+      "100",
+      data.frame(taxon_id_ott = "100", stringsAsFactors = FALSE),
+      "Fam"
+    ),
+    "character"
+  )
 })
 
 test_that("get_trees_cached uses cache hit and writes missing cache offline", {

@@ -397,4 +397,92 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
   expect_true(all(is.na(
     hot_fn(list(c(1L)), c(1, 2), c(2, 2), c(TRUE, TRUE))$pval
   )))
+
+  # Two-pass Felsenstein ML upward pass vs exact analytical & ape::ace ML on asymmetric tree
+  tr_asym <- ape::read.tree(text = "(((A:1,B:2):1,C:1.5):2,D:1);")
+  x_asym <- c(A = 0, B = 0, C = 10, D = 100)
+  asr_asym <- asr_fn(tr_asym, unname(x_asym), rep(1, 4))
+  expect_equal(asr_asym[5:7], c(75, 25, 10), tolerance = 1e-12)
+  ace_ml <- unname(
+    ape::ace(x_asym, tr_asym, type = "continuous", method = "ML")$ace
+  )
+  expect_equal(asr_asym[5:7], ace_ml, tolerance = 1e-3)
+
+  # OTT ID tip matching with missing-OTT fallback, 1-tip Nnode == 0, and hot_node_qval < 0.05
+  tr_ott <- ape::read.tree(text = "((A:1,B:1):1,(C:1,D:1):1);")
+  tr_ott$tip_id_ott <- c("101", "102", "103", "104")
+  df_ott <- data.frame(
+    taxon_name = c("WrongA", "WrongB", "C", "WrongD"),
+    taxon_id_ott = c("101", "102", NA_character_, "104"),
+    value = c(8, 0, 2, 1),
+    species_count = c(10, 2, 5, 4),
+    stringsAsFactors = FALSE
+  )
+  bv_ott <- calc(tr_ott, df_ott, "value", "score", method = "phylo")
+  expect_equal(bv_ott$count[bv_ott$is_tip & bv_ott$label == "A"], 8)
+  expect_equal(bv_ott$count[bv_ott$is_tip & bv_ott$label == "C"], 2)
+
+  tr1_zero <- ape::read.tree(text = "(Solo);")
+  tr1_zero$Nnode <- 0L
+  bv_solo <- calc(
+    tr1_zero,
+    data.frame(
+      taxon_name = "Solo",
+      value = 3,
+      species_count = 5,
+      stringsAsFactors = FALSE
+    ),
+    "value",
+    "score"
+  )
+  expect_identical(nrow(bv_solo), 1L)
+  expect_identical(bv_solo$count, 3)
+
+  # compute_hot_nodes with NA in tip_sp_vec
+  hot_na_sp <- hot_fn(
+    list(c(1L, 2L), c(1L, 2L, 3L, 4L)),
+    c(4, 3, 0, 0),
+    c(5, NA_real_, 5, 5),
+    c(TRUE, TRUE, TRUE, TRUE)
+  )
+  expect_true(is.finite(hot_na_sp$pval[1L]))
+  expect_lt(hot_na_sp$pval[1L], 0.05)
+
+  # prepare_binary_pic exact boundary at s_tot == 1e-12 vs > 1e-12
+  tr_b1 <- ape::read.tree(text = "((A:5e-13,B:5e-13):1,C:1);")
+  expect_identical(prep_fn(tr_b1)$inv_s[1L], 0)
+  tr_b2 <- ape::read.tree(text = "((A:1e-12,B:1e-12):1,C:1);")
+  expect_gt(prep_fn(tr_b2)$inv_s[1L], 0)
+
+  # Exact hot_node_qval == 0.05 boundary (is_hot_node uses strict < 0.05) and total_active == 1
+  tr_q <- ape::read.tree(text = "((A:1,B:1):1,C:1);")
+  df_q <- data.frame(
+    taxon_name = c("A", "B", "C"),
+    value = c(1, 0, 0),
+    species_count = c(1, 1, 78),
+    stringsAsFactors = FALSE
+  )
+  bv_q <- calc(tr_q, df_q, "value", "score", method = "phylo")
+  node_ab <- ape::getMRCA(tr_q, c("A", "B"))
+  expect_equal(
+    bv_q$hot_node_pval[bv_q$node == node_ab],
+    0.025,
+    tolerance = 1e-12
+  )
+  expect_equal(
+    bv_q$hot_node_qval[bv_q$node == node_ab],
+    0.05,
+    tolerance = 1e-12
+  )
+  expect_false(bv_q$is_hot_node[bv_q$node == node_ab])
+
+  # Exact qval == 0.05 boundary via mocked compute_hot_nodes
+  testthat::local_mocked_bindings(
+    compute_hot_nodes = function(...) {
+      list(pval = c(0.05, 1), qval = c(0.05, 1))
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  bv_exact <- calc(tr_q, df_q, "value", "score", method = "phylo")
+  expect_false(any(bv_exact$is_hot_node))
 })

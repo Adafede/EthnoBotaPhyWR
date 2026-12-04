@@ -326,4 +326,237 @@ test_that("pipeline input validation, file resolution, QID resolution, and SMILE
   )
   ex_err <- res_ex(spe_df)
   expect_identical(ex_err$exemplar_ott_id, "10")
+
+  # Valid fetch_otl_induced_subtree pruning broken ID "10" picks "20"
+  testthat::local_mocked_bindings(
+    fetch_otl_induced_subtree = function(ids_int, timeout = 25L) {
+      list(ids_clean = c(10L, 20L), broken = c("10"))
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  ex_ok <- res_ex(spe_df)
+  expect_identical(ex_ok$exemplar_ott_id, "20")
+})
+
+test_that("utils_coercion helpers handle boundaries, factors, logicals, and warning controls", {
+  pnum <- pkg_internal("parse_numeric_clean")
+  pint <- pkg_internal("parse_integer_clean")
+  bna <- pkg_internal("blank_to_na")
+
+  # parse_numeric_clean: empty, factor, logical, min_val strict vs non-strict, warnings
+  expect_identical(pnum(numeric(0)), numeric(0))
+  expect_identical(
+    pnum(factor(c("1.5", "bad", "")), default = -1, warn_context = "ctx") |>
+      suppressWarnings(),
+    c(1.5, -1, -1)
+  )
+  expect_identical(pnum(c(TRUE, FALSE, NA), default = 9), c(1, 0, 9))
+  expect_identical(
+    pnum(c(-1, 0, 1), default = -99, min_val = 0, strict_min = FALSE),
+    c(-99, 0, 1)
+  )
+  expect_identical(
+    pnum(c(-1, 0, 1), default = -99, min_val = 0, strict_min = TRUE),
+    c(-99, -99, 1)
+  )
+  expect_identical(pnum(c(-5, 2), min_val = NULL), c(-5, 2))
+  expect_no_warning(pnum(c("1", "2.5", ""), warn_context = "ctx"))
+  expect_warning(
+    pnum(c("1", "oops"), warn_context = "ctx"),
+    "ctx: 1 non-numeric"
+  )
+  expect_no_warning(pnum(c("1", "oops"), warn_context = NULL))
+
+  # parse_integer_clean: empty, factor, logical, .Machine$integer.max boundary, warnings
+  expect_identical(pint(integer(0)), integer(0))
+  expect_identical(pint(factor(c("10", "20"))), c(10L, 20L))
+  expect_identical(pint(c(TRUE, FALSE, NA), default = -1L), c(1L, 0L, -1L))
+  max_i <- .Machine$integer.max
+  expect_identical(
+    pint(c(max_i, max_i + 1), default = -1L),
+    c(max_i, -1L)
+  )
+  expect_identical(
+    pint(c(as.character(max_i), "2147483648"), default = -1L),
+    c(max_i, -1L)
+  )
+  expect_no_warning(pint(c("42", "", NA), warn_context = "ictx"))
+  expect_warning(
+    pint(c("42", "abc"), warn_context = "ictx"),
+    "ictx: 1 non-integer"
+  )
+  expect_no_warning(pint(c("42", "abc"), warn_context = NULL))
+  expect_error(pint(list(1)), "Expected integer")
+
+  # blank_to_na
+  expect_identical(
+    bna(c(" a ", "  ", "", NA)),
+    c("a", NA_character_, NA_character_, NA_character_)
+  )
+
+  # compute_hill_diversity excludes NA/blank/Other/^not and computes exact Shannon/Hill q1
+  hill_fn <- pkg_internal("compute_hill_diversity")
+  df_hill <- data.frame(
+    organism = c("OrgA", "OrgA", "OrgA", "OrgA", "OrgA", "OrgB", "OrgB"),
+    best_candidate_2 = c(
+      "Mono",
+      "Mono",
+      "Sesqui",
+      "Other",
+      "notClassified",
+      "",
+      NA_character_
+    ),
+    stringsAsFactors = FALSE
+  )
+  h_res <- hill_fn(df_hill)
+  expect_identical(h_res$organism, "OrgA")
+  p <- c(2 / 3, 1 / 3)
+  expect_equal(
+    h_res$shannon_diversity,
+    round(-sum(p * log(p)), 4L),
+    tolerance = 1e-12
+  )
+  expect_equal(
+    h_res$hill_q1,
+    round(exp(-sum(p * log(p))), 4L),
+    tolerance = 1e-12
+  )
+
+  # aggregate_species_subset threshold boundaries (>= n_ethno_min | >= n_cpd_min)
+  agg_sub <- pkg_internal("aggregate_species_subset")
+  eth_cnt <- data.frame(
+    taxon = c("Q1", "Q2", "Q3"),
+    taxon_name = c("Gen1", "Gen2", "Gen3"),
+    taxon_id_ott = c("1", "2", "3"),
+    compounds_count = c(2L, 1L, 0L),
+    species_count = c(1L, 1L, 1L),
+    ethnobotanical_count = c(0L, 1L, 0L),
+    stringsAsFactors = FALSE
+  )
+  spe_cpd <- data.frame(
+    taxon = c("Q11", "Q21", "Q22", "Q31"),
+    generic_epithet = c("Gen1", "Gen2", "Gen2", "Gen3"),
+    taxon_id_ott = c("11", "21", "22", "31"),
+    compound = c("C1", "C2", NA_character_, NA_character_),
+    compound_inchikey = c("IK1-A", "IK2-A", NA_character_, NA_character_),
+    connectivity_layer = c("IK1", "IK2", NA_character_, NA_character_),
+    stringsAsFactors = FALSE
+  )
+  tbl_eth <- data.frame(
+    taxon = c("Q21", "Q22"),
+    taxon_id_ott = c("21", "22"),
+    ethnobotanical = c(TRUE, TRUE),
+    stringsAsFactors = FALSE
+  )
+  wd_tbl <- data.frame(
+    taxon = c("Q11", "Q21", "Q22", "Q31"),
+    taxon_name = c("Gen1 a", "Gen2 a", "Gen2 b", "Gen3 a"),
+    stringsAsFactors = FALSE
+  )
+  sub_res <- agg_sub(
+    eth_cnt,
+    spe_cpd,
+    tbl_eth,
+    wd_tbl,
+    n_ethnobotanical_count_min = 1L,
+    n_compounds_count_min = 2L
+  )
+  expect_setequal(
+    sub_res$taxa_known_sub$taxon_name,
+    c("Gen1 a", "Gen2 a", "Gen2 b")
+  )
+  expect_identical(
+    sub_res$taxa_known_sub$compounds_count[
+      sub_res$taxa_known_sub$taxon == "Q22"
+    ],
+    0L
+  )
+  expect_identical(
+    sub_res$taxa_known_sub$compounds_count[
+      sub_res$taxa_known_sub$taxon == "Q11"
+    ],
+    1L
+  )
+  expect_identical(
+    sub_res$taxa_known_sub$ethnobotanical_count[
+      sub_res$taxa_known_sub$taxon == "Q11"
+    ],
+    0L
+  )
+  expect_identical(
+    sub_res$taxa_known_sub$ethnobotanical_count[
+      sub_res$taxa_known_sub$taxon == "Q21"
+    ],
+    1L
+  )
+
+  # aggregate_genus_counts ignores NA connectivity_layer and replaces NA ethnobotanical_count with 0L
+  agg_gen <- pkg_internal("aggregate_genus_counts")
+  gen_ott <- data.frame(
+    taxon = c("Q1", "Q2"),
+    taxon_name = c("Gen1", "Gen2"),
+    taxon_id_ott = c("1", "2"),
+    stringsAsFactors = FALSE
+  )
+  spe_ott <- data.frame(
+    taxon = c("Q11", "Q21"),
+    generic_epithet = c("Gen1", "Gen2"),
+    taxon_id_ott = c("11", "21"),
+    stringsAsFactors = FALSE
+  )
+  var_ott <- spe_ott[0, , drop = FALSE]
+  cpd_tbl <- data.frame(
+    taxon = c("Q11", "Q21"),
+    compound = c("C1", NA_character_),
+    connectivity_layer = c("IK1", NA_character_),
+    stringsAsFactors = FALSE
+  )
+  g_res <- agg_gen(
+    gen_ott,
+    spe_ott,
+    var_ott,
+    cpd_tbl,
+    tbl_eth
+  )$taxa_ethno_counted
+  expect_identical(g_res$compounds_count[g_res$taxon_name == "Gen1"], 1L)
+  expect_identical(g_res$compounds_count[g_res$taxon_name == "Gen2"], 0L)
+  expect_identical(g_res$ethnobotanical_count[g_res$taxon_name == "Gen1"], 0L)
+  expect_identical(g_res$ethnobotanical_count[g_res$taxon_name == "Gen2"], 1L)
+
+  # summarize_family_enrichment: widespread (> 1 genus), enriched markers, and sorting
+  sum_enr <- pkg_internal("summarize_family_enrichment")
+  t_gen <- data.frame(
+    taxon = c("G1", "G2", "G3"),
+    taxon_name = c("Gen1", "Gen2", "Gen3"),
+    stringsAsFactors = FALSE
+  )
+  t_spe <- data.frame(
+    taxon = c("S1", "S2", "S3"),
+    generic_epithet = c("Gen1", "Gen2", "Gen3"),
+    stringsAsFactors = FALSE
+  )
+  t_var <- t_spe[0, , drop = FALSE]
+  t_cpd <- data.frame(
+    taxon = c("S1", "S2", "S3", "S1"),
+    connectivity_layer = c("IK_WIDE", "IK_WIDE", "IK_WIDE", "IK_MONO"),
+    stringsAsFactors = FALSE
+  )
+  lotus <- data.frame(
+    taxon = c("S1", paste0("OUT", 1:20)),
+    connectivity_layer = c("IK_WIDE", rep("IK_OTHER", 20)),
+    stringsAsFactors = FALSE
+  )
+  enr_res <- sum_enr(
+    taxa_compounds = t_cpd,
+    lotus_compounds = lotus,
+    taxa_gen = t_gen,
+    taxa_spe = t_spe,
+    taxa_var = t_var,
+    taxon_name = "TestFam",
+    n_multiple_genera = 2L
+  )
+  expect_identical(enr_res$widespread, "IK_WIDE")
+  expect_identical(enr_res$specific_genus$n, c(3L, 1L))
+  expect_identical(enr_res$enriched_widespread$connectivity_layer, "IK_WIDE")
 })

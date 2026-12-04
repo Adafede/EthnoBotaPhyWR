@@ -340,6 +340,56 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
   tr1 <- ape::read.tree(text = "(A);")
   tr1$Nnode <- 0L
   expect_identical(asr_fn(tr1, 1, 1), 1)
+  tr1_node <- ape::read.tree(text = "(A);")
+  expect_identical(asr_fn(tr1_node, 2, 1), c(2, 2))
+
+  # prepare_binary_pic zero branch-length guard (s_tot <= 1e-12)
+  tr_z <- ape::read.tree(text = "((A:0,B:0):1,C:1);")
+  pic_z <- prep_fn(tr_z)
+  expect_identical(pic_z$inv_s[1L], 0)
+  expect_identical(pic_z$w1[1L], 0.5)
+  expect_identical(pic_z$w2[1L], 0.5)
+
+  # compute_blombergs_k restores absence of .Random.seed when initially unset
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old_seed <- if (had_seed) {
+    get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  } else {
+    NULL
+  }
+  withr_restore <- function() {
+    if (had_seed) {
+      assign(".Random.seed", old_seed, envir = globalenv())
+    } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      rm(".Random.seed", envir = globalenv())
+    }
+  }
+  on.exit(withr_restore(), add = TRUE)
+  if (had_seed) {
+    rm(".Random.seed", envir = globalenv())
+  }
+  tr4 <- ape::read.tree(text = "((A:1,B:1):1,(C:1,D:1):1);")
+  k_res <- k_fn(tr4, c(1, 2, 3, 4), n_perm = 9L, seed = 11L)
+  expect_false(exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+  expect_true(is.finite(k_res$K))
+
+  # calculate_branches_values preserves node.label and root.edge
+  calc <- pkg_internal("calculate_branches_values")
+  tr4$node.label <- c("Root", "N1", "N2")
+  tr4$root.edge <- 0.5
+  df_nl <- data.frame(
+    taxon_name = c("A", "B", "C", "D"),
+    value = c(1, 2, 3, 4),
+    species_count = c(1, 1, 1, 1),
+    stringsAsFactors = FALSE
+  )
+  bv_nl <- calc(tr4, df_nl, "value", "score", method = "phylo")
+  expect_identical(bv_nl$label[!bv_nl$is_tip], c("Root", "N1", "N2"))
+  expect_identical(
+    bv_nl$branch.length[bv_nl$parent == bv_nl$node],
+    0.5
+  )
+
   expect_identical(
     hot_fn(list(), c(1, 2), c(2, 2), c(TRUE, TRUE)),
     list(pval = numeric(0L), qval = numeric(0L))

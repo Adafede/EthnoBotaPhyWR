@@ -74,29 +74,41 @@ felsenstein_asr <- function(tr, tip_x, tip_w) {
   tr_post <- ape::reorder.phylo(tr_cal, "postorder")
   edges <- tr_post$edge
   elen <- if (!is.null(tr_post$edge.length)) {
-    pmax(1e-4, as.numeric(tr_post$edge.length))
+    v <- as.numeric(tr_post$edge.length)
+    v[!is.na(v) & v < 1e-4] <- 1e-4
+    v[!is.finite(v) | v <= 0] <- 1
+    v
   } else {
     rep(1, nrow(edges))
   }
-  elen[!is.finite(elen) | elen <= 0] <- 1
 
   mu_down <- rep(NA_real_, total_nodes)
   var_down <- rep(0, total_nodes)
   mu_down[seq_len(n_tips)] <- tip_x
 
+  tip_w_eff <- as.numeric(tip_w)
+  tip_w_eff[is.na(tip_w_eff) | tip_w_eff < 1] <- 1
+
   # Pre-index child edges per parent; fromLast = TRUE ensures child clades precede parent u
-  children_by_parent <- split(seq_len(nrow(edges)), edges[, 1L])
   p_seq <- unique(edges[, 1L], fromLast = TRUE)
-  for (u in p_seq) {
-    e_idx <- children_by_parent[[as.character(u)]]
+  children_by_parent <- split(seq_len(nrow(edges)), match(edges[, 1L], p_seq))
+  for (k in seq_along(p_seq)) {
+    u <- p_seq[k]
+    e_idx <- children_by_parent[[k]]
     ch <- edges[e_idx, 2L]
-    b_ch <- elen[e_idx]
-    b_eff <- ifelse(ch <= n_tips, b_ch / pmax(1, tip_w[ch]), b_ch)
+    b_eff <- elen[e_idx]
+    is_t <- ch <= n_tips
+    if (any(is_t)) {
+      b_eff[is_t] <- b_eff[is_t] / tip_w_eff[ch[is_t]]
+    }
     ok <- is.finite(mu_down[ch])
     if (any(ok)) {
-      prec <- 1 / pmax(1e-8, b_eff[ok] + var_down[ch[ok]])
+      ch_ok <- ch[ok]
+      d <- b_eff[ok] + var_down[ch_ok]
+      d[d < 1e-8] <- 1e-8
+      prec <- 1 / d
       sum_prec <- sum(prec)
-      mu_down[u] <- sum(prec * mu_down[ch[ok]]) / sum_prec
+      mu_down[u] <- sum(prec * mu_down[ch_ok]) / sum_prec
       var_down[u] <- 1 / sum_prec
     }
   }
@@ -117,13 +129,15 @@ felsenstein_asr <- function(tr, tip_x, tip_w) {
         is.finite(mu_down[u])
     ) {
       b_pu <- elen[i]
-      prec_u_to_p <- 1 / pmax(1e-8, b_pu + var_down[u])
+      d_pu <- b_pu + var_down[u]
+      prec_u_to_p <- 1 / if (d_pu < 1e-8) 1e-8 else d_pu
       prec_comp <- prec_full[p] - prec_u_to_p
       if (is.finite(prec_comp) && prec_comp > 1e-8) {
         mu_comp <- (prec_full[p] * mu_full[p] - prec_u_to_p * mu_down[u]) /
           prec_comp
         prec_p_to_u <- 1 / (b_pu + (1 / prec_comp))
-        prec_u_down <- 1 / max(1e-8, var_down[u])
+        vd_u <- var_down[u]
+        prec_u_down <- 1 / if (vd_u < 1e-8) 1e-8 else vd_u
         prec_full[u] <- prec_u_down + prec_p_to_u
         mu_full[u] <- (prec_u_down *
           mu_down[u] +
@@ -150,38 +164,35 @@ compute_hot_nodes <- function(partitions, tip_val_vec, tip_sp_vec, valid_tips) {
   # Clade enrichment as in Saslis-Lagoudakis et al. (2012),
   # doi:10.1073/pnas.1202242109, with an exact hypergeometric tail in place of
   # Phylocom nodesig randomization.
+  fin_tips <- is.finite(tip_val_vec)
   use_species_pool <- any(tip_sp_vec > 1, na.rm = TRUE)
-  total_active <- if (use_species_pool) {
-    sum(pmax(0, round(tip_val_vec[valid_tips])), na.rm = TRUE)
+  if (use_species_pool) {
+    tip_k <- ifelse(tip_val_vec > 0, round(tip_val_vec), 0)
+    tip_n <- pmax(round(tip_sp_vec), round(tip_val_vec))
+    total_active <- sum(tip_k[valid_tips], na.rm = TRUE)
+    total_pool <- sum(tip_n[valid_tips], na.rm = TRUE)
   } else {
-    sum(is.finite(tip_val_vec) & tip_val_vec > 0)
+    tip_k <- as.numeric(fin_tips & tip_val_vec > 0)
+    tip_n <- as.numeric(fin_tips)
+    total_active <- sum(tip_k)
+    total_pool <- sum(tip_n)
   }
-  total_pool <- if (use_species_pool) {
-    sum(
-      pmax(round(tip_sp_vec[valid_tips]), round(tip_val_vec[valid_tips])),
-      na.rm = TRUE
-    )
-  } else {
-    sum(is.finite(tip_val_vec))
-  }
+  pool_neg <- max(0L, total_pool - total_active)
   internal_hot_p <- vapply(
     partitions,
     function(descendants) {
       if (length(descendants) < 2L || total_active <= 0L) {
         return(NA_real_)
       }
-      d_ok <- descendants[is.finite(tip_val_vec[descendants])]
+      d_ok <- descendants[fin_tips[descendants]]
       if (length(d_ok) < 2L) {
         return(NA_real_)
       }
       if (use_species_pool) {
-        k_clade <- sum(pmax(0, round(tip_val_vec[d_ok])), na.rm = TRUE)
-        n_clade <- sum(
-          pmax(round(tip_sp_vec[d_ok]), round(tip_val_vec[d_ok])),
-          na.rm = TRUE
-        )
+        k_clade <- sum(tip_k[d_ok], na.rm = TRUE)
+        n_clade <- sum(tip_n[d_ok], na.rm = TRUE)
       } else {
-        k_clade <- sum(tip_val_vec[d_ok] > 0)
+        k_clade <- sum(tip_k[d_ok])
         n_clade <- length(d_ok)
       }
       if (n_clade < 2L || k_clade <= 0L) {
@@ -190,7 +201,7 @@ compute_hot_nodes <- function(partitions, tip_val_vec, tip_sp_vec, valid_tips) {
       stats::phyper(
         q = k_clade - 1L,
         m = total_active,
-        n = max(0L, total_pool - total_active),
+        n = pool_neg,
         k = n_clade,
         lower.tail = FALSE
       )

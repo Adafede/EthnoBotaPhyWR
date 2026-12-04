@@ -45,7 +45,7 @@ prepare_plot <- function(dataframe, organism = "species") {
     tidytable::ungroup() |>
     tidytable::filter(
       parents != "" &
-        !grepl(pattern = "-", x = parents)
+        !grepl(pattern = "-", x = parents, fixed = TRUE)
     ) |>
     tidytable::filter(!is.na(get(organism))) |>
     tidytable::mutate(species = get(organism)) |>
@@ -76,11 +76,10 @@ prepare_plot <- function(dataframe, organism = "species") {
   samples <- if (length(tempval) != 0L) {
     presamples |>
       tidytable::mutate(
-        group = ifelse(
-          group == tempval,
-          666,
-          ifelse(group > tempval, group - 1, group)
-        )
+        group = {
+          adj_group <- ifelse(group > tempval, group - 1, group)
+          ifelse(group == tempval, 666, adj_group)
+        }
       )
   } else {
     presamples

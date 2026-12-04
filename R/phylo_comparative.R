@@ -64,7 +64,7 @@ felsenstein_asr <- function(tr, tip_x, tip_w) {
   total_nodes <- n_tips + n_nodes
   out <- rep(NA_real_, total_nodes)
   out[seq_len(n_tips)] <- tip_x
-  if (n_nodes == 0L || sum(is.finite(tip_x)) == 0L) {
+  if (n_nodes == 0L || !any(is.finite(tip_x))) {
     return(out)
   }
   tr_cal <- tr

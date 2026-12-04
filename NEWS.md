@@ -4,18 +4,18 @@
 
 - Exports `ethnobotafever_tree()` as the package's main pipeline entry point.
 - Bundles curated *Orchidaceae* datasets (`orchids_compounds`,
-  `orchids_compound_classes`, `orchids_ethnobotanical`) as plain
-  `data.frame` objects alongside precomputed tree caches
+  `orchids_compound_classes`, `orchids_ethnobotanical`) as plain `data.frame`
+  objects alongside precomputed tree caches
   (`trees_cbf1dc616d74ddce64fe477ad5643eb8`,
   `trees_ea286a4c532492ec3f77674a13985b38`) and iTOL v6 exports in
   `inst/extdata/itol/`.
 
 ## Fixes and improvements
 
-- Empirical Bayes rates (`ethnobotanical_rate_eb`, tree `eb_rate`) treated
-  taxa with `species_count = 0` as one observed species without use; they now
-  receive the prior mean, and the hot-node species pool no longer adds a
-  species per tip. For *Orchidaceae*, 455 genera change from 0.00916 to 0.0186.
+- Empirical Bayes rates (`ethnobotanical_rate_eb`, tree `eb_rate`) treated taxa
+  with `species_count = 0` as one observed species without use; they now receive
+  the prior mean, and the hot-node species pool no longer adds a species per
+  tip. For *Orchidaceae*, 455 genera change from 0.00916 to 0.0186.
 - Genus `compounds_count` counts distinct InChIKey connectivity layers, as
   species-level counts already did, instead of distinct compound QIDs. For
   *Orchidaceae*, 6 genera change (*Dendrobium* 559 to 529); *Nervilia* (50 to
@@ -33,12 +33,12 @@
 - *Orchidaceae* tables, figures, iTOL files, log, and tree caches were
   regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier on
   2026-11-27.
-- A failed Open Tree of Life request no longer writes its star-tree fallback
-  to the tree cache.
+- A failed Open Tree of Life request no longer writes its star-tree fallback to
+  the tree cache.
 - The family-vs-LOTUS connectivity enrichment counts carriers over all family
   taxa, matching the family total.
-- Representative compounds per connectivity layer and exemplar species per
-  genus no longer depend on SPARQL row order.
+- Representative compounds per connectivity layer and exemplar species per genus
+  no longer depend on SPARQL row order.
 - NPClassifier and exemplar-lookup failures are reported as warnings.
 - iTOL ethnobotany gradients are labeled `log10(1 + ethnobotanical species)`,
   matching their values.
@@ -81,3 +81,8 @@
 - Optimized phylogenetic layout estimation via direct `ape` depth calculations,
   vectorized Blomberg's $K$ permutation contrasts in postorder, and reduced
   SPARQL JSON binding extraction to a single pass per column.
+- Preserved caller `.Random.seed` across the entire `compute_blombergs_k()` call
+  and fixed `get_trees_cache_key()` when optional `taxon_name` is omitted.
+- Removed unreachable fallback branches in SPARQL format negotiation and bar
+  axis geometry, and sped up Felsenstein pruning ancestral state reconstruction,
+  clade hot-node enrichment, and postorder subtree indexing.

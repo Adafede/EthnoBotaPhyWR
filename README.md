@@ -1,5 +1,3 @@
-
-
 <!-- README.md is generated from README.qmd. Please edit that file -->
 
 # EthnoBotaPhyWR <img src='https://raw.githubusercontent.com/adafede/EthnoBotaPhyWR/main/man/figures/logo.svg' align="right" height="139" />
@@ -14,39 +12,37 @@ badge](https://adafede.r-universe.dev/EthnoBotaPhyWR/badges/version.png)](https:
 <!-- badges: end -->
 
 **EthnoBotaPhyWR** combines ethnobotanical use records and phytochemical
-occurrence data from Wikidata and LOTUS on Open Tree of Life
-phylogenies.
+occurrence data from Wikidata and LOTUS on Open Tree of Life phylogenies.
 
 ## Scope and exported API
 
 The package exports a single pipeline entry point alongside curated
 *Orchidaceae* datasets:
 
-- `ethnobotafever_tree()` runs the end-to-end analysis for any plant
-  family, querying Wikidata (via QLever), Open Tree of Life, and
-  NPClassifier, computing diversity and phylogenetic metrics, and
-  exporting trees, tables, and iTOL annotations.
-- `orchids_compounds` (3,055 rows), `orchids_compound_classes` (1,574
-  rows), and `orchids_ethnobotanical` (419 rows) are curated plain
-  `data.frame` objects for *Orchidaceae*.
+- `ethnobotafever_tree()` runs the end-to-end analysis for any plant family,
+  querying Wikidata (via QLever), Open Tree of Life, and NPClassifier, computing
+  diversity and phylogenetic metrics, and exporting trees, tables, and iTOL
+  annotations.
+- `orchids_compounds` (3,055 rows), `orchids_compound_classes` (1,574 rows), and
+  `orchids_ethnobotanical` (419 rows) are curated plain `data.frame` objects for
+  *Orchidaceae*.
 - `trees_cbf1dc616d74ddce64fe477ad5643eb8` and
-  `trees_ea286a4c532492ec3f77674a13985b38` store precomputed Open Tree
-  of Life `phylo` caches for the bundled *Orchidaceae* run.
+  `trees_ea286a4c532492ec3f77674a13985b38` store precomputed Open Tree of Life
+  `phylo` caches for the bundled *Orchidaceae* run.
 - `system.file("extdata", "itol", package = "EthnoBotaPhyWR")` provides
-  precomputed Newick trees (`.tre`) and iTOL v6 annotation files
-  (`.txt`) for *Orchidaceae*.
+  precomputed Newick trees (`.tre`) and iTOL v6 annotation files (`.txt`) for
+  *Orchidaceae*.
 
-All remaining helpers (tree caching, phylogenetic signal and ancestral
-state calculation, NPClassifier lookup, hierarchy rollup, and plotting)
-are internal to the package.
+All remaining helpers (tree caching, phylogenetic signal and ancestral state
+calculation, NPClassifier lookup, hierarchy rollup, and plotting) are internal
+to the package.
 
 ## Installation
 
-Bioconductor packages `ggtree` and `ggtreeExtra` are required imports.
-Install from r-universe (with CRAN and Bioconductor repositories
-enabled):
+Bioconductor packages `ggtree` and `ggtreeExtra` are required imports. Install
+from r-universe (with CRAN and Bioconductor repositories enabled):
 
-``` r
+```r
 install.packages(
   "EthnoBotaPhyWR",
   repos = c(
@@ -60,7 +56,7 @@ install.packages(
 
 Or install the development version from GitHub:
 
-``` r
+```r
 remotes::install_github("adafede/EthnoBotaPhyWR")
 ```
 
@@ -73,7 +69,7 @@ datasets](https://adafede.github.io/EthnoBotaPhyWR/vignettes/articles/orchids.ht
 
 ### Inspect bundled datasets and iTOL files (offline)
 
-``` r
+```r
 library(EthnoBotaPhyWR)
 
 data(orchids_compounds)
@@ -93,21 +89,20 @@ list.files(itol_dir)
 To inspect either the bundled *Orchidaceae* outputs or files written to
 `<dirname(export_table_counts)>/itol/` by `ethnobotafever_tree()`:
 
-1.  Upload one of the `.tre` files (`*_full_genera_tree.tre`,
-    `*_phyto_genera_tree.tre`, or `*_phyto_species_tree.tre`) to
-    <https://itol.embl.de/upload.cgi>.
-2.  Drag and drop its three companion annotation files onto the tree
-    canvas:
-    - `*_itol_ethnobotany.txt` (`DATASET_GRADIENT`: $\log_{10}(1 + n)$
-      of the ethnobotanical species count $n$)
-    - `*_itol_species_richness.txt` (`DATASET_SIMPLEBAR`: known species
-      count per taxon)
-    - `*_itol_compounds_multibar.txt` (`DATASET_MULTIBAR`: stacked
-      compound superclass counts colored by pathway)
+1. Upload one of the `.tre` files (`*_full_genera_tree.tre`,
+   `*_phyto_genera_tree.tre`, or `*_phyto_species_tree.tre`) to
+   <https://itol.embl.de/upload.cgi>.
+2. Drag and drop its three companion annotation files onto the tree canvas:
+   - `*_itol_ethnobotany.txt` (`DATASET_GRADIENT`: $\log_{10}(1 + n)$ of the
+     ethnobotanical species count $n$)
+   - `*_itol_species_richness.txt` (`DATASET_SIMPLEBAR`: known species count per
+     taxon)
+   - `*_itol_compounds_multibar.txt` (`DATASET_MULTIBAR`: stacked compound
+     superclass counts colored by pathway)
 
 ### Analyze a plant family (requires network access)
 
-``` r
+```r
 out_dir <- file.path(tempdir(), "ethnobotaphywr_demo")
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -133,18 +128,16 @@ result <- ethnobotafever_tree(
 
 ## Limitations
 
-- **Source database bias and incompleteness**: Wikidata and LOTUS record
-  only published and digitized occurrences; zero or low counts for a
-  taxon reflect lack of curated records rather than true biological
-  absence.
-- **Topological branch lengths**: Open Tree of Life synthetic subtrees
-  do not provide calibrated divergence times. Phylogenetic ancestral
-  state reconstruction (`method = "phylo"`) and Blomberg’s $K$ use
-  Grafen branch lengths as a topological approximation.
-- **External service dependency**: Running `ethnobotafever_tree()`
-  without complete local tables and caches requires live HTTP access to
-  QLever (Wikidata endpoint), the Open Tree of Life v3 API, and GNPS2
-  NPClassifier.
+- **Source database bias and incompleteness**: Wikidata and LOTUS record only
+  published and digitized occurrences; zero or low counts for a taxon reflect
+  lack of curated records rather than true biological absence.
+- **Topological branch lengths**: Open Tree of Life synthetic subtrees do not
+  provide calibrated divergence times. Phylogenetic ancestral state
+  reconstruction (`method = "phylo"`) and Blomberg's $K$ use Grafen branch
+  lengths as a topological approximation.
+- **External service dependency**: Running `ethnobotafever_tree()` without
+  complete local tables and caches requires live HTTP access to QLever (Wikidata
+  endpoint), the Open Tree of Life v3 API, and GNPS2 NPClassifier.
 
 ## Main data source citations
 
@@ -154,29 +147,30 @@ result <- ethnobotafever_tree(
 
 ## Additional software credits
 
-| Package | Version | Citation |
-|:---|:---|:---|
-| ape | 5.8.1 | Paradis and Schliep (2019) |
-| base | 4.6.2 | R Core Team (2026) |
-| BiocManager | 1.30.27 | Morgan and Ramos (2025) |
-| BiocVersion | 3.23.1 | Morgan (2025) |
-| curl | 8.1.0 | Ooms (2026) |
-| data.table | 1.18.6.1 | Barrett et al. (2026) |
-| EthnoBotaPhyWR | 0.0.0.9001 | Rutz (2026) |
-| ggiraph | 0.9.6 | Gohel and Skintzos (2026) |
-| ggtree | 4.2.0 | Yu et al. (2017); Yu et al. (2018); Yu (2020); Yu (2022a); Xu et al. (2022) |
-| ggtreeExtra | 1.22.1 | Xu et al. (2021); Yu (2022b) |
-| gt | 1.4.0 | Iannone et al. (2026) |
-| htmlwidgets | 1.6.4 | Vaidyanathan et al. (2023) |
-| khroma | 1.17.0 | Frerebeau (2025) |
-| knitr | 1.52 | Xie (2014); Xie (2015); Xie (2026) |
-| logger | 0.4.3 | Daróczi and Wickham (2026) |
-| rmarkdown | 2.32 | Xie et al. (2018); Xie et al. (2020); Allaire et al. (2026) |
-| rotl | 3.1.1 | Michonneau et al. (2016); OpenTreeOfLife et al. (2019) |
-| spelling | 2.3.2 | Ooms and Hester (2025) |
-| testthat | 3.3.2 | Wickham (2011) |
-| tidytable | 0.11.2 | Fairbanks (2024) |
-| tidyverse | 2.0.0 | Wickham et al. (2019) |
+  | Package        | Version    | Citation                                                                    |
+  | :---           | :---       | :---                                                                        |
+  | ape            | 5.8.1      | Paradis and Schliep (2019)                                                  |
+  | base           | 4.6.2      | R Core Team (2026)                                                          |
+  | BiocManager    | 1.30.27    | Morgan and Ramos (2025)                                                     |
+  | BiocVersion    | 3.23.1     | Morgan (2025)                                                               |
+  | curl           | 8.1.0      | Ooms (2026)                                                                 |
+  | data.table     | 1.18.6.1   | Barrett et al. (2026)                                                       |
+  | EthnoBotaPhyWR | 0.0.0.9001 | Rutz (2026)                                                                 |
+  | ggiraph        | 0.9.6      | Gohel and Skintzos (2026)                                                   |
+  | ggtree         | 4.2.0      | Yu et al. (2017); Yu et al. (2018); Yu (2020); Yu (2022a); Xu et al. (2022) |
+  | ggtreeExtra    | 1.22.1     | Xu et al. (2021); Yu (2022b)                                                |
+  | gt             | 1.4.0      | Iannone et al. (2026)                                                       |
+  | htmlwidgets    | 1.6.4      | Vaidyanathan et al. (2023)                                                  |
+  | khroma         | 1.17.0     | Frerebeau (2025)                                                            |
+  | knitr          | 1.52       | Xie (2014); Xie (2015); Xie (2026)                                          |
+  | logger         | 0.4.3      | Daróczi and Wickham (2026)                                                  |
+  | rmarkdown      | 2.32       | Xie et al. (2018); Xie et al. (2020); Allaire et al. (2026)                 |
+  | rotl           | 3.1.1      | Michonneau et al. (2016); OpenTreeOfLife et al. (2019)                      |
+  | spelling       | 2.3.2      | Ooms and Hester (2025)                                                      |
+  | svglite        | 2.2.2      | Wickham et al. (2025)                                                       |
+  | testthat       | 3.3.2      | Wickham (2011)                                                              |
+  | tidytable      | 0.11.2     | Fairbanks (2024)                                                            |
+  | tidyverse      | 2.0.0      | Wickham et al. (2019)                                                       |
 
 <div id="refs" class="references csl-bib-body hanging-indent">
 
@@ -306,7 +300,7 @@ Computing*. R Foundation for Statistical Computing.
 
 Rutz, Adriano. 2026. *EthnoBotaPhyWR: Infrastructure for Ethnobotanical
 and Phytochemical Data Integration with Wikidata*.
-<https://adafede.github.io/EthnoBotaPhyWR/>.
+<https://doi.org/10.5281/zenodo.TODO>.
 
 </div>
 
@@ -331,6 +325,15 @@ Started with Testing.” *The R Journal* 3: 5–10.
 Wickham, Hadley, Mara Averick, Jennifer Bryan, et al. 2019. “Welcome to
 the <span class="nocase">tidyverse</span>.” *Journal of Open Source
 Software* 4 (43): 1686. <https://doi.org/10.21105/joss.01686>.
+
+</div>
+
+<div id="ref-svglite" class="csl-entry">
+
+Wickham, Hadley, Lionel Henry, Thomas Lin Pedersen, T Jake Luciani,
+Matthieu Decorde, and Vaudor Lise. 2025.
+*<span class="nocase">svglite</span>: An “SVG” Graphics Device*.
+<https://doi.org/10.32614/CRAN.package.svglite>.
 
 </div>
 

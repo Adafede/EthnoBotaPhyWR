@@ -21,6 +21,7 @@ Clade
 Colour
 Dai
 Daróczi
+Decorde
 Dendrobium
 Dervieux
 Dowle
@@ -51,8 +52,11 @@ Kleinman
 Knitr
 Leisch
 Lifecycle
+Lise
+Luciani
 Luo
 MRCA
+Matthieu
 Michonneau
 NDJSON
 NPClassifier
@@ -67,6 +71,7 @@ Orchidaceae
 PRDS
 Panagiotis
 Paradis
+Pedersen
 Peng
 Phytochemical
 Pingfan
@@ -90,6 +95,7 @@ Tsan
 Uncollapsed
 Université
 Vaidyanathan
+Vaudor
 Visualisation
 Wickham
 Wikidata
@@ -158,6 +164,7 @@ rotl
 smallcaps
 stereoisomers
 subtaxa
+svglite
 testthat
 tidytable
 tidyverse

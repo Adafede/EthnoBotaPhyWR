@@ -167,7 +167,7 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
     !is.na(df_cls$ids) & is.finite(df_cls$values) & df_cls$values > 0
   ]
   active_set <- unique(c(active_cnt, active_cls))
-  if (length(active_set) == 0L || sum(tree$tip.label %in% active_set) == 0L) {
+  if (length(active_set) == 0L || !any(tree$tip.label %in% active_set)) {
     return(list(tree = tree, df_counted = df_cnt))
   }
 

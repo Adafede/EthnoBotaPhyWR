@@ -122,13 +122,8 @@ prepare_hierarchy <- function(dataframe) {
   top_sc <- sc_totals[rnk <= 4L, .(pw, sc, keep = TRUE)]
 
   dt <- merge(dt, top_sc, by = c("pw", "sc"), all.x = TRUE, sort = FALSE)
-  dt[,
-    sc_label := ifelse(
-      !is.na(keep),
-      sc,
-      ifelse(pw == "Other", "Other Other", paste(pw, "Other"))
-    )
-  ]
+  other_sc_lbl <- ifelse(pw == "Other", "Other Other", paste(pw, "Other"))
+  dt[, sc_label := ifelse(!is.na(keep), sc, other_sc_lbl)]
   dt[,
     cl_label := ifelse(
       !is.na(cl) & cl != sc_label,

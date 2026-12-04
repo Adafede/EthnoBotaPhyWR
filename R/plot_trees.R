@@ -684,11 +684,13 @@ plot_trees <- function(
   drop = FALSE,
   collapse_inactive = TRUE
 ) {
-  stopifnot(is.data.frame(taxa_not_in_tree))
-  stopifnot(inherits(tree_taxa_full, "phylo"))
-  stopifnot(inherits(tree_taxa_phyto, "phylo"))
-  stopifnot(is.data.frame(df_counted))
-  stopifnot(is.data.frame(df_classes))
+  stopifnot(
+    is.data.frame(taxa_not_in_tree),
+    inherits(tree_taxa_full, "phylo"),
+    inherits(tree_taxa_phyto, "phylo"),
+    is.data.frame(df_counted),
+    is.data.frame(df_classes)
+  )
 
   use_ggiraph <- requireNamespace("ggiraph", quietly = TRUE)
 

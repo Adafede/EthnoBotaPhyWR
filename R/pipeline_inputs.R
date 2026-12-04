@@ -1,4 +1,12 @@
 #' @noRd
+is_nonempty_scalar_char <- function(val, allow_na = FALSE) {
+  is.character(val) &&
+    length(val) == 1L &&
+    (allow_na || !is.na(val)) &&
+    nzchar(val)
+}
+
+#' @noRd
 validate_pipeline_args <- function(
   taxon_name,
   n_multiple_genera,
@@ -14,9 +22,7 @@ validate_pipeline_args <- function(
   local_cache,
   log_dir
 ) {
-  if (
-    !is.character(taxon_name) || length(taxon_name) != 1L || !nzchar(taxon_name)
-  ) {
+  if (!is_nonempty_scalar_char(taxon_name, allow_na = TRUE)) {
     stop("taxon_name must be a single non-empty character string")
   }
   num_args <- list(
@@ -26,12 +32,11 @@ validate_pipeline_args <- function(
   )
   for (arg in names(num_args)) {
     value <- num_args[[arg]]
-    if (
-      !is.numeric(value) ||
-        length(value) != 1L ||
-        !is.finite(value) ||
-        value < 0
-    ) {
+    bad_num <- !is.numeric(value) ||
+      length(value) != 1L ||
+      !is.finite(value) ||
+      value < 0
+    if (bad_num) {
       stop(sprintf("%s must be a single finite non-negative number", arg))
     }
   }
@@ -53,18 +58,11 @@ validate_pipeline_args <- function(
     log_dir = log_dir
   )
   for (arg in names(path_args)) {
-    val <- path_args[[arg]]
-    if (!is.character(val) || length(val) != 1L || is.na(val) || !nzchar(val)) {
+    if (!is_nonempty_scalar_char(path_args[[arg]])) {
       stop(sprintf("%s must be a single non-empty character path", arg))
     }
   }
-  if (
-    !is.null(local_cache) &&
-      (!is.character(local_cache) ||
-        length(local_cache) != 1L ||
-        is.na(local_cache) ||
-        !nzchar(local_cache))
-  ) {
+  if (!is.null(local_cache) && !is_nonempty_scalar_char(local_cache)) {
     stop("local_cache must be a single non-empty character path or NULL")
   }
   example_family_names

@@ -172,10 +172,10 @@ calculate_branches_values <- function(
       desc_vals <- tip_val_vec[descendants]
       desc_w <- tip_w_vec[descendants]
       valid <- is.finite(desc_vals)
-      if (!any(valid)) {
-        NA_real_
-      } else {
+      if (any(valid)) {
         sum(desc_vals[valid] * desc_w[valid]) / sum(desc_w[valid])
+      } else {
+        NA_real_
       }
     },
     numeric(1L)

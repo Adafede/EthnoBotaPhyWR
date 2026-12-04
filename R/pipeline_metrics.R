@@ -420,16 +420,12 @@ summarize_family_enrichment <- function(
     tidytable::count(sort = TRUE)
   logger::log_info(
     "... ... of which ",
-    taxa_compounds_specific_genus |>
-      tidytable::filter(n == 1L) |>
-      nrow(),
+    sum(taxa_compounds_specific_genus$n == 1L),
     " were specific to a genus within the family"
   )
   logger::log_info(
     "... ... of which ",
-    taxa_compounds_specific_genus |>
-      tidytable::filter(n > 1L) |>
-      nrow(),
+    sum(taxa_compounds_specific_genus$n > 1L),
     " were found in multiple genera within the family"
   )
   widespread_connectivities <- taxa_compounds_specific_genus |>

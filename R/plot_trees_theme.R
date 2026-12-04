@@ -31,7 +31,13 @@ with_ggtree_handlers <- function(expr) {
     },
     warning = function(w) {
       msg <- conditionMessage(w)
-      if (grepl("Using `size` aesthetic for lines was deprecated", msg)) {
+      if (
+        grepl(
+          "Using `size` aesthetic for lines was deprecated",
+          msg,
+          fixed = TRUE
+        )
+      ) {
         invokeRestart("muffleWarning")
       }
     }
@@ -92,7 +98,7 @@ visual_str_width <- function(s) {
       if (is.na(x) || !nzchar(x)) {
         return(0)
       }
-      ch <- strsplit(x, "")[[1L]]
+      ch <- strsplit(x, "", fixed = TRUE)[[1L]]
       w <- unname(weights[ch])
       w[is.na(w)] <- 1.0
       sum(w)
@@ -300,7 +306,7 @@ build_hierarchical_legend_spec <- function(df_cls, tip_labels = NULL) {
 
   names(values) <- limits
   names(labels) <- limits
-  alphas <- ifelse(is.na(values), 0, 1)
+  alphas <- as.numeric(!is.na(values))
 
   list(
     limits = limits,

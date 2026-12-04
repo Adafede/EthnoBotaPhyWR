@@ -259,7 +259,7 @@ export_itol_files <- function(
 inject_tree_search_bar <- function(html_path, title = "Phylogenetic Tree") {
   lines <- readLines(html_path, warn = FALSE, encoding = "UTF-8")
   body_idx <- grep("<body[^>]*>", lines)
-  end_idx <- grep("</body>", lines)
+  end_idx <- grep("</body>", lines, fixed = TRUE)
   if (length(body_idx) == 0L || length(end_idx) == 0L) {
     return(invisible(FALSE))
   }

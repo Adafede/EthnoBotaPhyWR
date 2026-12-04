@@ -262,6 +262,62 @@ sparql_execute_with_fallback <- function(
   )
 }
 
+#' @noRd
+is_scalar_nonmissing <- function(val, predicate) {
+  predicate(val) && length(val) == 1L && !is.na(val)
+}
+
+#' @noRd
+validate_query_wikidata_args <- function(
+  sparql_query,
+  remove_url,
+  endpoint,
+  agent,
+  timeout,
+  fallback,
+  headers,
+  post
+) {
+  char_args <- list(
+    sparql_query = sparql_query,
+    endpoint = endpoint,
+    agent = agent
+  )
+  for (nm in names(char_args)) {
+    if (!is_scalar_nonmissing(char_args[[nm]], is.character)) {
+      stop(
+        "`",
+        nm,
+        "` must be a single non-missing character string.",
+        call. = FALSE
+      )
+    }
+  }
+  lgl_args <- list(remove_url = remove_url, fallback = fallback, post = post)
+  for (nm in names(lgl_args)) {
+    if (!is_scalar_nonmissing(lgl_args[[nm]], is.logical)) {
+      stop(
+        "`",
+        nm,
+        "` must be a single non-missing logical value.",
+        call. = FALSE
+      )
+    }
+  }
+  if (!is.null(headers) && !is_scalar_nonmissing(headers, is.character)) {
+    stop(
+      "`headers` must be NULL or a single non-missing character string.",
+      call. = FALSE
+    )
+  }
+  if (!is_scalar_nonmissing(timeout, is.numeric) || timeout <= 0) {
+    stop(
+      "`timeout` must be a single positive numeric value (seconds).",
+      call. = FALSE
+    )
+  }
+}
+
 #' @title Query a SPARQL endpoint
 #'
 #' @description
@@ -303,67 +359,16 @@ query_wikidata <- function(
   headers = NULL,
   post = FALSE
 ) {
-  if (
-    !is.character(sparql_query) ||
-      length(sparql_query) != 1L ||
-      is.na(sparql_query)
-  ) {
-    stop(
-      "`sparql_query` must be a single non-missing character string.",
-      call. = FALSE
-    )
-  }
-  if (
-    !is.logical(remove_url) || length(remove_url) != 1L || is.na(remove_url)
-  ) {
-    stop(
-      "`remove_url` must be a single non-missing logical value.",
-      call. = FALSE
-    )
-  }
-  if (!is.character(endpoint) || length(endpoint) != 1L || is.na(endpoint)) {
-    stop(
-      "`endpoint` must be a single non-missing character string.",
-      call. = FALSE
-    )
-  }
-  if (!is.character(agent) || length(agent) != 1L || is.na(agent)) {
-    stop(
-      "`agent` must be a single non-missing character string.",
-      call. = FALSE
-    )
-  }
-  valid_headers <- is.null(headers) ||
-    (is.character(headers) && length(headers) == 1L && !is.na(headers))
-  if (!valid_headers) {
-    stop(
-      "`headers` must be NULL or a single non-missing character string.",
-      call. = FALSE
-    )
-  }
-  if (
-    !(is.numeric(timeout)) ||
-      length(timeout) != 1L ||
-      is.na(timeout) ||
-      timeout <= 0
-  ) {
-    stop(
-      "`timeout` must be a single positive numeric value (seconds).",
-      call. = FALSE
-    )
-  }
-  if (!is.logical(fallback) || length(fallback) != 1L || is.na(fallback)) {
-    stop(
-      "`fallback` must be a single non-missing logical value.",
-      call. = FALSE
-    )
-  }
-  if (!is.logical(post) || length(post) != 1L || is.na(post)) {
-    stop(
-      "`post` must be a single non-missing logical value.",
-      call. = FALSE
-    )
-  }
+  validate_query_wikidata_args(
+    sparql_query = sparql_query,
+    remove_url = remove_url,
+    endpoint = endpoint,
+    agent = agent,
+    timeout = timeout,
+    fallback = fallback,
+    headers = headers,
+    post = post
+  )
 
   fallback_ep <- "https://qlever.dev/api/wikidata"
 

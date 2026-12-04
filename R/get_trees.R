@@ -115,10 +115,10 @@ query_otl_induced <- function(ids_int) {
   if (fallback$ok && inherits(fallback$tree, "phylo")) {
     return(list(tree = fallback$tree, broken = character(), error = NULL))
   }
-  fallback_msg <- if (!fallback$ok) {
-    fallback$msg
-  } else {
+  fallback_msg <- if (fallback$ok) {
     "did not return a phylo object"
+  } else {
+    fallback$msg
   }
   list(
     tree = NULL,
@@ -287,7 +287,12 @@ resolve_otl_subtree <- function(
 
   unresolved_tips <- is.na(matched_names)
   if (any(unresolved_tips)) {
-    clean_lbl <- gsub("_", " ", sub("_ott[0-9]+$", "", tree_result$tip.label))
+    clean_lbl <- gsub(
+      "_",
+      " ",
+      sub("_ott[0-9]+$", "", tree_result$tip.label),
+      fixed = TRUE
+    )
     idx_lbl <- match(clean_lbl[unresolved_tips], sub_map$taxon_name)
     matched_names[unresolved_tips] <- ifelse(
       !is.na(idx_lbl),

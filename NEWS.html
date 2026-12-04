@@ -266,6 +266,8 @@ window.Quarto = {
 <li>Fixed <code>plot_trees()</code> so empty <code>df_classes</code> tables render cleanly without failing <code>ggtreeExtra::geom_fruit()</code>.</li>
 <li>Documented internal branch midpoint display rules, nested-clade Benjamini-Hochberg (PRDS) interpretation for <code>is_hot_node</code>, and species-level richness and count semantics.</li>
 <li>Optimized phylogenetic layout estimation via direct <code>ape</code> depth calculations, vectorized Blomberg’s <span class="math inline">\(K\)</span> permutation contrasts in postorder, and reduced SPARQL JSON binding extraction to a single pass per column.</li>
+<li>Preserved caller <code>.Random.seed</code> across the entire <code>compute_blombergs_k()</code> call and fixed <code>get_trees_cache_key()</code> when optional <code>taxon_name</code> is omitted.</li>
+<li>Removed unreachable fallback branches in SPARQL format negotiation and bar axis geometry, and sped up Felsenstein pruning ancestral state reconstruction, clade hot-node enrichment, and postorder subtree indexing.</li>
 </ul>
 
 

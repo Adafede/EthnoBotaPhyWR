@@ -501,21 +501,12 @@ compute_bar_axis_geometry <- function(
     stringsAsFactors = FALSE
   )
   pos_tick_x <- tick_x_vals[keep_ticks > 0]
-  grid_df <- if (length(pos_tick_x) > 0L) {
-    data.frame(
-      tick_x = pos_tick_x,
-      y = rep(0.45, length(pos_tick_x)),
-      tick_y = rep(n_tips_tree + 0.65, length(pos_tick_x)),
-      stringsAsFactors = FALSE
-    )
-  } else {
-    data.frame(
-      tick_x = numeric(0),
-      y = numeric(0),
-      tick_y = numeric(0),
-      stringsAsFactors = FALSE
-    )
-  }
+  grid_df <- data.frame(
+    tick_x = pos_tick_x,
+    y = rep(0.45, length(pos_tick_x)),
+    tick_y = rep(n_tips_tree + 0.65, length(pos_tick_x)),
+    stringsAsFactors = FALSE
+  )
 
   tip_rows <- p_base_data[
     p_base_data$isTip &

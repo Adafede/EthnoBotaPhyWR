@@ -320,21 +320,6 @@ compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
     return(list(K = NA_real_, p_val = NA_real_, n_contrasts = 0L))
   }
 
-  tr_sig <- tree
-  if (is.null(tr_sig$edge.length)) {
-    tr_sig <- ape::compute.brlen(tr_sig, method = "Grafen", power = 1)
-  }
-  if (length(fin_idx) < n_tips) {
-    tr_sig <- ape::keep.tip(tr_sig, fin_idx)
-  }
-  tr_sig$edge.length <- pmax(1e-8, as.numeric(tr_sig$edge.length))
-  # Clamp existing branch lengths before multi2di so resolved polytomy edges stay 0
-  tr_bin <- ape::multi2di(tr_sig, random = FALSE)
-  tip_idx_orig <- match(tr_bin$tip.label, tree$tip.label)
-  x_sig <- log1p(pmax(0, tip_val_vec[tip_idx_orig]))
-  n_s <- length(x_sig)
-  pic_spec <- prepare_binary_pic(tr_bin)
-
   has_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old_seed <- if (has_seed) {
     get(".Random.seed", envir = globalenv(), inherits = FALSE)
@@ -353,6 +338,22 @@ compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
     },
     add = TRUE
   )
+
+  tr_sig <- tree
+  if (is.null(tr_sig$edge.length)) {
+    tr_sig <- ape::compute.brlen(tr_sig, method = "Grafen", power = 1)
+  }
+  if (length(fin_idx) < n_tips) {
+    tr_sig <- ape::keep.tip(tr_sig, fin_idx)
+  }
+  tr_sig$edge.length <- pmax(1e-8, as.numeric(tr_sig$edge.length))
+  # Clamp existing branch lengths before multi2di so resolved polytomy edges stay 0
+  tr_bin <- ape::multi2di(tr_sig, random = FALSE)
+  tip_idx_orig <- match(tr_bin$tip.label, tree$tip.label)
+  x_sig <- log1p(pmax(0, tip_val_vec[tip_idx_orig]))
+  n_s <- length(x_sig)
+  pic_spec <- prepare_binary_pic(tr_bin)
+
   set.seed(seed)
   x_mat <- matrix(0, nrow = n_s, ncol = n_perm + 1L)
   x_mat[, 1L] <- x_sig

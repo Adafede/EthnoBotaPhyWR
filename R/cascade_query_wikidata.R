@@ -224,12 +224,7 @@ sparql_execute_with_fallback <- function(
     sparql_execute_csv
   }
 
-  preferred_accept <- headers %||%
-    if (identical(preferred, sparql_execute_csv)) {
-      "text/csv"
-    } else {
-      "application/sparql-results+json"
-    }
+  preferred_accept <- headers %||% "text/csv"
   alternate_accept <- if (identical(alternate, sparql_execute_csv)) {
     "text/csv"
   } else {

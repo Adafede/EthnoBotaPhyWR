@@ -16,22 +16,36 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 badge](https://adafede.r-universe.dev/EthnoBotaPhyWR/badges/version)](https://adafede.r-universe.dev/EthnoBotaPhyWR)
 <!-- badges: end -->
 
-**EthnoBotaPhyWR** combines ethnobotanical use records and phytochemical occurrence data from Wikidata and LOTUS on Open Tree of Life phylogenies.
+**EthnoBotaPhyWR** combines ethnobotanical use records and phytochemical
+occurrence data from Wikidata and LOTUS on Open Tree of Life phylogenies.
 
 ## Scope and exported API
 
-The package exports a single pipeline entry point alongside curated *Orchidaceae* datasets:
+The package exports a single pipeline entry point alongside curated
+*Orchidaceae* datasets:
 
-- `ethnobotafever_tree()` runs the end-to-end analysis for any plant family, querying Wikidata (via QLever), Open Tree of Life, and NPClassifier, computing diversity and phylogenetic metrics, and exporting trees, tables, and iTOL annotations.
-- `orchids_compounds` (3,055 rows), `orchids_compound_classes` (1,574 rows), and `orchids_ethnobotanical` (419 rows) are curated plain `data.frame` objects for *Orchidaceae*.
-- `trees_cbf1dc616d74ddce64fe477ad5643eb8` and `trees_ea286a4c532492ec3f77674a13985b38` store precomputed Open Tree of Life `phylo` caches for the bundled *Orchidaceae* run.
-- `system.file("extdata", "itol", package = "EthnoBotaPhyWR")` provides precomputed Newick trees (`.tre`) and iTOL v6 annotation files (`.txt`) for *Orchidaceae*.
+- `ethnobotafever_tree()` runs the end-to-end analysis for any plant family,
+  querying Wikidata (via QLever), Open Tree of Life, and NPClassifier, computing
+  diversity and phylogenetic metrics, and exporting trees, tables, and iTOL
+  annotations.
+- `orchids_compounds` (3,055 rows), `orchids_compound_classes` (1,574 rows), and
+  `orchids_ethnobotanical` (419 rows) are curated plain `data.frame` objects for
+  *Orchidaceae*.
+- `trees_cbf1dc616d74ddce64fe477ad5643eb8` and
+  `trees_ea286a4c532492ec3f77674a13985b38` store precomputed Open Tree of Life
+  `phylo` caches for the bundled *Orchidaceae* run.
+- `system.file("extdata", "itol", package = "EthnoBotaPhyWR")` provides
+  precomputed Newick trees (`.tre`) and iTOL v6 annotation files (`.txt`) for
+  *Orchidaceae*.
 
-All remaining helpers (tree caching, phylogenetic signal and ancestral state calculation, NPClassifier lookup, hierarchy rollup, and plotting) are internal to the package.
+All remaining helpers (tree caching, phylogenetic signal and ancestral state
+calculation, NPClassifier lookup, hierarchy rollup, and plotting) are internal
+to the package.
 
 ## Installation
 
-Bioconductor packages `ggtree` and `ggtreeExtra` are required imports. Install from r-universe (with CRAN and Bioconductor repositories enabled):
+Bioconductor packages `ggtree` and `ggtreeExtra` are required imports. Install
+from r-universe (with CRAN and Bioconductor repositories enabled):
 
 ```r
 install.packages(
@@ -51,8 +65,10 @@ Or install the development version from GitHub:
 remotes::install_github("adafede/EthnoBotaPhyWR")
 ```
 
-Documentation articles are published on the package site:
-[Full pipeline tutorial](https://adafede.github.io/EthnoBotaPhyWR/vignettes/articles/ethnobota_fever_tree.html) and [Orchids datasets](https://adafede.github.io/EthnoBotaPhyWR/vignettes/articles/orchids.html).
+Documentation articles are published on the package site: [Full pipeline
+tutorial](https://adafede.github.io/EthnoBotaPhyWR/vignettes/articles/ethnobota_fever_tree.html)
+and [Orchids
+datasets](https://adafede.github.io/EthnoBotaPhyWR/vignettes/articles/orchids.html).
 
 ## Quick start
 
@@ -75,13 +91,19 @@ list.files(itol_dir)
 
 ### Interactive exploration on iTOL
 
-To inspect either the bundled *Orchidaceae* outputs or files written to `<dirname(export_table_counts)>/itol/` by `ethnobotafever_tree()`:
+To inspect either the bundled *Orchidaceae* outputs or files written to
+`<dirname(export_table_counts)>/itol/` by `ethnobotafever_tree()`:
 
-1. Upload one of the `.tre` files (`*_full_genera_tree.tre`, `*_phyto_genera_tree.tre`, or `*_phyto_species_tree.tre`) to <https://itol.embl.de/upload.cgi>.
+1. Upload one of the `.tre` files (`*_full_genera_tree.tre`,
+   `*_phyto_genera_tree.tre`, or `*_phyto_species_tree.tre`) to
+   <https://itol.embl.de/upload.cgi>.
 2. Drag and drop its three companion annotation files onto the tree canvas:
-   - `*_itol_ethnobotany.txt` (`DATASET_GRADIENT`: $\log_{10}(1 + n)$ of the ethnobotanical species count $n$)
-   - `*_itol_species_richness.txt` (`DATASET_SIMPLEBAR`: known species count per taxon)
-   - `*_itol_compounds_multibar.txt` (`DATASET_MULTIBAR`: stacked compound superclass counts colored by pathway)
+   - `*_itol_ethnobotany.txt` (`DATASET_GRADIENT`: $\log_{10}(1 + n)$ of the
+     ethnobotanical species count $n$)
+   - `*_itol_species_richness.txt` (`DATASET_SIMPLEBAR`: known species count per
+     taxon)
+   - `*_itol_compounds_multibar.txt` (`DATASET_MULTIBAR`: stacked compound
+     superclass counts colored by pathway)
 
 ### Analyze a plant family (requires network access)
 
@@ -111,9 +133,16 @@ result <- ethnobotafever_tree(
 
 ## Limitations
 
-- **Source database bias and incompleteness**: Wikidata and LOTUS record only published and digitized occurrences; zero or low counts for a taxon reflect lack of curated records rather than true biological absence.
-- **Topological branch lengths**: Open Tree of Life synthetic subtrees do not provide calibrated divergence times. Phylogenetic ancestral state reconstruction (`method = "phylo"`) and Blomberg's $K$ use Grafen branch lengths as a topological approximation.
-- **External service dependency**: Running `ethnobotafever_tree()` without complete local tables and caches requires live HTTP access to QLever (Wikidata endpoint), the Open Tree of Life v3 API, and GNPS2 NPClassifier.
+- **Source database bias and incompleteness**: Wikidata and LOTUS record only
+  published and digitized occurrences; zero or low counts for a taxon reflect
+  lack of curated records rather than true biological absence.
+- **Topological branch lengths**: Open Tree of Life synthetic subtrees do not
+  provide calibrated divergence times. Phylogenetic ancestral state
+  reconstruction (`method = "phylo"`) and Blomberg's $K$ use Grafen branch
+  lengths as a topological approximation.
+- **External service dependency**: Running `ethnobotafever_tree()` without
+  complete local tables and caches requires live HTTP access to QLever (Wikidata
+  endpoint), the Open Tree of Life v3 API, and GNPS2 NPClassifier.
 
 ## Main data source citations
 

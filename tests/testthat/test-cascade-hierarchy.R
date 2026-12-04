@@ -109,3 +109,70 @@ test_that("prepare_plot assigns valid hex colors and expected ordering", {
     666L
   )
 })
+
+test_that("prepare_hierarchy and prepare_plot handle column fallbacks, empty rows, single group, and NA values", {
+  prep_h <- pkg_internal("prepare_hierarchy")
+  prep_p <- pkg_internal("prepare_plot")
+
+  # Fallback to organism (no sample) and no species column
+  df_org <- data.frame(
+    organism = c("SpA", "SpA"),
+    best_candidate_1 = c("Terpenoids", "Terpenoids"),
+    best_candidate_2 = c("Monoterpenoids", "Monoterpenoids"),
+    best_candidate_3 = c("Iridoids", "Iridoids"),
+    stringsAsFactors = FALSE
+  )
+  h_org <- prep_h(df_org)
+  expect_true(all(h_org$sample == "SpA"))
+  expect_true(all(h_org$species == "SpA"))
+
+  # Fallback to species when neither sample nor organism is present
+  df_sp <- data.frame(
+    species = c("SpB"),
+    best_candidate_1 = c("Alkaloids"),
+    best_candidate_2 = c("Indoles"),
+    best_candidate_3 = c("Simple"),
+    stringsAsFactors = FALSE
+  )
+  h_sp <- prep_h(df_sp)
+  expect_true(all(h_sp$sample == "SpB"))
+  expect_true(all(h_sp$species == "SpB"))
+
+  # Empty / all-NA sample-species returns 0-row tidytable with expected columns
+  df_empty <- data.frame(
+    sample = NA_character_,
+    species = NA_character_,
+    best_candidate_1 = "Terpenoids",
+    best_candidate_2 = "Monoterpenoids",
+    best_candidate_3 = "Iridoids",
+    stringsAsFactors = FALSE
+  )
+  h_empty <- prep_h(df_empty)
+  expect_identical(nrow(h_empty), 0L)
+  expect_identical(
+    names(h_empty),
+    c("parents", "ids", "labels", "sample", "species", "values")
+  )
+
+  # Single group (nlevels <= 1) and NA values in prepare_plot
+  p_single <- prep_p(h_org)
+  expect_identical(nlevels(p_single$parents), 0L)
+  expect_identical(nlevels(p_single$ids), 1L)
+  expect_identical(nlevels(p_single$sample), 1L)
+
+  h_na <- rbind(
+    h_org,
+    prep_h(data.frame(
+      sample = "SpC",
+      species = "SpC",
+      weight = 1,
+      best_candidate_1 = "Alkaloids",
+      best_candidate_2 = "Indoles",
+      best_candidate_3 = "Simple",
+      stringsAsFactors = FALSE
+    ))
+  )
+  h_na$values[h_na$sample == "SpA"] <- NA_real_
+  p_na <- prep_p(h_na)
+  expect_true(all(c("SpA", "SpC") %in% as.character(p_na$sample)))
+})

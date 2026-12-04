@@ -312,3 +312,156 @@ test_that("fetch_otl_induced_subtree prunes unknown OTT IDs and query_otl_induce
     c("GenA", "Mystery sp") %in% res_unres$tree_taxa_full$tip.label
   ))
 })
+
+test_that("get_trees_cached handles legacy 'result' object and rejects corrupt cache files", {
+  cached_fn <- pkg_internal("get_trees_cached")
+  key_fn <- pkg_internal("get_trees_cache_key")
+
+  cache_dir <- tempfile("tree_cache_legacy_")
+  dir.create(cache_dir, recursive = TRUE)
+  on.exit(unlink(cache_dir, recursive = TRUE), add = TRUE)
+
+  df <- data.frame(
+    taxon_name = c("GenusA", "GenusB"),
+    taxon_id_ott = c("10", "20"),
+    compounds_count = c(1L, 0L),
+    ethnobotanical_count = c(0L, 1L),
+    stringsAsFactors = FALSE
+  )
+  cache_key <- key_fn(c("10", "20"), df, "LegacyFam")
+  cache_hash <- unname(tools::md5sum(bytes = charToRaw(cache_key)))
+  cache_file <- file.path(cache_dir, paste0("trees_", cache_hash, ".rda"))
+
+  result <- list(
+    taxa_not_in_tree = df[0, , drop = FALSE],
+    tree_taxa_full = ape::read.tree(text = "(GenusA:1,GenusB:1);"),
+    tree_taxa_phyto = ape::read.tree(text = "(GenusA:1,GenusB:1);")
+  )
+  save(result, file = cache_file)
+  loaded <- cached_fn(c("10", "20"), df, "LegacyFam", cache_dir)
+  expect_identical(loaded$tree_taxa_full$tip.label, c("GenusA", "GenusB"))
+
+  bogus <- 123L
+  save(bogus, file = cache_file)
+  expect_error(
+    cached_fn(c("10", "20"), df, "LegacyFam", cache_dir),
+    "expected object name"
+  )
+})
+
+test_that("query_otl_induced and resolve_otl_subtree cover invalid Newick, non-phylo rotl, empty subsets, and failed swap", {
+  q_otl <- pkg_internal("query_otl_induced")
+  res_sub <- pkg_internal("resolve_otl_subtree")
+  lookup_fn <- pkg_internal("build_taxon_lookup")
+
+  # Unparseable Newick from OTL v3 API
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(
+        status_code = 200L,
+        content = charToRaw('{"newick":"bad_newick"}')
+      )
+    },
+    .package = "curl"
+  )
+  expect_warning(
+    res_bad_nwk <- q_otl(c(10L, 20L)),
+    "no semicolon"
+  )
+  expect_null(res_bad_nwk$tree)
+  expect_true(grepl("unparseable Newick", res_bad_nwk$error))
+
+  # rotl::tol_induced_subtree returns non-phylo without throwing
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) stop("v3 down"),
+    .package = "curl"
+  )
+  testthat::local_mocked_bindings(
+    tol_induced_subtree = function(...) list(not = "phylo"),
+    .package = "rotl"
+  )
+  res_non_phylo <- q_otl(c(10L, 20L))
+  expect_null(res_non_phylo$tree)
+  expect_true(grepl("did not return a phylo object", res_non_phylo$error))
+
+  df_cnt <- data.frame(
+    taxon_name = c("GenA", "GenB", "GenC"),
+    taxon_id_ott = c("101", "102", "103"),
+    exemplar_ott_id = c("201", "202", "203"),
+    compounds_count = c(2L, 1L, 0L),
+    ethnobotanical_count = c(0L, 0L, 1L),
+    stringsAsFactors = FALSE
+  )
+  df_lkp <- lookup_fn(df_cnt)
+  otl_state <- new.env(parent = emptyenv())
+  otl_state$failed <- FALSE
+
+  # Empty ott_ids_subset and empty fallback_labels -> placeholder "(A);"
+  ph_empty <- res_sub(
+    character(0),
+    character(0),
+    df_lkp,
+    df_cnt,
+    "Fam",
+    otl_state
+  )
+  expect_identical(ph_empty$tip.label, "A")
+
+  # Unmatched subset (nrow(sub_map) == 0) + failed swap (res2$tree is NULL -> break)
+  state <- new.env(parent = emptyenv())
+  state$calls <- 0L
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      state$calls <- state$calls + 1L
+      if (state$calls == 1L) {
+        payload <- list(newick = "(UnknownA_ott888:1,UnknownB_ott999:1);")
+        return(list(
+          status_code = 200L,
+          content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+        ))
+      }
+      stop("swap failed")
+    },
+    .package = "curl"
+  )
+  testthat::local_mocked_bindings(
+    tol_induced_subtree = function(...) stop("rotl failed"),
+    .package = "rotl"
+  )
+  tr_unmatched <- res_sub(
+    c("888", "999"),
+    character(0),
+    df_lkp,
+    df_cnt,
+    "Fam",
+    otl_state
+  )
+  expect_setequal(tr_unmatched$tip.label, c("888", "999"))
+
+  # Matched subset where GenA is missing from initial tree, triggers swap, and swap fails -> keeps res1
+  state$calls <- 0L
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      state$calls <- state$calls + 1L
+      if (state$calls == 1L) {
+        payload <- list(newick = "(GenB_ott102:1,GenC_ott103:1);")
+        return(list(
+          status_code = 200L,
+          content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+        ))
+      }
+      stop("swap failed")
+    },
+    .package = "curl"
+  )
+  tr_swap_fail <- res_sub(
+    c("101", "102", "103"),
+    character(0),
+    df_lkp,
+    df_cnt,
+    "Fam",
+    otl_state
+  )
+  expect_identical(state$calls, 2L)
+  expect_setequal(tr_swap_fail$tip.label, c("GenB", "GenC"))
+})

@@ -442,3 +442,52 @@ test_that("ethnobotafever_tree logs Fisher 2x2 enrichment, example families, loc
     1L
   )
 })
+
+test_that("ethnobotafever_tree restores a custom function logger appender on exit", {
+  out_dir <- tempfile("appender_restore_")
+  dir.create(out_dir, recursive = TRUE)
+  on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
+
+  prev_app <- logger::log_appender()
+  on.exit(
+    logger::log_appender(
+      if (is.function(prev_app)) {
+        prev_app
+      } else {
+        get(
+          as.character(prev_app),
+          mode = "function",
+          envir = asNamespace("logger")
+        )
+      }
+    ),
+    add = TRUE
+  )
+  custom_app <- function(lines) invisible(NULL)
+  logger::log_appender(custom_app)
+
+  testthat::local_mocked_bindings(
+    taxon_name_to_qid = function(taxon_name) stop("stop after logger setup"),
+    .package = "EthnoBotaPhyWR"
+  )
+
+  expect_error(
+    EthnoBotaPhyWR::ethnobotafever_tree(
+      taxon_name = "Testaceae",
+      n_multiple_genera = 1,
+      n_ethnobotanical_count_min = 1,
+      n_compounds_count_min = 1,
+      example_family_names = NULL,
+      export_tree_full = file.path(out_dir, "full.svg"),
+      export_tree_phyto = file.path(out_dir, "phyto.svg"),
+      export_tree_phyto_sub = file.path(out_dir, "phyto_sub.svg"),
+      export_table_classified = file.path(out_dir, "classified.tsv"),
+      export_table_counts = file.path(out_dir, "counts.tsv"),
+      export_table_counts_sub = file.path(out_dir, "counts_sub.tsv"),
+      local_cache = out_dir,
+      log_dir = out_dir
+    ),
+    "stop after logger setup"
+  )
+  expect_identical(logger::log_appender(), custom_app)
+})

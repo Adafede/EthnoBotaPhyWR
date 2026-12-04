@@ -454,4 +454,163 @@ test_that("clade label, axis geometry, legend spec, and static plot helpers cove
   )
   expect_s3_class(p_static, "gg")
   expect_s3_class(p_circ, "gg")
+
+  # Force static hot-node ggplot layer evaluation
+  p_static_built <- ggplot2::ggplot_build(p_static)
+  expect_s3_class(p_static_built$plot, "gg")
+})
+
+test_that("additional plot_trees data, theme, export, and circular label-size branches work offline", {
+  drop_fn <- pkg_internal("drop_tree_tips")
+  tip_sz <- pkg_internal("scale_tip_sizes")
+  scale_fruit <- pkg_internal("scale_fruit_values_by_taxon")
+  collapse_fn <- pkg_internal("collapse_unstudied_clades")
+  girafe_fn <- pkg_internal("build_girafe_widget")
+  exp_itol <- pkg_internal("export_itol_files")
+  inj <- pkg_internal("inject_tree_search_bar")
+  with_fg <- pkg_internal("with_fruit_geom")
+  circ_fn <- pkg_internal("build_circular_si_plot")
+  theme_fn <- pkg_internal("build_base_tree_theme")
+
+  # drop_tree_tips preserves tip_id_ott
+  tr_ott <- ape::read.tree(text = "(A:1,(B:1,C:1):1);")
+  tr_ott$tip_id_ott <- c("1", "2", "3")
+  tr_dropped <- drop_fn(tr_ott, "B")
+  expect_identical(tr_dropped$tip_id_ott, c("1", "3"))
+
+  # scale_tip_sizes empty input
+  expect_identical(tip_sz(numeric(0)), numeric(0))
+
+  # scale_fruit_values_by_taxon without compounds_count and all-zero totals
+  df_cls0 <- data.frame(
+    label = c("A", "B"),
+    values = c(0, 0),
+    stringsAsFactors = FALSE
+  )
+  df_cnt_no_comp <- data.frame(
+    label = c("A", "B"),
+    stringsAsFactors = FALSE
+  )
+  sf0 <- scale_fruit(df_cls0, df_cnt_no_comp)
+  expect_identical(sf0$bar_frac, c(0, 0))
+  expect_identical(sf0$values_plot, c(0, 0))
+
+  # collapse_unstudied_clades: missing compounds_count, valid node.label,
+  # tip_id_ott, multi_sibs sibling collapse, and n_before <= 3 termination
+  n_tot <- 62L
+  # Build tree: ((Act1, Inact01, Inact02), (Inact03..Inact61))
+  sub_inact <- sprintf("Inact%02d:1", 3:61)
+  nwk_inact <- paste0(
+    "(",
+    paste(sub_inact, collapse = ","),
+    "):1"
+  )
+  nwk_full <- paste0("((Act1:1,Inact01:1,Inact02:1):1,", nwk_inact, ");")
+  tr_col <- ape::read.tree(text = nwk_full)
+  tr_col$node.label <- c("Root", "", "CladeX ott99")
+  tr_col$tip_id_ott <- as.character(seq_len(n_tot))
+  df_cnt_col <- data.frame(
+    taxon_name = tr_col$tip.label,
+    ethnobotanical_count = ifelse(tr_col$tip.label == "Act1", 2L, 0L),
+    species_count = rep(1L, n_tot),
+    stringsAsFactors = FALSE
+  )
+  df_cls_col <- data.frame(
+    taxon_name = character(0),
+    ids = character(0),
+    values = numeric(0),
+    stringsAsFactors = FALSE
+  )
+  col_res <- collapse_fn(tr_col, df_cnt_col, df_cls_col)
+  expect_lte(ape::Ntip(col_res$tree), 3L)
+  expect_true(any(grepl("^CladeX \\(\\+", col_res$tree$tip.label)))
+  expect_true(anyNA(col_res$tree$tip_id_ott))
+
+  # build_girafe_widget returns NULL when use_ggiraph = FALSE
+  expect_null(girafe_fn(ggplot2::ggplot(), list(), use_ggiraph = FALSE))
+
+  # export_itol_files normalizes node.label spaces
+  tr_nl <- ape::read.tree(
+    text = "(Alpha_ott1:1,(Beta_ott2:1,Gamma_ott3:1)Inner_node:1)Root_node:1;"
+  )
+  tr_nl$node.label <- c("Root node", "Inner node")
+  out_dir <- tempfile("itol_nl_")
+  on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
+  df_cnt_nl <- data.frame(
+    taxon_name = c("Alpha", "Beta", "Gamma"),
+    compounds_count = c(1L, 0L, 0L),
+    species_count = c(2L, 1L, 1L),
+    ethnobotanical_count = c(1L, 0L, 0L),
+    stringsAsFactors = FALSE
+  )
+  exp_itol(tr_nl, df_cnt_nl, df_cls_col, out_dir, prefix = "Nl", genus = TRUE)
+  tr_nl_out <- ape::read.tree(file.path(out_dir, "Nl_tree.tre"))
+  expect_identical(tr_nl_out$node.label, c("Root_node", "Inner_node"))
+
+  # inject_tree_search_bar returns FALSE when <body> is absent
+  tmp_no_body <- tempfile(fileext = ".html")
+  on.exit(unlink(tmp_no_body), add = TRUE)
+  writeLines("<html><div>no body</div></html>", tmp_no_body)
+  expect_false(inj(tmp_no_body))
+
+  # with_fruit_geom restores pre-existing geom_col in globalenv()
+  had_geom <- exists("geom_col", envir = globalenv(), inherits = FALSE)
+  old_geom <- if (had_geom) {
+    get("geom_col", envir = globalenv(), inherits = FALSE)
+  } else {
+    NULL
+  }
+  on.exit(
+    {
+      if (had_geom) {
+        assign("geom_col", old_geom, envir = globalenv())
+      } else if (exists("geom_col", envir = globalenv(), inherits = FALSE)) {
+        rm("geom_col", envir = globalenv())
+      }
+    },
+    add = TRUE
+  )
+  sentinel <- function(...) "sentinel"
+  assign("geom_col", sentinel, envir = globalenv())
+  with_fg(
+    expect_true(exists("geom_col", envir = globalenv())),
+    interactive = FALSE
+  )
+  expect_identical(
+    get("geom_col", envir = globalenv(), inherits = FALSE),
+    sentinel
+  )
+
+  # build_circular_si_plot label_size branches (>250 and >600 tips)
+  make_circ_inputs <- function(n) {
+    tips <- sprintf("G%03d", seq_len(n))
+    tr_c <- ape::stree(n, type = "star")
+    tr_c$tip.label <- tips
+    tr_c$edge.length <- rep(1, n)
+    td <- data.frame(
+      label = tips,
+      ethnobotanical_species_average = rep(1, n),
+      tip_size = rep(0.5, n),
+      tip_shape = rep("circle", n),
+      label_face = rep("italic", n),
+      tooltip_text = tips,
+      stringsAsFactors = FALSE
+    )
+    dc <- data.frame(
+      taxon_name = "G001",
+      label = "G001",
+      ids = "Terpenoids-Mono",
+      values_plot = 0.5,
+      color = "#112233",
+      bar_tooltip = "tip",
+      stringsAsFactors = FALSE
+    )
+    list(tree = tr_c, td = td, dc = dc)
+  }
+  c260 <- make_circ_inputs(260L)
+  p260 <- circ_fn(c260$tree, c260$td, c260$dc, 1, FALSE, theme_fn())
+  expect_s3_class(p260, "gg")
+  c610 <- make_circ_inputs(610L)
+  p610 <- circ_fn(c610$tree, c610$td, c610$dc, 1, FALSE, theme_fn())
+  expect_s3_class(p610, "gg")
 })

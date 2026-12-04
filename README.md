@@ -300,7 +300,7 @@ Computing*. R Foundation for Statistical Computing.
 
 Rutz, Adriano. 2026. *EthnoBotaPhyWR: Infrastructure for Ethnobotanical
 and Phytochemical Data Integration with Wikidata*.
-<https://doi.org/10.5281/zenodo.TODO>.
+<https://adafede.github.io/EthnoBotaPhyWR/>.
 
 </div>
 

@@ -109,11 +109,15 @@ postorder_subtrees <- function(tr) {
     desc_list[[k]] <- k
   }
   e_mat <- tr_p$edge
-  children_by_parent <- split(e_mat[, 2L], e_mat[, 1L])
+  p_seq <- unique(e_mat[, 1L], fromLast = TRUE)
+  children_by_parent <- split(e_mat[, 2L], match(e_mat[, 1L], p_seq))
   # fromLast = TRUE guarantees child internal clades complete before parent u
-  for (u in unique(e_mat[, 1L], fromLast = TRUE)) {
-    ch <- children_by_parent[[as.character(u)]]
-    desc_list[[u]] <- unlist(desc_list[ch], use.names = FALSE)
+  for (k in seq_along(p_seq)) {
+    u <- p_seq[k]
+    desc_list[[u]] <- unlist(
+      desc_list[children_by_parent[[k]]],
+      use.names = FALSE
+    )
   }
   desc_list[(n_t + 1L):(n_t + n_i)]
 }

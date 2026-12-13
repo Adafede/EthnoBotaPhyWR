@@ -107,6 +107,12 @@ lazy-loaded *Orchidaceae* datasets:
    numeric/integer strings via `as.integer()` and intentionally warns
    (`NAs introduced by coercion`) on prefixed strings like `"ott12345"`. Do not
    alter without updating callers and `test-normalize-ott-ids.R`.
+10. **`NA`-safe OTT matching & finite count masking**: Always pass
+    `incomparables = NA_character_` to `match()` when matching OTT IDs or tip
+    labels (`calculate_branches_values.R`, `get_trees.R`) so `NA` rows never
+    cross-match `NA` tip slots; wrap `compounds_count` / `ethnobotanical_count`
+    filters in `is.finite()` in `get_trees.R` so partial `NA` counts never
+    create phantom `NA` rows in `taxa_not_in_tree`.
 
 ## Do Not Touch Without Verification
 

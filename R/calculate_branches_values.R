@@ -110,16 +110,25 @@ calculate_branches_values <- function(
     weights
   }
 
-  matched_nodes <- match(df$taxon_name, tree$tip.label)
+  matched_nodes <- match(
+    df$taxon_name,
+    tree$tip.label,
+    incomparables = NA_character_
+  )
   if (!is.null(tree$tip_id_ott) && "taxon_id_ott" %in% names(df)) {
     df_ids <- normalize_ott_ids(df$taxon_id_ott)
     if (!all(is.na(df_ids))) {
-      matched_nodes <- match(df_ids, normalize_ott_ids(tree$tip_id_ott))
+      matched_nodes <- match(
+        df_ids,
+        normalize_ott_ids(tree$tip_id_ott),
+        incomparables = NA_character_
+      )
       missing_idx <- is.na(matched_nodes)
       if (any(missing_idx)) {
         matched_nodes[missing_idx] <- match(
           df$taxon_name[missing_idx],
-          tree$tip.label
+          tree$tip.label,
+          incomparables = NA_character_
         )
       }
     }

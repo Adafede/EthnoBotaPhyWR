@@ -1,8 +1,8 @@
 #' @noRd
-is_nonempty_scalar_char <- function(val, allow_na = FALSE) {
+is_nonempty_scalar_char <- function(val) {
   is.character(val) &&
     length(val) == 1L &&
-    (allow_na || !is.na(val)) &&
+    !is.na(val) &&
     nzchar(val)
 }
 
@@ -22,7 +22,7 @@ validate_pipeline_args <- function(
   local_cache,
   log_dir
 ) {
-  if (!is_nonempty_scalar_char(taxon_name, allow_na = TRUE)) {
+  if (!is_nonempty_scalar_char(taxon_name)) {
     stop("taxon_name must be a single non-empty character string")
   }
   num_args <- list(

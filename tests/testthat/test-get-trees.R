@@ -289,11 +289,19 @@ test_that("fetch_otl_induced_subtree prunes unknown OTT IDs and query_otl_induce
   expect_error(get_tr(list(1), df_min, "Fam"), "ott_ids")
   expect_error(get_tr(c(10, 20), df_min, ""), "taxon_name")
 
-  # 1-tip placeholder tree
+  # 1-tip placeholder tree preserves spaces and parentheses in tip_labels
   ph1 <- ph_fn("10", df_min)
   expect_identical(ape::Ntip(ph1), 1L)
   expect_identical(ph1$tip.label, "GenA")
   expect_identical(ph1$tip_id_ott, "10")
+
+  df_sp_lbl <- data.frame(
+    taxon_name = c("Dendrobium nobile", "Genus (subg) sp"),
+    taxon_id_ott = c("10", "20"),
+    stringsAsFactors = FALSE
+  )
+  expect_identical(ph_fn("10", df_sp_lbl)$tip.label, "Dendrobium nobile")
+  expect_identical(ph_fn("20", df_sp_lbl)$tip.label, "Genus (subg) sp")
 
   # <2 valid IDs guard in query_otl_induced
   res_short <- q_otl(c(10L))
@@ -549,4 +557,70 @@ test_that("query_otl_induced and resolve_otl_subtree cover invalid Newick, non-p
   )
   expect_identical(state$calls, 2L)
   expect_setequal(tr_swap_fail$tip.label, c("GenB", "GenC"))
+
+  # NA query_ott must not match un-suffixed tips; quoted _ott labels strip quotes & suffix
+  get_tr <- pkg_internal("get_trees")
+  df_no_ott <- data.frame(
+    taxon_name = c("GenA", "GenB", "NoOttTaxon"),
+    taxon_id_ott = c("101", "102", NA_character_),
+    exemplar_ott_id = c(NA_character_, NA_character_, NA_character_),
+    compounds_count = c(2L, 1L, 1L),
+    ethnobotanical_count = c(0L, 0L, 0L),
+    stringsAsFactors = FALSE
+  )
+  state$calls <- 0L
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      payload <- list(
+        newick = "(GenA_ott101:1,GenB_ott102:1,Mystery_sp:1,'Other_sp_ott999':1);"
+      )
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+      )
+    },
+    .package = "curl"
+  )
+  tr_no_na_match <- res_sub(
+    c("101", "102", NA_character_),
+    character(0),
+    lookup_fn(df_no_ott),
+    df_no_ott,
+    "Fam",
+    otl_state
+  )
+  expect_false("NoOttTaxon" %in% tr_no_na_match$tip.label)
+  expect_true(all(
+    c("GenA", "GenB", "Mystery sp", "Other sp") %in% tr_no_na_match$tip.label
+  ))
+
+  # NA counts in df_counted must not emit all-NA phantom rows in taxa_not_in_tree
+  df_na_cnt <- data.frame(
+    taxon_name = c("TaxA", "TaxB", "TaxC"),
+    taxon_id_ott = c("10", "20", "30"),
+    compounds_count = c(NA_integer_, 2L, 0L),
+    ethnobotanical_count = c(0L, NA_integer_, NA_integer_),
+    stringsAsFactors = FALSE
+  )
+  res_all_na <- get_tr(
+    c(NA_character_, NA_character_, NA_character_),
+    df_na_cnt,
+    "Fam"
+  )
+  expect_identical(res_all_na$taxa_not_in_tree$taxon_name, "TaxB")
+
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      payload <- list(newick = "(TaxA_ott10:1,TaxC_ott30:1);")
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+      )
+    },
+    .package = "curl"
+  )
+  res_na_cnt_otl <- suppressWarnings(
+    get_tr(c("10", "20", "30"), df_na_cnt, "Fam")
+  )
+  expect_identical(res_na_cnt_otl$taxa_not_in_tree$taxon_name, "TaxB")
 })

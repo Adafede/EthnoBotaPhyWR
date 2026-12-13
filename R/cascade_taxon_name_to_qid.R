@@ -28,7 +28,10 @@
 #' }
 taxon_name_to_qid <- function(taxon_name) {
   if (
-    !is.character(taxon_name) || length(taxon_name) != 1L || !nzchar(taxon_name)
+    !is.character(taxon_name) ||
+      length(taxon_name) != 1L ||
+      is.na(taxon_name) ||
+      !nzchar(taxon_name)
   ) {
     stop("taxon_name must be a single non-empty character string")
   }

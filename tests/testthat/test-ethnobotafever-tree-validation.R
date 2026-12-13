@@ -25,4 +25,5 @@ test_that("ethnobotafever_tree validates numeric arguments", {
 
 test_that("ethnobotafever_tree validates taxon_name", {
   expect_error(call_ethnobotafever_tree("", 1), "taxon_name")
+  expect_error(call_ethnobotafever_tree(NA_character_, 1), "taxon_name")
 })

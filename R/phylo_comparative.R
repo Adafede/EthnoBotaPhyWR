@@ -164,16 +164,15 @@ compute_hot_nodes <- function(partitions, tip_val_vec, tip_sp_vec, valid_tips) {
   # Clade enrichment as in Saslis-Lagoudakis et al. (2012),
   # doi:10.1073/pnas.1202242109, with an exact hypergeometric tail in place of
   # Phylocom nodesig randomization.
-  fin_tips <- is.finite(tip_val_vec)
   use_species_pool <- any(tip_sp_vec > 1, na.rm = TRUE)
   if (use_species_pool) {
-    tip_k <- ifelse(tip_val_vec > 0, round(tip_val_vec), 0)
-    tip_n <- pmax(round(tip_sp_vec), round(tip_val_vec))
+    tip_k <- ifelse(valid_tips & tip_val_vec > 0, round(tip_val_vec), 0)
+    tip_n <- pmax(round(tip_sp_vec), tip_k, na.rm = TRUE)
     total_active <- sum(tip_k[valid_tips], na.rm = TRUE)
     total_pool <- sum(tip_n[valid_tips], na.rm = TRUE)
   } else {
-    tip_k <- as.numeric(fin_tips & tip_val_vec > 0)
-    tip_n <- as.numeric(fin_tips)
+    tip_k <- as.numeric(valid_tips & tip_val_vec > 0)
+    tip_n <- as.numeric(valid_tips)
     total_active <- sum(tip_k)
     total_pool <- sum(tip_n)
   }
@@ -184,7 +183,7 @@ compute_hot_nodes <- function(partitions, tip_val_vec, tip_sp_vec, valid_tips) {
       if (length(descendants) < 2L || total_active <= 0L) {
         return(NA_real_)
       }
-      d_ok <- descendants[fin_tips[descendants]]
+      d_ok <- descendants[valid_tips[descendants]]
       if (length(d_ok) < 2L) {
         return(NA_real_)
       }

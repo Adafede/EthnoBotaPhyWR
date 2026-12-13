@@ -438,15 +438,26 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
   expect_identical(nrow(bv_solo), 1L)
   expect_identical(bv_solo$count, 3)
 
-  # compute_hot_nodes with NA in tip_sp_vec
+  # compute_hot_nodes with NA in tip_sp_vec and negative finite tip_val_vec
   hot_na_sp <- hot_fn(
     list(c(1L, 2L), c(1L, 2L, 3L, 4L)),
     c(4, 3, 0, 0),
     c(5, NA_real_, 5, 5),
     c(TRUE, TRUE, TRUE, TRUE)
   )
-  expect_true(is.finite(hot_na_sp$pval[1L]))
-  expect_lt(hot_na_sp$pval[1L], 0.05)
+  expect_equal(
+    hot_na_sp$pval[1L],
+    stats::phyper(6, m = 7, n = 11, k = 8, lower.tail = FALSE),
+    tolerance = 1e-12
+  )
+
+  hot_neg_val <- expect_no_warning(hot_fn(
+    list(c(1L, 2L, 3L), c(1L, 2L, 3L, 4L)),
+    c(2, 2, -5, 0),
+    c(1, 1, 1, 1),
+    c(TRUE, TRUE, FALSE, TRUE)
+  ))
+  expect_true(all(is.finite(hot_neg_val$pval)))
 
   # prepare_binary_pic exact boundary at s_tot == 1e-12 vs > 1e-12
   tr_b1 <- ape::read.tree(text = "((A:5e-13,B:5e-13):1,C:1);")
@@ -485,4 +496,25 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
   )
   bv_exact <- calc(tr_q, df_q, "value", "score", method = "phylo")
   expect_false(any(bv_exact$is_hot_node))
+})
+
+test_that("calculate_branches_values matches NA tip_id_ott via taxon_name fallback", {
+  calc <- pkg_internal("calculate_branches_values")
+  tr_na_ott <- ape::read.tree(text = "((A:1,B:1):1,(C:1,D:1):1);")
+  tr_na_ott$tip_id_ott <- c("101", NA_character_, NA_character_, "104")
+  df_na_ott <- data.frame(
+    taxon_name = c("A", "C", "B", "D"),
+    taxon_id_ott = c("101", NA_character_, NA_character_, "104"),
+    value = c(10, 99, 5, 20),
+    score = c(1, 1, 1, 1),
+    stringsAsFactors = FALSE
+  )
+  bv_na_ott <- expect_no_warning(
+    calc(tr_na_ott, df_na_ott, "value", "score", method = "mean")
+  )
+  tip_rows <- bv_na_ott[bv_na_ott$node <= 4L, ]
+  expect_identical(
+    tip_rows$count[match(c("A", "B", "C", "D"), tr_na_ott$tip.label)],
+    c(10, 5, 99, 20)
+  )
 })

@@ -426,6 +426,7 @@ test_that("taxon_name_to_qid and query_wikidata_with_retry validate boundaries a
   val_qid <- pkg_internal("validate_taxon_qid")
 
   expect_error(t2q(""), "taxon_name")
+  expect_error(t2q(NA_character_), "taxon_name")
   expect_error(t2q(123), "taxon_name")
   expect_error(t2q(c("A", "B")), "taxon_name")
   expect_error(val_qid(NA_character_), "QID")

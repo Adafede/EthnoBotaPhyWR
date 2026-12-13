@@ -150,7 +150,8 @@ build_placeholder_tree <- function(ott_ids_subset, df_frame) {
   ]
   tip_labels[is.na(tip_labels)] <- ott_ids_subset[is.na(tip_labels)]
   if (length(ott_ids_subset) == 1L) {
-    tree <- ape::read.tree(text = paste0("(", tip_labels[1L], ");"))
+    tree <- ape::read.tree(text = "(A);")
+    tree$tip.label <- tip_labels[1L]
   } else {
     tree <- ape::stree(length(ott_ids_subset), "star")
     tree$tip.label <- tip_labels
@@ -281,19 +282,28 @@ resolve_otl_subtree <- function(
 
   tree_result <- res1$tree
   tip_otts <- extract_tip_ott(tree_result$tip.label)
-  idx_match <- match(tip_otts, sub_map$query_ott)
+  idx_match <- match(
+    tip_otts,
+    sub_map$query_ott,
+    incomparables = NA_character_
+  )
   matched_names <- sub_map$taxon_name[idx_match]
   matched_orig_otts <- sub_map$taxon_id_ott[idx_match]
 
   unresolved_tips <- is.na(matched_names)
   if (any(unresolved_tips)) {
+    raw_lbl <- gsub("^'+|'+$", "", as.character(tree_result$tip.label))
     clean_lbl <- gsub(
       "_",
       " ",
-      sub("_ott[0-9]+$", "", tree_result$tip.label),
+      sub("_ott[0-9]+$", "", raw_lbl),
       fixed = TRUE
     )
-    idx_lbl <- match(clean_lbl[unresolved_tips], sub_map$taxon_name)
+    idx_lbl <- match(
+      clean_lbl[unresolved_tips],
+      sub_map$taxon_name,
+      incomparables = NA_character_
+    )
     matched_names[unresolved_tips] <- ifelse(
       !is.na(idx_lbl),
       sub_map$taxon_name[idx_lbl],
@@ -371,7 +381,10 @@ get_trees <- function(ott_ids, df_counted, taxon_name) {
     tree_taxa_full <- build_placeholder_tree(character(), df_counted)
     tree_taxa_phyto <- build_placeholder_tree(character(), df_counted)
     taxa_not_in_tree <- df_counted[
-      df_counted$compounds_count > 0L | df_counted$ethnobotanical_count > 0L,
+      (is.finite(df_counted$compounds_count) &
+        df_counted$compounds_count > 0L) |
+        (is.finite(df_counted$ethnobotanical_count) &
+          df_counted$ethnobotanical_count > 0L),
       ,
       drop = FALSE
     ]
@@ -384,8 +397,10 @@ get_trees <- function(ott_ids, df_counted, taxon_name) {
 
   df_lookup <- build_taxon_lookup(df_counted)
   tree_query_ids <- unique(ott_ids_normalized)
-  phyto_mask <- df_counted$compounds_count >= 1 |
-    df_counted$ethnobotanical_count >= 1
+  phyto_mask <- (is.finite(df_counted$compounds_count) &
+    df_counted$compounds_count >= 1) |
+    (is.finite(df_counted$ethnobotanical_count) &
+      df_counted$ethnobotanical_count >= 1)
   phyto_taxa_ids <- normalize_ott_ids(df_counted$taxon_id_ott[phyto_mask])
   phyto_labels <- unique(
     as.character(df_counted$taxon_name[

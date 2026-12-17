@@ -130,12 +130,22 @@ merge_local_with_wd <- function(
     return(wd_df)
   }
   log_unique_taxa(local_df, taxon_name, local_label)
+  # Local records (e.g. taxon-compound pairs) that Wikidata lacks. A taxon can
+  # be on Wikidata and still contribute records here.
   to_upload <- local_df |>
-    tidytable::anti_join(wd_df)
-  non_wd <- to_upload |>
+    tidytable::anti_join(wd_df, by = intersect(names(local_df), names(wd_df)))
+  n_taxa_absent <- length(setdiff(unique(local_df$taxon), unique(wd_df$taxon)))
+  n_taxa_upload <- to_upload |>
     tidytable::distinct(taxon) |>
     nrow()
-  logger::log_info("... of which ", non_wd, " are not on Wikidata")
+  logger::log_info("... of which ", n_taxa_absent, " are absent from Wikidata")
+  logger::log_info(
+    "... ",
+    nrow(to_upload),
+    " local records (from ",
+    n_taxa_upload,
+    " subtaxa) are not on Wikidata"
+  )
   merged <- wd_df |>
     tidytable::bind_rows(to_upload)
   log_unique_taxa(merged, taxon_name, total_label)

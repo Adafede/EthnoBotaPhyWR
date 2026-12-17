@@ -260,6 +260,44 @@ test_that("pipeline input validation, file resolution, QID resolution, and SMILE
   merged <- merge_wd(loc_df, wd_df, "Fam", "loc", "tot")
   expect_setequal(merged$taxon, c("Q1", "Q2", "Q3"))
 
+  # Logged counts: Q2 is on Wikidata but has an extra local record; Q3 is
+  # local-only. One taxon is absent from Wikidata; three records from two
+  # taxa are not on Wikidata.
+  log_env <- new.env(parent = emptyenv())
+  log_env$msgs <- character(0)
+  prev_app <- logger::log_appender()
+  logger::log_appender(function(lines) {
+    log_env$msgs <- c(log_env$msgs, lines)
+  })
+  loc_extra <- data.frame(
+    taxon = c("Q2", "Q2", "Q3", "Q3"),
+    val = c(2L, 5L, 3L, 4L),
+    stringsAsFactors = FALSE
+  )
+  merged_extra <- merge_wd(loc_extra, wd_df, "Fam", "loc", "tot")
+  logger::log_appender(
+    if (is.function(prev_app)) {
+      prev_app
+    } else {
+      get(
+        as.character(prev_app),
+        mode = "function",
+        envir = asNamespace("logger")
+      )
+    }
+  )
+  expect_identical(nrow(merged_extra), 5L)
+  expect_true(any(grepl(
+    "... of which 1 are absent from Wikidata",
+    log_env$msgs,
+    fixed = TRUE
+  )))
+  expect_true(any(grepl(
+    "... 3 local records (from 2 subtaxa) are not on Wikidata",
+    log_env$msgs,
+    fixed = TRUE
+  )))
+
   # classify_smiles_cached: partial cache hit + TSV writeback + NULL cache
   cache_tsv <- tempfile(fileext = ".tsv")
   on.exit(unlink(cache_tsv), add = TRUE)

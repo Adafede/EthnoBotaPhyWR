@@ -237,6 +237,7 @@ window.Quarto = {
 <section id="fixes-and-improvements" class="level2">
 <h2 class="anchored" data-anchor-id="fixes-and-improvements">Fixes and improvements</h2>
 <ul>
+<li>The log line “… of which N are not on Wikidata” after merging local compound or ethnobotanical tables counted taxa with at least one local record missing from Wikidata, not taxa absent from Wikidata. The pipeline now logs the number of local taxa absent from Wikidata and, separately, the number of local records not on Wikidata and the taxa they come from. The committed <code>data-raw/Orchidaceae_log.txt</code> predates this change and still shows the old line; it is updated the next time the pipeline is rerun.</li>
 <li>Empirical Bayes rates (<code>ethnobotanical_rate_eb</code>, tree <code>eb_rate</code>) treated taxa with <code>species_count = 0</code> as one observed species without use; they now receive the prior mean, and the hot-node species pool no longer adds a species per tip. For <em>Orchidaceae</em>, 455 genera change from 0.00916 to 0.0186.</li>
 <li>Genus <code>compounds_count</code> counts distinct InChIKey connectivity layers, as species-level counts already did, instead of distinct compound QIDs. For <em>Orchidaceae</em>, 6 genera change (<em>Dendrobium</em> 559 to 529); <em>Nervilia</em> (50 to
 <ol start="46" type="1">

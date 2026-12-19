@@ -12,11 +12,11 @@
 
 ## Fixes and improvements
 
-- The log line "... of which N are not on Wikidata" after merging local
-  compound or ethnobotanical tables counted taxa with at least one local record
-  missing from Wikidata, not taxa absent from Wikidata. The pipeline now logs
-  the number of local taxa absent from Wikidata and, separately, the number of
-  local records not on Wikidata and the taxa they come from. The committed
+- The log line "... of which N are not on Wikidata" after merging local compound
+  or ethnobotanical tables counted taxa with at least one local record missing
+  from Wikidata, not taxa absent from Wikidata. The pipeline now logs the number
+  of local taxa absent from Wikidata and, separately, the number of local
+  records not on Wikidata and the taxa they come from. The committed
   `data-raw/Orchidaceae_log.txt` predates this change and still shows the old
   line; it is updated the next time the pipeline is rerun.
 - Empirical Bayes rates (`ethnobotanical_rate_eb`, tree `eb_rate`) treated taxa

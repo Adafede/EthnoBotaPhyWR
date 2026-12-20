@@ -40,6 +40,18 @@ build_tree_bars_plot <- function(
   max_x <- layout_cfg$tree_span
   label_x <- max_x + layout_cfg$tip_label_offset
   has_collapsed <- any(tr_data$is_collapsed, na.rm = TRUE)
+  rescaled <- rescale_fruit_for_tree(df_classes_plot, tree$tip.label)
+  df_classes_tree <- rescaled$df_cls
+  max_display_compounds <- rescaled$max_display_compounds
+  if ("tip_bar_frac" %in% names(tr_data)) {
+    frac_idx <- match(tr_data$label, names(rescaled$tip_bar_frac))
+    tr_data$tip_bar_frac <- ifelse(
+      tr_data$is_tip & !is.na(frac_idx),
+      rescaled$tip_bar_frac[frac_idx],
+      0
+    )
+  }
+  size_max <- max(4, ceiling(max(tr_data$tip_size, 0, na.rm = TRUE)))
 
   p_base <- ggtree::ggtree(
     tree,
@@ -141,13 +153,13 @@ build_tree_bars_plot <- function(
       labels = label_math_10,
       range = c(1.6, 5.4),
       breaks = c(0, 1, 2, 3),
-      limits = c(0, 4),
+      limits = c(0, size_max),
       guide = if (genus) "legend" else "none"
     ) +
     base_tree_theme
 
   fruit_data <- prepare_fruit_layer_data(
-    df_classes_plot,
+    df_classes_tree,
     tree$tip.label,
     use_ggiraph
   )
@@ -366,6 +378,10 @@ build_circular_si_plot <- function(
   base_tree_theme
 ) {
   n_tips <- max(1L, length(tree$tip.label))
+  rescaled <- rescale_fruit_for_tree(df_classes_plot, tree$tip.label)
+  df_classes_tree <- rescaled$df_cls
+  max_display_compounds <- rescaled$max_display_compounds
+  size_max <- max(4, ceiling(max(tr_data$tip_size, 0, na.rm = TRUE)))
   lbl_size <- if (n_tips > 600L) {
     0.82
   } else if (n_tips > 250L) {
@@ -419,12 +435,12 @@ build_circular_si_plot <- function(
       labels = label_math_10,
       range = c(0.6, 2.8),
       breaks = c(0, 1, 2, 3),
-      limits = c(0, 4)
+      limits = c(0, size_max)
     ) +
     base_tree_theme
 
   fruit_data <- prepare_fruit_layer_data(
-    df_classes_plot,
+    df_classes_tree,
     tree$tip.label,
     use_ggiraph
   )
@@ -436,8 +452,7 @@ build_circular_si_plot <- function(
   circ_bar_r0 <- max_r * (1 + 0.026)
   circ_bar_span <- max_r * 0.20
   max_log_c <- log1p(max(1, max_display_compounds))
-  c_ticks <- c(0, 10, 100, 500)
-  c_ticks <- c_ticks[c_ticks <= max(1, max_display_compounds)]
+  c_ticks <- compute_compound_ticks(max_display_compounds)
   circ_tick_df <- data.frame(
     tick_x = circ_bar_r0 + circ_bar_span * (log1p(c_ticks) / max_log_c),
     tick_y = rep(n_tips + max(0.15, n_tips * 0.008), length(c_ticks)),
@@ -551,6 +566,7 @@ build_orphan_taxa_plot <- function(
     )
   }
 
+  size_max <- max(4, ceiling(max(orphan_plot_data$tip_size, 0, na.rm = TRUE)))
   plot_orphan_taxa <- orphan_plot_data |>
     ggplot2::ggplot(mapping = ggplot2::aes(y = plot_label)) +
     ggplot2::geom_point(
@@ -570,7 +586,7 @@ build_orphan_taxa_plot <- function(
       labels = label_math_10,
       range = c(1.6, 5.4),
       breaks = c(0, 1, 2, 3),
-      limits = c(0, 4)
+      limits = c(0, size_max)
     ) +
     ggplot2::geom_col(
       mapping = ggplot2::aes(x = values_plot, y = plot_label, fill = ids),
@@ -781,13 +797,10 @@ plot_trees <- function(
   logger::log_trace(
     "Calculating ethnobotanical use at different levels of the tree..."
   )
-  tree_data <- compute_enriched_tree(
-    tree_taxa_full,
-    df_counted_full,
-    compound_summary_by_label,
-    genus = genus
-  )$data
-
+  is_collapsed_tree <- !identical(
+    tree_taxa_full$tip.label,
+    tree_taxa_full_raw$tip.label
+  )
   uncollapsed_res <- compute_enriched_tree(
     tree_taxa_full_raw,
     df_counted_plot,
@@ -796,6 +809,17 @@ plot_trees <- function(
   )
   phylo_signal_full <- uncollapsed_res$phylo_signal
   tree_data_raw <- uncollapsed_res$data
+  tree_data <- if (is_collapsed_tree) {
+    compute_enriched_tree(
+      tree_taxa_full,
+      df_counted_full,
+      compound_summary_by_label,
+      genus = genus,
+      compute_signal = FALSE
+    )$data
+  } else {
+    tree_data_raw
+  }
 
   phyto_res <- compute_enriched_tree(
     tree_taxa_phyto,

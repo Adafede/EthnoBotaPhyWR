@@ -26,6 +26,10 @@
 #' enter ASR with effective branch length `b / w`, equivalent to `w`
 #' independent observations at distance `b`.
 #'
+#' @param compute_signal Logical. Whether to compute Blomberg's `K`
+#' phylogenetic signal (default `TRUE`). Set `FALSE` to skip permutation testing
+#' when building auxiliary trees such as the collapsed display tree.
+#'
 #' @details
 #' - **Branch display rule**: Tips take their own observed (`method = "mean"`)
 #'   or reconstructed (`method = "phylo"`) value without smoothing, whereas
@@ -72,7 +76,8 @@ calculate_branches_values <- function(
   df,
   variable,
   name,
-  method = c("mean", "phylo")
+  method = c("mean", "phylo"),
+  compute_signal = TRUE
 ) {
   if (!inherits(tree, "phylo")) {
     stop("tree must be a phylo object")
@@ -135,16 +140,23 @@ calculate_branches_values <- function(
   }
   node_values <- data.frame(
     node = matched_nodes,
+    taxon_name = as.character(df$taxon_name),
     count = values,
     weight = weights,
-    sp_count = sp_counts
+    sp_count = sp_counts,
+    stringsAsFactors = FALSE
   )
   node_values <- node_values[!is.na(node_values$node), , drop = FALSE]
+  if (nrow(node_values) > 0L) {
+    exact_label <- !is.na(node_values$taxon_name) &
+      node_values$taxon_name == tree$tip.label[node_values$node]
+    node_values <- node_values[order(!exact_label), , drop = FALSE]
+  }
   dup_node <- duplicated(node_values$node)
   if (any(dup_node)) {
     warning(
       sprintf(
-        "%d rows map to %d tip(s); the first row per tip is used",
+        "%d rows map to %d tip(s); exact taxon-name matches are preferred, otherwise the first row per tip is used",
         sum(dup_node) + length(unique(node_values$node[dup_node])),
         length(unique(node_values$node[dup_node]))
       ),
@@ -193,7 +205,11 @@ calculate_branches_values <- function(
   hot_res <- compute_hot_nodes(partitions, tip_val_vec, tip_sp_vec, valid_tips)
   asr_vals <- felsenstein_asr(tree, tip_val_vec, tip_w_vec)
   eb_asr_vals <- felsenstein_asr(tree, tip_eb_vec, tip_w_vec)
-  phylo_signal <- compute_blombergs_k(tree, tip_val_vec)
+  phylo_signal <- if (isTRUE(compute_signal)) {
+    compute_blombergs_k(tree, tip_val_vec)
+  } else {
+    NULL
+  }
 
   all_nodes <- seq_len(total_nodes)
   all_counts <- c(tip_val_vec, internal_counts)

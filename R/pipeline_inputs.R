@@ -163,7 +163,7 @@ extract_subrank <- function(taxa_wd, rank_qid) {
 #' @noRd
 join_ott_ids <- function(df, taxa_ott_wd, distinct_col) {
   df |>
-    tidytable::inner_join(taxa_ott_wd) |>
+    tidytable::inner_join(taxa_ott_wd, by = "taxon") |>
     tidytable::mutate(taxon_id_ott = normalize_ott_ids(taxon_id_ott)) |>
     tidytable::filter(!is.na(taxon_id_ott)) |>
     tidytable::distinct(tidytable::all_of(distinct_col), .keep_all = TRUE)
@@ -247,7 +247,7 @@ prepare_taxa_classes <- function(df_cls, names_df) {
     prepare_plot() |>
     tidytable::rename(taxon_name = species)
   names_df |>
-    tidytable::inner_join(hierarchy) |>
+    tidytable::inner_join(hierarchy, by = "taxon_name") |>
     tidytable::relocate(taxon_name, .before = ids) |>
     tidytable::distinct(taxon_name, values, ids, color, .keep_all = TRUE)
 }

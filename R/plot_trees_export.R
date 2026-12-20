@@ -171,8 +171,8 @@ export_itol_files <- function(
   sp_path <- file.path(out_dir, paste0(prefix, "_itol_species_richness.txt"))
   sp_vals <- parse_numeric_clean(
     cnt$species_count,
-    default = 1,
-    min_val = 1,
+    default = 0,
+    min_val = 0,
     warn_context = "export_itol_files(species_count)"
   )
   sp_lines <- c(
@@ -281,7 +281,7 @@ inject_tree_search_bar <- function(html_path, title = "Phylogenetic Tree") {
       'box-shadow:0 2px 8px rgba(0,0,0,0.2);">',
       '<strong style="font-size:14px;">%s</strong>',
       '<input id="eb-search-input" type="search" ',
-      'placeholder="Search taxon or clade (e.g. Dendrobium, Vanilla)..." ',
+      'placeholder="Search taxon or clade..." ',
       'style="padding:5px 10px;border-radius:4px;border:1px solid #475569;',
       'background:#1e293b;color:#f8fafc;width:320px;font-size:13px;" />',
       '<button id="eb-prev-btn" style="padding:4px 10px;border-radius:4px;',

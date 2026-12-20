@@ -194,7 +194,7 @@ export_pipeline_tables <- function(
   export_table_counts_sub
 ) {
   taxa_full <- taxa_wd |>
-    tidytable::inner_join(taxa_compounds) |>
+    tidytable::inner_join(taxa_compounds, by = "taxon") |>
     tidytable::left_join(
       classes,
       by = c("compound_smiles_canonical" = "query")
@@ -208,7 +208,8 @@ export_pipeline_tables <- function(
     tidytable::select(taxon_name, compounds_count) |>
     tidytable::arrange(
       sub(" .*", "", taxon_name),
-      -compounds_count
+      -compounds_count,
+      taxon_name
     ) |>
     tidytable::fwrite(file = export_table_counts_sub, sep = "\t")
 

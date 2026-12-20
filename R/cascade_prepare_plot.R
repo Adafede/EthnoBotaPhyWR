@@ -41,19 +41,32 @@ prepare_plot <- function(dataframe, organism = "species") {
     factor(f, levels = levels(f)[order(summary_vals, decreasing = desc)])
   }
 
-  presamples <- dataframe |>
-    tidytable::ungroup() |>
-    tidytable::filter(
-      parents != "" &
-        !grepl(pattern = "-", x = parents, fixed = TRUE)
-    ) |>
+  df_ug <- dataframe |>
+    tidytable::ungroup()
+  lvl1_ids <- unique(df_ug$ids[is.na(df_ug$parents) | !nzchar(df_ug$parents)])
+  lvl1_ids <- lvl1_ids[!is.na(lvl1_ids) & nzchar(lvl1_ids)]
+  is_lvl2 <- if (length(lvl1_ids) > 0L) {
+    !is.na(df_ug$parents) &
+      nzchar(df_ug$parents) &
+      df_ug$parents %in% lvl1_ids
+  } else {
+    !is.na(df_ug$parents) &
+      nzchar(df_ug$parents) &
+      !grepl(pattern = "-", x = df_ug$parents, fixed = TRUE)
+  }
+
+  presamples <- df_ug[is_lvl2, , drop = FALSE] |>
     tidytable::filter(!is.na(get(organism))) |>
     tidytable::mutate(species = get(organism)) |>
     tidytable::group_by(parents) |>
     tidytable::mutate(valuez = sum(values)) |>
     tidytable::ungroup() |>
-    tidytable::arrange(tidytable::desc(values)) |>
-    tidytable::arrange(tidytable::desc(valuez)) |>
+    tidytable::arrange(
+      tidytable::desc(valuez),
+      parents,
+      tidytable::desc(values),
+      ids
+    ) |>
     tidytable::mutate(
       group = factor(parents, levels = unique(parents)) |>
         as.integer()
@@ -87,7 +100,7 @@ prepare_plot <- function(dataframe, organism = "species") {
 
   shade_mat <- do.call(rbind, microshades)
   grey_vec <- microshades_grey[[1L]]
-  is_other <- grepl(pattern = "Other", x = samples$parents, fixed = TRUE)
+  is_other <- samples$parents == "Other"
   s_idx <- ifelse(
     samples$subgroup >= 1L & samples$subgroup <= ncol(shade_mat),
     as.integer(samples$subgroup),
@@ -105,7 +118,7 @@ prepare_plot <- function(dataframe, organism = "species") {
   )
 
   samples <- samples |>
-    tidytable::mutate(relative = values / tot) |>
+    tidytable::mutate(relative = ifelse(tot > 0, values / tot, 0)) |>
     tidytable::ungroup() |>
     tidytable::arrange(subgroup) |>
     tidytable::arrange(group) |>

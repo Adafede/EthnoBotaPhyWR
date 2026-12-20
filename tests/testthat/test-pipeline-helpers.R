@@ -598,3 +598,126 @@ test_that("utils_coercion helpers handle boundaries, factors, logicals, and warn
   expect_identical(enr_res$specific_genus$n, c(3L, 1L))
   expect_identical(enr_res$enriched_widespread$connectivity_layer, "IK_WIDE")
 })
+
+test_that("connectivity_enrichment, compounds_residual, aggregate_species_subset, and escaping guard edge cases", {
+  enrich <- pkg_internal("connectivity_enrichment")
+  resid <- pkg_internal("compounds_residual")
+  agg_sub <- pkg_internal("aggregate_species_subset")
+  t_qid <- pkg_internal("taxon_name_to_qid")
+  sp_json <- pkg_internal("sparql_execute_json")
+
+  # NA and empty taxon / connectivity_layer are dropped before counting
+  fam_dirty <- data.frame(
+    taxon = c("F1", NA_character_, "", "F2"),
+    connectivity_layer = c("AAA", "AAA", "BBB", ""),
+    stringsAsFactors = FALSE
+  )
+  out_dirty <- data.frame(
+    taxon = c("O1", NA_character_, "O2"),
+    connectivity_layer = c("AAA", "CCC", NA_character_),
+    stringsAsFactors = FALSE
+  )
+  enr_clean <- enrich(fam_dirty, out_dirty)
+  expect_identical(enr_clean$connectivity_layer, "AAA")
+  expect_identical(enr_clean$a_taxa, 1L)
+  expect_identical(enr_clean$b_taxa, 1L)
+  expect_identical(enr_clean$c_taxa, 0L)
+  expect_identical(enr_clean$d_taxa, 0L)
+
+  # compounds_residual rejects mismatched lengths and excludes negative counts
+  expect_error(resid(c(1, 2), c(3)))
+  res_neg <- resid(c(-5, 1, 10, 100), c(2, 2, 10, 100))
+  expect_true(is.na(res_neg[1L]))
+  expect_true(all(is.finite(res_neg[2:4])))
+
+  # aggregate_species_subset drops table_ethnobotanical$taxon before OTT join
+  eth_cnt <- data.frame(
+    taxon = "QG1",
+    taxon_name = "Gen1",
+    taxon_id_ott = "1",
+    compounds_count = 1L,
+    species_count = 1L,
+    ethnobotanical_count = 1L,
+    stringsAsFactors = FALSE
+  )
+  spe_cpd <- data.frame(
+    taxon = "QS1",
+    generic_epithet = "Gen1",
+    taxon_id_ott = "11",
+    compound = "C1",
+    compound_inchikey = "IK1-A",
+    connectivity_layer = "IK1",
+    stringsAsFactors = FALSE
+  )
+  tbl_eth <- data.frame(
+    taxon = "Q_ALT",
+    taxon_id_ott = "11",
+    ethnobotanical = TRUE,
+    stringsAsFactors = FALSE
+  )
+  wd_tbl <- data.frame(
+    taxon = "QS1",
+    taxon_name = "Gen1 a",
+    stringsAsFactors = FALSE
+  )
+  sub_res <- agg_sub(eth_cnt, spe_cpd, tbl_eth, wd_tbl, 1L, 1L)
+  expect_false(any(c("taxon.x.1", "taxon.y.1") %in% names(sub_res$taxa_known)))
+  expect_identical(sub_res$taxa_known_sub$taxon, "QS1")
+
+  # taxon_name_to_qid escapes CR and LF characters
+  seen_q <- new.env(parent = emptyenv())
+  testthat::local_mocked_bindings(
+    query_wikidata_with_retry = function(endpoint, sparql_query) {
+      seen_q$sparql <- sparql_query
+      data.table::data.table(taxon = "http://www.wikidata.org/entity/Q42")
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  expect_identical(t_qid("Bad\"Name\\\r\nInject"), "Q42")
+  expect_true(grepl("Bad\\\\\"Name\\\\\\\\\\\\r\\\\nInject", seen_q$sparql))
+
+  # sparql_execute_json normalizes fractional seconds and +00:00 offsets
+  payload <- list(
+    head = list(vars = list("ts")),
+    results = list(
+      bindings = list(
+        list(
+          ts = list(
+            type = "literal",
+            datatype = "http://www.w3.org/2001/XMLSchema#dateTime",
+            value = "2026-05-01T12:34:56.789+00:00"
+          )
+        ),
+        list(
+          ts = list(
+            type = "literal",
+            datatype = "http://www.w3.org/2001/XMLSchema#dateTime",
+            value = "2026-05-02T01:02:03.4Z"
+          )
+        )
+      )
+    )
+  )
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+      )
+    },
+    .package = "curl"
+  )
+  dt_ts <- sp_json(
+    "https://example.org/sparql",
+    "SELECT ?ts",
+    "agent",
+    5L,
+    TRUE
+  )
+  expect_s3_class(dt_ts$ts, "POSIXct")
+  expect_false(anyNA(dt_ts$ts))
+  expect_identical(
+    format(dt_ts$ts, "%Y-%m-%dT%H:%M:%SZ", tz = "GMT"),
+    c("2026-05-01T12:34:56Z", "2026-05-02T01:02:03Z")
+  )
+})

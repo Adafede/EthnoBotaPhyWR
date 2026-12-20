@@ -195,6 +195,57 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     cnt_df$compounds_count[cnt_df$taxon_name == "GenAlpha"],
     2L
   )
+  # Genus multibar sums must match connectivity-deduplicated compounds_count
+  gen_mb <- readLines(
+    file.path(itol_dir, "Testaceae_full_genera_itol_compounds_multibar.txt")
+  )
+  alpha_mb <- gen_mb[startsWith(gen_mb, "GenAlpha\t")]
+  alpha_vals <- as.numeric(strsplit(alpha_mb, "\t")[[1L]][-1L])
+  expect_equal(sum(alpha_vals), 2)
+  # counts_sub.tsv orders by genus, -compounds_count, then taxon_name
+  sub_tsv <- data.table::fread(file.path(out_dir, "counts_sub.tsv"))
+  alpha_sub <- sub_tsv[startsWith(sub_tsv$taxon_name, "GenAlpha "), ]
+  expect_identical(
+    alpha_sub$taxon_name,
+    alpha_sub$taxon_name[order(
+      -alpha_sub$compounds_count,
+      alpha_sub$taxon_name
+    )]
+  )
+  # Explicit tie-break test on equal compounds_count in export_pipeline_tables()
+  tie_cls <- tempfile(fileext = ".tsv")
+  tie_cnt <- tempfile(fileext = ".tsv")
+  tie_out <- tempfile(fileext = ".tsv")
+  on.exit(unlink(c(tie_cls, tie_cnt, tie_out)), add = TRUE)
+  pkg_internal("export_pipeline_tables")(
+    taxa_wd = data.frame(
+      taxon = character(0),
+      taxon_rank = character(0),
+      stringsAsFactors = FALSE
+    ),
+    taxa_compounds = data.frame(
+      taxon = character(0),
+      compound_smiles_canonical = character(0),
+      stringsAsFactors = FALSE
+    ),
+    classes = data.frame(query = character(0), stringsAsFactors = FALSE),
+    taxa_ethno_counted = data.frame(
+      taxon_name = character(0),
+      stringsAsFactors = FALSE
+    ),
+    taxa_known_sub = data.frame(
+      taxon_name = c("GenA zeta", "GenA alpha", "GenA middle"),
+      compounds_count = c(2L, 2L, 2L),
+      stringsAsFactors = FALSE
+    ),
+    export_table_classified = tie_cls,
+    export_table_counts = tie_cnt,
+    export_table_counts_sub = tie_out
+  )
+  expect_identical(
+    data.table::fread(tie_out)$taxon_name,
+    c("GenA alpha", "GenA middle", "GenA zeta")
+  )
   # GenBeta had only blank/unclassified compound ("") -> diversity must be 0
   expect_equal(cnt_df$shannon_diversity[cnt_df$taxon_name == "GenBeta"], 0)
   expect_equal(cnt_df$hill_q1[cnt_df$taxon_name == "GenBeta"], 0)

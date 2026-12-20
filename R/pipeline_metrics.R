@@ -44,6 +44,17 @@ collapse_to_connectivity <- function(df) {
 #' `c_taxa`, `d_taxa`, `log2_or`, `p_val`, `q_val`.
 #' @noRd
 connectivity_enrichment <- function(family_pairs, outside_pairs) {
+  clean_pairs <- function(df) {
+    df |>
+      tidytable::filter(
+        !is.na(taxon) &
+          nzchar(trimws(as.character(taxon))) &
+          !is.na(connectivity_layer) &
+          nzchar(trimws(as.character(connectivity_layer)))
+      )
+  }
+  family_pairs <- clean_pairs(family_pairs)
+  outside_pairs <- clean_pairs(outside_pairs)
   n_fam_taxa <- length(unique(family_pairs$taxon))
   n_out_taxa <- length(unique(outside_pairs$taxon))
   fam <- family_pairs |>
@@ -121,8 +132,10 @@ exemplar_candidates <- function(spe_df, n) {
 #' @return Numeric vector of residuals (`log10` units).
 #' @noRd
 compounds_residual <- function(compounds_count, species_count) {
+  stopifnot(length(compounds_count) == length(species_count))
   out <- rep(NA_real_, length(compounds_count))
   fit_rows <- is.finite(compounds_count) &
+    compounds_count >= 0 &
     is.finite(species_count) &
     species_count > 0
   y <- log10(compounds_count[fit_rows] + 1)
@@ -137,10 +150,10 @@ compounds_residual <- function(compounds_count, species_count) {
 #' @noRd
 map_compounds_to_genera <- function(df, taxa_gen, taxa_spe, taxa_var) {
   df |>
-    tidytable::inner_join(taxa_gen) |>
+    tidytable::inner_join(taxa_gen, by = "taxon") |>
     tidytable::rename(generic_epithet = taxon_name) |>
-    tidytable::bind_rows(df |> tidytable::inner_join(taxa_spe)) |>
-    tidytable::bind_rows(df |> tidytable::inner_join(taxa_var))
+    tidytable::bind_rows(df |> tidytable::inner_join(taxa_spe, by = "taxon")) |>
+    tidytable::bind_rows(df |> tidytable::inner_join(taxa_var, by = "taxon"))
 }
 
 #' @noRd
@@ -171,13 +184,13 @@ aggregate_genus_counts <- function(
   table_ethnobotanical
 ) {
   taxa_gen_ott_cpd <- taxa_gen_ott |>
-    tidytable::left_join(taxa_compounds)
+    tidytable::left_join(taxa_compounds, by = "taxon")
 
   taxa_spe_ott_cpd <- taxa_spe_ott |>
-    tidytable::left_join(taxa_compounds)
+    tidytable::left_join(taxa_compounds, by = "taxon")
 
   taxa_var_ott_cpd <- taxa_var_ott |>
-    tidytable::inner_join(taxa_compounds)
+    tidytable::inner_join(taxa_compounds, by = "taxon")
 
   gen_base <- tidytable::distinct(
     taxa_gen_ott_cpd,
@@ -253,7 +266,7 @@ aggregate_genus_counts <- function(
     tidytable::rename(taxon_name = generic_epithet, ethnobotanical_count = n)
 
   taxa_ethno_counted <- taxa_counted |>
-    tidytable::left_join(taxa_ethno) |>
+    tidytable::left_join(taxa_ethno, by = "taxon_name") |>
     tidytable::mutate(
       ethnobotanical_count = tidytable::replace_na(ethnobotanical_count, 0L)
     )
@@ -292,7 +305,7 @@ aggregate_species_subset <- function(
     ) |>
     tidytable::left_join(
       table_ethnobotanical |>
-        tidytable::select(-tidytable::any_of("taxon_name")),
+        tidytable::select(-tidytable::any_of(c("taxon", "taxon_name"))),
       by = c("taxon_id_ott.y" = "taxon_id_ott")
     )
 

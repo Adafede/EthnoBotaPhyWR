@@ -608,3 +608,63 @@ test_that("sanitize_branch_lengths, felsenstein_asr, compute_blombergs_k, and co
   )
   expect_identical(hot_z$pval[3L], 1)
 })
+
+test_that("felsenstein_asr matches exact weighted Laplacian including unobserved internal clades", {
+  asr_fn <- pkg_internal("felsenstein_asr")
+
+  solve_bm_laplacian <- function(tr, tip_x, tip_w) {
+    n_t <- ape::Ntip(tr)
+    n_n <- ape::Nnode(tr)
+    total <- n_t + n_n
+    edges <- tr$edge
+    elen <- pmax(1e-4, as.numeric(tr$edge.length))
+    is_t <- edges[, 2L] <= n_t
+    elen[is_t] <- elen[is_t] / tip_w[edges[is_t, 2L]]
+    lap <- matrix(0, nrow = total, ncol = total)
+    for (k in seq_len(nrow(edges))) {
+      p <- edges[k, 1L]
+      c_node <- edges[k, 2L]
+      w <- 1 / elen[k]
+      lap[p, p] <- lap[p, p] + w
+      lap[c_node, c_node] <- lap[c_node, c_node] + w
+      lap[p, c_node] <- lap[p, c_node] - w
+      lap[c_node, p] <- lap[c_node, p] - w
+    }
+    obs <- which(is.finite(tip_x))
+    unobs_tips <- which(!is.finite(tip_x))
+    int_nodes <- seq.int(n_t + 1L, total)
+    unk <- c(unobs_tips, int_nodes)
+    mu <- rep(NA_real_, total)
+    mu[obs] <- tip_x[obs]
+    mu_unk <- as.numeric(solve(
+      lap[unk, unk, drop = FALSE],
+      -lap[unk, obs, drop = FALSE] %*% tip_x[obs]
+    ))
+    mu[int_nodes] <- mu_unk[seq.int(length(unobs_tips) + 1L, length(unk))]
+    mu
+  }
+
+  # Nested unobserved clade attached to an internal non-root node
+  tr_u1 <- ape::read.tree(
+    text = "(((A:1.2,B:0.8):0.5,((U1:1.0,U2:0.6):0.7,(U3:1.4,U4:0.9):0.3):0.4):0.9,(C:1.5,D:0.7):0.6);"
+  )
+  tx1 <- c(12, 3, NA_real_, NA_real_, NA_real_, NA_real_, 25, 1)
+  tw1 <- c(2, 1, 1, 1, 1, 1, 3, 1)
+  got1 <- asr_fn(tr_u1, tx1, tw1)
+  ref1 <- solve_bm_laplacian(tr_u1, tx1, tw1)
+  expect_true(all(is.finite(got1[seq.int(
+    ape::Ntip(tr_u1) + 1L,
+    ape::Ntip(tr_u1) + ape::Nnode(tr_u1)
+  )])))
+  expect_equal(got1, ref1, tolerance = 1e-10)
+
+  # Unobserved clade attached directly to root
+  tr_u2 <- ape::read.tree(
+    text = "((A:1,B:2):0.5,((U1:1,U2:1):0.7,(U3:2,U4:1):0.3):0.4);"
+  )
+  tx2 <- c(10, 4, NA_real_, NA_real_, NA_real_, NA_real_)
+  tw2 <- rep(1, 6L)
+  got2 <- asr_fn(tr_u2, tx2, tw2)
+  ref2 <- solve_bm_laplacian(tr_u2, tx2, tw2)
+  expect_equal(got2, ref2, tolerance = 1e-10)
+})

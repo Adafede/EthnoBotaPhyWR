@@ -148,12 +148,26 @@ compounds_residual <- function(compounds_count, species_count) {
 }
 
 #' @noRd
-map_compounds_to_genera <- function(df, taxa_gen, taxa_spe, taxa_var) {
-  df |>
+map_compounds_to_genera <- function(
+  df,
+  taxa_gen,
+  taxa_spe,
+  taxa_var,
+  taxa_subsp = NULL,
+  taxa_form = NULL
+) {
+  out <- df |>
     tidytable::inner_join(taxa_gen, by = "taxon") |>
-    tidytable::rename(generic_epithet = taxon_name) |>
-    tidytable::bind_rows(df |> tidytable::inner_join(taxa_spe, by = "taxon")) |>
-    tidytable::bind_rows(df |> tidytable::inner_join(taxa_var, by = "taxon"))
+    tidytable::rename(generic_epithet = taxon_name)
+  for (sub_tbl in list(taxa_spe, taxa_var, taxa_subsp, taxa_form)) {
+    if (!is.null(sub_tbl) && nrow(sub_tbl) > 0L) {
+      out <- tidytable::bind_rows(
+        out,
+        df |> tidytable::inner_join(sub_tbl, by = "taxon")
+      )
+    }
+  }
+  out
 }
 
 #' @noRd
@@ -388,7 +402,9 @@ summarize_family_enrichment <- function(
   taxa_spe,
   taxa_var,
   taxon_name,
-  n_multiple_genera
+  n_multiple_genera,
+  taxa_subsp = NULL,
+  taxa_form = NULL
 ) {
   n_connectivities <- taxa_compounds |>
     tidytable::distinct(connectivity_layer) |>
@@ -426,7 +442,9 @@ summarize_family_enrichment <- function(
     taxa_compounds_specific,
     taxa_gen,
     taxa_spe,
-    taxa_var
+    taxa_var,
+    taxa_subsp = taxa_subsp,
+    taxa_form = taxa_form
   ) |>
     tidytable::distinct(connectivity_layer, generic_epithet) |>
     tidytable::group_by(connectivity_layer) |>
@@ -462,7 +480,9 @@ summarize_family_enrichment <- function(
     taxa_compounds,
     taxa_gen,
     taxa_spe,
-    taxa_var
+    taxa_var,
+    taxa_subsp = taxa_subsp,
+    taxa_form = taxa_form
   ) |>
     tidytable::summarize(
       n_genera = tidytable::n_distinct(generic_epithet),

@@ -721,3 +721,140 @@ test_that("connectivity_enrichment, compounds_residual, aggregate_species_subset
     c("2026-05-01T12:34:56Z", "2026-05-02T01:02:03Z")
   )
 })
+
+test_that("map_compounds_to_genera covers subspecies (Q68947) and form (Q279749) ranks", {
+  ext_sub <- pkg_internal("extract_subrank")
+  map_fn <- pkg_internal("map_compounds_to_genera")
+  sum_enr <- pkg_internal("summarize_family_enrichment")
+
+  wd_all <- data.frame(
+    taxon = c("G1", "S1", "V1", "SS1", "F1"),
+    taxon_name = c(
+      "GenOne",
+      "GenOne alpha",
+      "GenOne alpha var. beta",
+      "GenOne alpha subsp. gamma",
+      "GenOne alpha f. delta"
+    ),
+    taxon_rank = c("Q34740", "Q7432", "Q767728", "Q68947", "Q279749"),
+    stringsAsFactors = FALSE
+  )
+  t_gen <- wd_all[wd_all$taxon_rank == "Q34740", c("taxon", "taxon_name")]
+  t_spe <- ext_sub(wd_all, "Q7432")
+  t_var <- ext_sub(wd_all, "Q767728")
+  t_subsp <- ext_sub(wd_all, "Q68947")
+  t_form <- ext_sub(wd_all, "Q279749")
+
+  cpd <- data.frame(
+    taxon = c("G1", "S1", "V1", "SS1", "F1"),
+    connectivity_layer = c("IK_G", "IK_S", "IK_V", "IK_SS", "IK_F"),
+    stringsAsFactors = FALSE
+  )
+  mapped <- map_fn(cpd, t_gen, t_spe, t_var, t_subsp, t_form)
+  expect_setequal(
+    mapped$connectivity_layer,
+    c("IK_G", "IK_S", "IK_V", "IK_SS", "IK_F")
+  )
+  expect_identical(unique(mapped$generic_epithet), "GenOne")
+
+  lotus <- data.frame(
+    taxon = paste0("OUT", 1:5),
+    connectivity_layer = paste0("IK_OUT", 1:5),
+    stringsAsFactors = FALSE
+  )
+  enr <- sum_enr(
+    taxa_compounds = cpd,
+    lotus_compounds = lotus,
+    taxa_gen = t_gen,
+    taxa_spe = t_spe,
+    taxa_var = t_var,
+    taxon_name = "TestFam",
+    n_multiple_genera = 2L,
+    taxa_subsp = t_subsp,
+    taxa_form = t_form
+  )
+  expect_identical(sum(enr$specific_genus$n == 1L), 5L)
+  expect_setequal(
+    enr$enrichment$connectivity_layer,
+    c("IK_G", "IK_S", "IK_V", "IK_SS", "IK_F")
+  )
+})
+
+test_that("log_genus_summary_and_fisher logs both all-genera and non-empty Fisher tests", {
+  log_fisher <- pkg_internal("log_genus_summary_and_fisher")
+  df_cnt <- data.frame(
+    taxon_name = paste0("G", seq_len(20L)),
+    taxon = paste0("Q", seq_len(20L)),
+    taxon_id_ott = as.character(seq_len(20L)),
+    species_count = c(rep(0L, 8L), rep(3L, 12L)),
+    ethnobotanical_count = c(
+      rep(0L, 8L),
+      1L,
+      1L,
+      1L,
+      1L,
+      1L,
+      0L,
+      0L,
+      0L,
+      0L,
+      0L,
+      0L,
+      1L
+    ),
+    compounds_count = c(
+      rep(0L, 8L),
+      1L,
+      1L,
+      1L,
+      1L,
+      0L,
+      1L,
+      0L,
+      0L,
+      0L,
+      0L,
+      0L,
+      0L
+    ),
+    stringsAsFactors = FALSE
+  )
+  log_path <- tempfile(fileext = ".txt")
+  on.exit(unlink(log_path), add = TRUE)
+  prev <- logger::log_appender()
+  on.exit(
+    logger::log_appender(
+      if (is.function(prev)) {
+        prev
+      } else {
+        get(
+          as.character(prev),
+          mode = "function",
+          envir = asNamespace("logger")
+        )
+      }
+    ),
+    add = TRUE
+  )
+  logger::log_appender(logger::appender_file(log_path))
+
+  ft_out <- log_fisher(df_cnt, "TestFam")
+  lines <- readLines(log_path)
+  expect_identical(sum(grepl("Fisher's exact test", lines, fixed = TRUE)), 2L)
+  expect_true(any(grepl("all OTT-mapped genera \\(n = 20\\)", lines)))
+  expect_true(any(grepl(
+    "non-empty genera \\(species_count > 0\\) \\(n = 12\\)",
+    lines
+  )))
+  expect_gt(unname(ft_out$all$estimate), unname(ft_out$nonempty$estimate))
+  expect_equal(
+    unname(ft_out$nonempty$estimate),
+    unname(
+      stats::fisher.test(table(
+        df_cnt$ethnobotanical_count[df_cnt$species_count > 0] >= 1L,
+        df_cnt$compounds_count[df_cnt$species_count > 0] >= 1L
+      ))$estimate
+    ),
+    tolerance = 1e-12
+  )
+})

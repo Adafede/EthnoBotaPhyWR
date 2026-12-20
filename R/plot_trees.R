@@ -57,7 +57,9 @@ build_tree_bars_plot <- function(
     tree,
     layout = "rectangular",
     linewidth = 0.45,
-    mapping = ggplot2::aes(color = log10(ethnobotanical_species_average))
+    mapping = ggplot2::aes(
+      color = log1p(ethnobotanical_species_average) / log(10)
+    )
   ) |>
     ggtree::`%<+%`(tr_data) +
     scale_ethno_color() +
@@ -397,7 +399,9 @@ build_circular_si_plot <- function(
       open.angle = 12,
       root.position = 8,
       linewidth = 0.25,
-      mapping = ggplot2::aes(color = log10(ethnobotanical_species_average))
+      mapping = ggplot2::aes(
+        color = log1p(ethnobotanical_species_average) / log(10)
+      )
     ) |>
       ggtree::`%<+%`(tr_data)
   ) +
@@ -575,7 +579,7 @@ build_orphan_taxa_plot <- function(
         size = tip_size,
         color = ifelse(
           ethnobotanical_count > 0,
-          log10(ethnobotanical_count),
+          log1p(ethnobotanical_count) / log(10),
           NA_real_
         )
       ),
@@ -601,7 +605,7 @@ build_orphan_taxa_plot <- function(
         label = plot_label,
         color = ifelse(
           ethnobotanical_count > 0,
-          log10(ethnobotanical_count),
+          log1p(ethnobotanical_count) / log(10),
           NA_real_
         )
       ),

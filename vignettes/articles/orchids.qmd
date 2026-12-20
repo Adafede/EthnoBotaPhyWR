@@ -43,7 +43,7 @@ opengraph:
     src: https://github.com/adafede/EthnoBotaPhyWR/blob/main/man/figures/logo.svg
     alt: EthnoBotaPhyWR logo
 vignette: >
-  %\VignetteIndexEntry{1 Basics}
+  %\VignetteIndexEntry{Orchids}
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 ---

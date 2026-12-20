@@ -10,9 +10,6 @@
 #' (`hot_node_pval`, `hot_node_qval`, `is_hot_node`), and Blomberg's K
 #' phylogenetic signal (`attr(result, "phylo_signal")`).
 #'
-#' @include normalize_ott_ids.R
-#' @include phylo_comparative.R
-#'
 #' @param tree A `phylo` object (from the `ape` package).
 #' @param df A `data.frame` containing at least a `taxon_name` column and a
 #' column for the variable of interest.
@@ -67,10 +64,7 @@
 #' - Data: `http://edamontology.org/data_0872` (Phylogenetic tree),
 #'   `http://edamontology.org/data_3272` (Species tree)
 #'
-#' @keywords internal
-#'
-#' @examples
-#' NULL
+#' @noRd
 calculate_branches_values <- function(
   tree,
   df,

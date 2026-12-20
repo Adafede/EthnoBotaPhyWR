@@ -1,12 +1,4 @@
 #' @noRd
-is_nonempty_scalar_char <- function(val) {
-  is.character(val) &&
-    length(val) == 1L &&
-    !is.na(val) &&
-    nzchar(val)
-}
-
-#' @noRd
 validate_pipeline_args <- function(
   taxon_name,
   n_multiple_genera,

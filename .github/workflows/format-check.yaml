@@ -5,7 +5,7 @@ on:
     branches: [main, master]
   pull_request:
 
-name: format-check.yaml
+name: format-check
 
 permissions: read-all
 
@@ -25,16 +25,13 @@ jobs:
         run: air format . --check
 
       - name: Install jarl
-        run: |
-          curl -LsSf https://github.com/etiennebacher/jarl/releases/latest/download/jarl-installer.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        uses: etiennebacher/setup-jarl@eabf7e572f2991d165059007531b9bbe2987e39c # v0.1.1
 
       - name: Lint (jarl)
         run: jarl check .
 
       - name: Set up tombi
-        uses: tombi-toml/setup-tombi@v1
+        uses: tombi-toml/setup-tombi@9079b009e85fa0167f75ee1cdcae0bd5f581e506 # v1.12.1
 
       - name: Lint (tombi)
         run: tombi lint .

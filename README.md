@@ -8,7 +8,7 @@
 experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![R-CMD-check](https://github.com/adafede/EthnoBotaPhyWR/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/adafede/EthnoBotaPhyWR/actions/workflows/R-CMD-check.yaml)
 [![r-universe
-badge](https://adafede.r-universe.dev/EthnoBotaPhyWR/badges/version.png)](https://adafede.r-universe.dev/EthnoBotaPhyWR)
+badge](https://adafede.r-universe.dev/EthnoBotaPhyWR/badges/version)](https://adafede.r-universe.dev/EthnoBotaPhyWR)
 <!-- badges: end -->
 
 **EthnoBotaPhyWR** combines ethnobotanical use records and phytochemical
@@ -153,7 +153,7 @@ result <- ethnobotafever_tree(
   | base           | 4.6.2      | R Core Team (2026)                                                          |
   | BiocManager    | 1.30.27    | Morgan and Ramos (2025)                                                     |
   | BiocVersion    | 3.23.1     | Morgan (2025)                                                               |
-  | curl           | 8.1.0      | Ooms (2026)                                                                 |
+  | curl           | 8.3.0      | Ooms (2026)                                                                 |
   | data.table     | 1.18.6.1   | Barrett et al. (2026)                                                       |
   | EthnoBotaPhyWR | 0.0.0.9001 | Rutz (2026)                                                                 |
   | ggiraph        | 0.9.6      | Gohel and Skintzos (2026)                                                   |
@@ -167,7 +167,7 @@ result <- ethnobotafever_tree(
   | rmarkdown      | 2.32       | Xie et al. (2018); Xie et al. (2020); Allaire et al. (2026)                 |
   | rotl           | 3.1.1      | Michonneau et al. (2016); OpenTreeOfLife et al. (2019)                      |
   | spelling       | 2.3.2      | Ooms and Hester (2025)                                                      |
-  | svglite        | 2.2.2      | Wickham et al. (2025)                                                       |
+  | svglite        | 2.3.0      | Wickham et al. (2026)                                                       |
   | testthat       | 3.3.2      | Wickham (2011)                                                              |
   | tidytable      | 0.11.2     | Fairbanks (2024)                                                            |
   | tidyverse      | 2.0.0      | Wickham et al. (2019)                                                       |
@@ -331,7 +331,7 @@ Software* 4 (43): 1686. <https://doi.org/10.21105/joss.01686>.
 <div id="ref-svglite" class="csl-entry">
 
 Wickham, Hadley, Lionel Henry, Thomas Lin Pedersen, T Jake Luciani,
-Matthieu Decorde, and Vaudor Lise. 2025.
+Matthieu Decorde, and Vaudor Lise. 2026.
 *<span class="nocase">svglite</span>: An “SVG” Graphics Device*.
 <https://doi.org/10.32614/CRAN.package.svglite>.
 

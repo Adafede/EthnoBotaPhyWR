@@ -31,6 +31,7 @@ preferred-citation:
   year: '2026'
   notes: R package, version 0.0.0.9001
   url: https://adafede.github.io/EthnoBotaPhyWR/
+repository: https://bioconductor.org/
 repository-code: https://github.com/adafede/EthnoBotaPhyWR
 url: https://adafede.github.io/EthnoBotaPhyWR/
 contact:
@@ -201,7 +202,7 @@ references:
     orcid: https://orcid.org/0000-0002-4035-0289
   year: '2026'
   doi: 10.32614/CRAN.package.curl
-  version: '>= 5.0.0'
+  version: '>= 8.3.0'
 - type: software
   title: 'data.table: Extension of `data.frame`'
   notes: Imports
@@ -238,7 +239,7 @@ references:
     orcid: https://orcid.org/0000-0002-0172-3812
   year: '2026'
   doi: 10.32614/CRAN.package.data.table
-  version: '>= 1.15.0'
+  version: '>= 1.18.6.1'
 - type: software
   title: 'ggplot2: Create Elegant Data Visualisations Using the Grammar of Graphics'
   notes: Imports
@@ -278,7 +279,7 @@ references:
     orcid: https://orcid.org/0000-0002-9335-7468
   year: '2026'
   doi: 10.32614/CRAN.package.ggplot2
-  version: '>= 4.0.3'
+  version: '>= 4.0.5'
 - type: software
   title: 'ggtree: an R package for visualization of tree and annotation data'
   notes: Imports
@@ -358,7 +359,7 @@ references:
     orcid: https://orcid.org/0000-0003-4757-117X
   year: '2026'
   doi: 10.32614/CRAN.package.logger
-  version: '>= 0.4.2'
+  version: '>= 0.4.3'
 - type: software
   title: 'rotl: Interface to the ''Open Tree of Life'' API'
   notes: Imports
@@ -427,7 +428,7 @@ references:
     orcid: https://orcid.org/0000-0002-4035-0289
   year: '2026'
   doi: 10.32614/CRAN.package.gdtools
-  version: '>= 0.5.2'
+  version: '>= 0.6.0'
 - type: software
   title: 'ggiraph: Make ''ggplot2'' Graphics Interactive'
   notes: Suggests
@@ -501,7 +502,7 @@ references:
     given-names: Olivier
   year: '2026'
   doi: 10.32614/CRAN.package.gt
-  version: '>= 1.3.0'
+  version: '>= 1.4.0'
 - type: software
   title: 'htmlwidgets: HTML Widgets for R'
   notes: Suggests
@@ -594,9 +595,9 @@ references:
   - family-names: Lise
     given-names: Vaudor
     email: lise.vaudor@ens-lyon.fr
-  year: '2025'
+  year: '2026'
   doi: 10.32614/CRAN.package.svglite
-  version: '>= 2.2.2'
+  version: '>= 2.3.0'
 - type: software
   title: 'systemfonts: System Native Font Finding'
   notes: Suggests
@@ -615,7 +616,7 @@ references:
     given-names: Devon
   year: '2026'
   doi: 10.32614/CRAN.package.systemfonts
-  version: '>= 1.3.2'
+  version: '>= 1.3.6'
 - type: software
   title: 'testthat: Unit Testing for R'
   notes: Suggests
@@ -627,4 +628,4 @@ references:
     email: hadley@posit.co
   year: '2026'
   doi: 10.32614/CRAN.package.testthat
-  version: '>= 3.0.0'
+  version: '>= 3.3.2'

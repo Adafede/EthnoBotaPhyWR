@@ -104,18 +104,36 @@ test_that("CITATION is valid and human docs are clean", {
 
   pkg_root <- testthat::test_path("../..")
   if (file.exists(file.path(pkg_root, "DESCRIPTION"))) {
-    for (rel in c(
+    rel_files <- c(
+      "README.qmd",
       "README.md",
       "CONTRIBUTING.md",
       "NEWS.md",
       "DESCRIPTION",
-      "inst/CITATION"
-    )) {
+      "inst/CITATION",
+      file.path(
+        "vignettes",
+        list.files(
+          file.path(pkg_root, "vignettes"),
+          pattern = "\\.qmd$",
+          recursive = TRUE
+        )
+      ),
+      file.path(
+        "R",
+        list.files(file.path(pkg_root, "R"), pattern = "\\.[rR]$")
+      ),
+      file.path(
+        "man",
+        list.files(file.path(pkg_root, "man"), pattern = "\\.Rd$")
+      )
+    )
+    for (rel in rel_files) {
       p <- file.path(pkg_root, rel)
       if (file.exists(p)) {
         txt <- readLines(p, warn = FALSE)
         expect_false(
-          any(grepl("zenodo\\.TODO|AGENTS\\.md|\\.agents", txt)),
+          any(grepl("zenodo\\.TODO|AGENTS\\.md|\\.agents|\\.agent-work", txt)),
           info = rel
         )
       }

@@ -439,7 +439,6 @@ test_that("clade label, axis geometry, legend spec, and static plot helpers cove
     tr_data,
     lay_static,
     df_cls,
-    max_display_compounds = 3,
     genus = TRUE,
     use_ggiraph = FALSE,
     base_tree_theme = theme_fn()
@@ -448,7 +447,6 @@ test_that("clade label, axis geometry, legend spec, and static plot helpers cove
     tr_static,
     tr_data,
     df_cls,
-    max_display_compounds = 3,
     use_ggiraph = FALSE,
     base_tree_theme = theme_fn()
   )
@@ -608,10 +606,10 @@ test_that("additional plot_trees data, theme, export, and circular label-size br
     list(tree = tr_c, td = td, dc = dc)
   }
   c260 <- make_circ_inputs(260L)
-  p260 <- circ_fn(c260$tree, c260$td, c260$dc, 1, FALSE, theme_fn())
+  p260 <- circ_fn(c260$tree, c260$td, c260$dc, FALSE, theme_fn())
   expect_s3_class(p260, "gg")
   c610 <- make_circ_inputs(610L)
-  p610 <- circ_fn(c610$tree, c610$td, c610$dc, 1, FALSE, theme_fn())
+  p610 <- circ_fn(c610$tree, c610$td, c610$dc, FALSE, theme_fn())
   expect_s3_class(p610, "gg")
 })
 
@@ -682,7 +680,6 @@ test_that("rescale_fruit_for_tree, compute_compound_ticks, iTOL zero-species, an
     tr_data,
     lay_fn(tr),
     df_cls,
-    max_display_compounds = 500,
     genus = TRUE,
     use_ggiraph = FALSE,
     base_tree_theme = theme_fn()

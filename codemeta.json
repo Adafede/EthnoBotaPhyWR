@@ -358,7 +358,7 @@
     }
   ],
   "releaseNotes": "https://github.com/adafede/EthnoBotaPhyWR/blob/main/NEWS.md",
-  "readme": "https://github.com/Adafede/EthnoBotaPhyWR/blob/main/README.md",
+  "readme": "https://github.com/adafede/EthnoBotaPhyWR/blob/main/README.md",
   "contIntegration": "https://github.com/adafede/EthnoBotaPhyWR/actions/workflows/R-CMD-check.yaml",
   "developmentStatus": "https://lifecycle.r-lib.org/articles/stages.html#experimental"
 }

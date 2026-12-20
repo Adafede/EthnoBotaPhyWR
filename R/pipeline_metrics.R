@@ -421,13 +421,11 @@ summarize_family_enrichment <- function(
     taxon_name,
     " ..."
   )
+  lotus_outside <- lotus_compounds |>
+    tidytable::anti_join(taxa_compounds, by = c("taxon" = "taxon"))
   taxa_compounds_specific <- taxa_compounds |>
     tidytable::anti_join(
-      lotus_compounds |>
-        tidytable::anti_join(
-          taxa_compounds,
-          by = c("taxon" = "taxon")
-        ),
+      lotus_outside,
       by = c("connectivity_layer" = "connectivity_layer")
     )
   logger::log_info(
@@ -474,8 +472,6 @@ summarize_family_enrichment <- function(
     paste0(widespread_connectivities, collapse = ", ")
   )
 
-  lotus_outside <- lotus_compounds |>
-    tidytable::anti_join(taxa_compounds, by = c("taxon" = "taxon"))
   conn_genera <- map_compounds_to_genera(
     taxa_compounds,
     taxa_gen,

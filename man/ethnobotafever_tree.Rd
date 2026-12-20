@@ -145,5 +145,28 @@ clade enrichment (\code{is_hot_node}).
 }
 
 \examples{
-NULL
+\dontrun{
+out_dir <- tempdir()
+ethnobotafever_tree(
+  taxon_name = "Orchidaceae",
+  n_multiple_genera = 10L,
+  n_ethnobotanical_count_min = 10L,
+  n_compounds_count_min = 50L,
+  example_family_names = stats::setNames(
+    c("Poaceae", "Fabaceae"),
+    c("Poaceae", "Fabaceae")
+  ),
+  path_molecules = EthnoBotaPhyWR::orchids_compounds,
+  path_classes = EthnoBotaPhyWR::orchids_compound_classes,
+  path_ethnobotanical = EthnoBotaPhyWR::orchids_ethnobotanical,
+  export_tree_full = file.path(out_dir, "tree_full.svg"),
+  export_tree_phyto = file.path(out_dir, "tree_phyto.svg"),
+  export_tree_phyto_sub = file.path(out_dir, "tree_phyto_sub.svg"),
+  export_table_classified = file.path(out_dir, "classified.tsv"),
+  export_table_counts = file.path(out_dir, "counts.tsv"),
+  export_table_counts_sub = file.path(out_dir, "counts_sub.tsv"),
+  local_cache = out_dir,
+  log_dir = out_dir
+)
+}
 }

@@ -104,7 +104,6 @@ example_family_names <- c(
   "Poaceae" = "Poaceae",
   "Fabaceae" = "Fabaceae",
   "Asteraceae" = "Asteraceae",
-  "Orchidaceae" = "Orchidaceae",
   "Rosaceae" = "Rosaceae",
   "Solanaceae" = "Solanaceae"
 )
@@ -123,25 +122,12 @@ n_compounds_count_min <- 50L
 #| message: false
 #| warning: false
 
-## File paths
-pkg_root <- tryCatch(
-  {
-    p <- "."
-    for (i in seq_len(10L)) {
-      has_desc <- file.exists(file.path(p, "DESCRIPTION"))
-      has_raw <- dir.exists(file.path(p, "data-raw"))
-      if (has_desc && has_raw) {
-        break
-      }
-      p <- file.path(p, "..")
-    }
-    normalizePath(p)
-  },
-  error = function(e) normalizePath(".")
-)
-cache_dir <- file.path(pkg_root, "data")
-log_dir <- file.path(pkg_root, "data-raw")
-figures_dir <- file.path(pkg_root, "man", "figures")
+## File paths (write outputs into a temporary directory during article rendering)
+out_dir <- tempfile("ethnobotaphywr_article_")
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+cache_dir <- file.path(out_dir, "cache")
+log_dir <- out_dir
+figures_dir <- file.path(out_dir, "figures")
 dir.create(figures_dir, recursive = TRUE, showWarnings = FALSE)
 
 path_molecules <- EthnoBotaPhyWR::orchids_compounds
@@ -152,22 +138,11 @@ export_tree_full <- file.path(figures_dir, "tree_orchids_full.svg")
 export_tree_phyto <- file.path(figures_dir, "tree_orchids_phyto.svg")
 export_tree_phyto_sub <- file.path(figures_dir, "tree_orchids_phyto_sub.svg")
 export_table_classified <- file.path(
-  pkg_root,
-  "data-raw",
+  out_dir,
   "orchids_table_unique_connectivity_classified.tsv"
 )
-export_table_counts <- file.path(
-  pkg_root,
-  "data-raw",
-  "orchids_table_counts.tsv"
-)
-export_table_counts_sub <- file.path(
-  pkg_root,
-  "data-raw",
-  "orchids_table_counts_sub.tsv"
-)
-
-dir.create(log_dir, recursive = TRUE, showWarnings = FALSE)
+export_table_counts <- file.path(out_dir, "orchids_table_counts.tsv")
+export_table_counts_sub <- file.path(out_dir, "orchids_table_counts_sub.tsv")
 ```
 
 Adjust these parameters as needed before running the pipeline:
@@ -252,8 +227,8 @@ with a live taxon search bar, hover tooltips, and pan/zoom):
 
 - **Clade-collapsed rectangular genus overview** (@fig-1): displays all active
   genera individually (`●`, italic labels) while collapsing purely unstudied
-  clades and polytomies into summary rows (`▲`, upright labels showing
-  `(+N genera)`), preserving exact tip-weighted branch averages.
+  clades and polytomies into summary rows (`▲`, upright labels showing `(+N)`),
+  preserving exact tip-weighted branch averages.
 - **Uncollapsed circular (`fan`) supplementary genus overview**
   (`tree_orchids_full_circular_si.{svg,pdf,html}`, @fig-1b): displays all 847
   placed genera without collapsing for supplementary materials.
@@ -268,9 +243,10 @@ In all trees:
 - **Phylogenetic ancestral state reconstruction & hot clades**: internal
   branches are colored using Felsenstein pruning ML ancestral state
   reconstruction on Grafen-calibrated branch lengths (`method = "phylo"`), and
-  clades significantly enriched in ethnobotanical uses (species-weighted
-  hypergeometric test, Benjamini-Hochberg $\text{FDR } q < 0.05$) are marked
-  with red diamonds (`♦`).
+  On the rectangular trees, clades significantly enriched in ethnobotanical uses
+  (species-weighted hypergeometric test, Benjamini-Hochberg
+  $\text{FDR } q < 0.05$) are marked with red diamonds (`♦`); the circular
+  supplementary tree displays branch and tip summaries without diamonds.
 - **Compound bar scale & counts**: total bar length scales with
   $\log(1 + \text{compounds})$ (with a reference log-scale axis at the top of
   the bar column and the exact integer compound count printed at the right tip
@@ -278,7 +254,7 @@ In all trees:
   superclass proportions, and tip circle areas scale with $\log_{10}$ species
   richness.
 - **Hierarchical 6-column legend**: each row corresponds to one NPClassifier
-  chemical pathway (`[Pathway]` in column 1 followed by its 5 `microshades`
+  chemical pathway (`PATHWAY :` in column 1 followed by its 5 `microshades`
   subclasses ordered from darkest to lightest across columns 2--6).
 
 ![Clade-collapsed genus overview tree](../../man/figures/tree_orchids_full.svg){#fig-1 width=100%}

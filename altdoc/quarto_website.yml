@@ -55,6 +55,18 @@ website:
        contents:
          - text: ethnobotafever_tree
            file: man/ethnobotafever_tree.qmd
+     - section: Datasets
+       contents:
+         - text: orchids_compounds
+           file: man/orchids_compounds.qmd
+         - text: orchids_compound_classes
+           file: man/orchids_compound_classes.qmd
+         - text: orchids_ethnobotanical
+           file: man/orchids_ethnobotanical.qmd
+         - text: trees_cbf1dc616d74ddce64fe477ad5643eb8
+           file: man/trees_cbf1dc616d74ddce64fe477ad5643eb8.qmd
+         - text: trees_ea286a4c532492ec3f77674a13985b38
+           file: man/trees_ea286a4c532492ec3f77674a13985b38.qmd
 format:
   html:
     grid:

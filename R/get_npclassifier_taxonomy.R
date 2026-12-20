@@ -22,7 +22,7 @@
 #' - Operation: `http://edamontology.org/operation_2990` (Classification)
 #' - Format: `http://edamontology.org/format_1196` (SMILES)
 #'
-#' @keywords internal
+#' @noRd
 #'
 #' @examples
 #' # get_npclassifier_taxonomy(c("CCO", "CCN"))

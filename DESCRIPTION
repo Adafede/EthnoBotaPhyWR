@@ -47,31 +47,6 @@ Suggests:
     systemfonts (>= 1.3.6),
     testthat (>= 3.3.2)
 ByteCompile: TRUE
-Collate:
-    'EthnoBotaPhyWR-package.R'
-    'phylo_comparative.R'
-    'normalize_ott_ids.R'
-    'calculate_branches_values.R'
-    'cascade_colors.R'
-    'cascade_prepare_hierarchy.R'
-    'cascade_prepare_plot.R'
-    'cascade_query_wikidata.R'
-    'cascade_taxon_name_to_qid.R'
-    'data.R'
-    'plot_trees_export.R'
-    'plot_trees_data.R'
-    'plot_trees_theme.R'
-    'plot_trees.R'
-    'pipeline_metrics.R'
-    'pipeline_inputs.R'
-    'pipeline_exports.R'
-    'get_trees_cache.R'
-    'get_trees.R'
-    'get_results_wd.R'
-    'get_npclassifier_taxonomy.R'
-    'ethnobotafever_tree.R'
-    'globals.R'
-    'utils_coercion.R'
 Config/roxygen2/markdown: TRUE
 Config/roxygen2/version: 8.1.1
 Config/testthat/edition: 3

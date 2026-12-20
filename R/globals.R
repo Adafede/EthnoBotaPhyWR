@@ -1,6 +1,5 @@
 ## Non-standard evaluation column names used by tidytable and ggplot2
 
-#' @keywords internal
 utils::globalVariables(c(
   ".",
   ":=",
@@ -16,7 +15,6 @@ utils::globalVariables(c(
   "best_candidate_2",
   "best_candidate_3",
   "c_taxa",
-  "cl",
   "cl_id",
   "cl_label",
   "cls_key",
@@ -56,11 +54,9 @@ utils::globalVariables(c(
   "pathway",
   "phylo_asr",
   "plot_label",
-  "pw",
   "q_val",
   "query",
   "rnk",
-  "sc",
   "sc_id",
   "sc_label",
   "shannon_diversity",

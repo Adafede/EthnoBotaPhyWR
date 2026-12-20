@@ -329,8 +329,6 @@ resolve_otl_subtree <- function(
 #' via exemplar species OTT IDs when available and matching returned Newick tips
 #' by their exact `_ott<ID>` suffix.
 #'
-#' @include normalize_ott_ids.R
-#'
 #' @param ott_ids Integer vector. OTT IDs to include in the tree.
 #' @param df_counted Data.frame. Data frame containing at least `taxon_id_ott`,
 #' `compounds_count`, and `ethnobotanical_count` columns, and optionally
@@ -349,7 +347,7 @@ resolve_otl_subtree <- function(
 #'   (Phylogenetic analysis)
 #' - Data: `http://edamontology.org/data_0872` (Phylogenetic tree)
 #'
-#' @keywords internal
+#' @noRd
 get_trees <- function(ott_ids, df_counted, taxon_name) {
   if (!(is.numeric(ott_ids) || is.character(ott_ids))) {
     stop("ott_ids must be numeric or character (integer vector of OTT IDs)")
@@ -357,12 +355,7 @@ get_trees <- function(ott_ids, df_counted, taxon_name) {
   if (!is.data.frame(df_counted)) {
     stop("df_counted must be a data.frame")
   }
-  if (
-    !is.character(taxon_name) ||
-      length(taxon_name) != 1L ||
-      is.na(taxon_name) ||
-      !nzchar(taxon_name)
-  ) {
+  if (!is_nonempty_scalar_char(taxon_name)) {
     stop("taxon_name must be a single non-empty character string")
   }
   required_cols <- c("taxon_id_ott", "compounds_count", "ethnobotanical_count")

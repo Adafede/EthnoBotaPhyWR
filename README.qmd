@@ -1,6 +1,7 @@
 ---
 format:
-  gfm: default
+  gfm:
+    default-image-extension: ""
 bibliography: grateful-refs.bib
 ---
 

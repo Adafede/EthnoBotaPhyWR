@@ -6,8 +6,7 @@
 lazy-loaded *Orchidaceae* datasets:
 
 1. **Query, Coercion & ID Resolution** (`utils_coercion.R`,
-   `cascade_query_wikidata.R`, `cascade_taxon_name_to_qid.R`,
-   `get_results_wd.R`, `normalize_ott_ids.R`):
+   `cascade_query_wikidata.R`, `get_results_wd.R`):
    - QLever SPARQL queries retrieve family subtaxa, Open Tree of Life (OTT) IDs,
      Wikidata compounds (`compound_smiles_canonical`, `compound_inchikey`,
      `connectivity_layer`), ethnobotanical use claims, and LOTUS background
@@ -63,7 +62,7 @@ lazy-loaded *Orchidaceae* datasets:
      tick/grid/label coordinates via `compute_bar_axis_geometry()`
      (`plot_trees_data.R`).
 
-## Nine Verified Pitfalls
+## Ten Verified Pitfalls
 
 1. **`tidytable::distinct()` uses `tidyselect`**: Never call helper transforms
    such as `blank_to_na(pathway)` inside `tidytable::distinct(...)`. Rename

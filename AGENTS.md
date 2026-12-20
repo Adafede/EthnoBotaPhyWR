@@ -13,6 +13,8 @@ committing:
 ```bash
 air format . --check
 jarl check .
+tombi lint .
+panache format --check . && panache lint .
 Rscript -e "stopifnot(length(lintr::lint_package()) == 0L)"
 Rscript -e "testthat::test_local(filter = 'calculate-branches-values')"
 Rscript -e "testthat::test_local()"
@@ -30,20 +32,22 @@ R CMD check --no-manual --as-cran EthnoBotaPhyWR_*.tar.gz
 
 ## Repo Map
 
-- `R/` --- Package source; `NAMESPACE` exports **only** `ethnobotafever_tree()`
-  (`ethnobotafever_tree.R`) plus lazy datasets (`data.R`). All other helpers
-  (`utils_coercion.R`, `normalize_ott_ids.R`, `phylo_comparative.R`,
-  `calculate_branches_values.R`, `get_trees.R`, `get_trees_cache.R`,
-  `get_results_wd.R`, `get_npclassifier_taxonomy.R`, `pipeline_inputs.R`,
-  `pipeline_metrics.R`, `pipeline_exports.R`, `plot_trees.R`,
-  `plot_trees_theme.R`, `plot_trees_data.R`, `plot_trees_export.R`,
-  `cascade_*.R`) carry `@keywords internal` or `@noRd`.
+- `R/` --- 21 active source files; `NAMESPACE` exports **only**
+  `ethnobotafever_tree()` (`ethnobotafever_tree.R`) plus lazy datasets
+  (`data.R`). All other helpers (`EthnoBotaPhyWR-package.R`, `globals.R`,
+  `utils_coercion.R`, `phylo_comparative.R`, `calculate_branches_values.R`,
+  `get_trees.R`, `get_trees_cache.R`, `get_results_wd.R`,
+  `get_npclassifier_taxonomy.R`, `pipeline_inputs.R`, `pipeline_metrics.R`,
+  `pipeline_exports.R`, `plot_trees.R`, `plot_trees_theme.R`,
+  `plot_trees_data.R`, `plot_trees_export.R`, `cascade_prepare_hierarchy.R`,
+  `cascade_prepare_plot.R`, `cascade_query_wikidata.R`) carry `@noRd` (only 7
+  `.Rd` pages remain in `man/`).
 - `data/` --- Lazy-loaded plain base `data.frame` `.rda` datasets
   (`orchids_compounds`, `orchids_compound_classes`, `orchids_ethnobotanical`)
   and MD5-keyed Open Tree of Life `phylo` caches (`trees_<hash>.rda`).
 - `data-raw/` --- Curated input TSVs, `data-raw/orchids_*.R` build scripts,
-  summary count TSVs, `Orchidaceae_log.txt`, and raw `itol/` exports (excluded
-  from R build tarball via `.Rbuildignore`).
+  summary count TSVs, and `Orchidaceae_log.txt` (excluded from R build tarball
+  via `.Rbuildignore`).
 - `inst/extdata/itol/` --- Bundled *Orchidaceae* Newick `.tre` and iTOL v6
   `.txt` files shipped inside the installed package.
 - `inst/scripts/ethnobotafever_tree.R` --- Reference script used to regenerate

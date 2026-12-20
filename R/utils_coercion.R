@@ -139,3 +139,24 @@ strip_wikidata_entity_prefix <- function(x) {
     perl = TRUE
   )
 }
+
+#' Check whether val is a single non-missing value satisfying predicate
+#' @noRd
+is_scalar_nonmissing <- function(val, predicate) {
+  predicate(val) && length(val) == 1L && !is.na(val)
+}
+
+#' Check whether val is a single non-empty, non-missing character string
+#' @noRd
+is_nonempty_scalar_char <- function(val) {
+  is_scalar_nonmissing(val, is.character) && nzchar(val)
+}
+
+#' Normalize Open Tree of Life (OTT) identifiers
+#'
+#' Converts OTT identifiers to a consistent character representation while
+#' preserving missing values as `NA_character_`.
+#' @noRd
+normalize_ott_ids <- function(x) {
+  as.character(as.integer(x))
+}

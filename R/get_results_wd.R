@@ -15,7 +15,7 @@
 #' - Topic: `http://edamontology.org/topic_3077` (Data acquisition)
 #' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
 #'
-#' @keywords internal
+#' @noRd
 query_wikidata_with_retry <- function(..., max_retries = 5L, base_delay = 2) {
   attempt <- 1L
   while (attempt <= max_retries) {
@@ -62,15 +62,39 @@ validate_taxon_qid <- function(taxon_qid) {
   }
 }
 
+QLEVER_WD_ENDPOINT <- "https://qlever.dev/api/wikidata"
+
 #' @noRd
 query_qlever_wd <- function(sparql_query, taxon_qid = NULL) {
   if (!is.null(taxon_qid)) {
     validate_taxon_qid(taxon_qid)
   }
   query_wikidata_with_retry(
-    endpoint = "https://qlever.dev/api/wikidata",
+    endpoint = QLEVER_WD_ENDPOINT,
     sparql_query = sparql_query
   )
+}
+
+#' Resolve a scientific taxon name (`wdt:P225`) to its Wikidata QID via QLever
+#' @noRd
+taxon_name_to_qid <- function(taxon_name) {
+  if (!is_nonempty_scalar_char(taxon_name)) {
+    stop("taxon_name must be a single non-empty character string")
+  }
+  safe_name <- gsub("([\"\\\\])", "\\\\\\1", taxon_name)
+  safe_name <- gsub("\r", "\\r", safe_name, fixed = TRUE)
+  safe_name <- gsub("\n", "\\n", safe_name, fixed = TRUE)
+  query <- paste0(
+    "PREFIX wdt: <http://www.wikidata.org/prop/direct/>\n",
+    "SELECT DISTINCT ?taxon WHERE {\n",
+    "  ?taxon wdt:P225 \"",
+    safe_name,
+    "\".\n",
+    "}\n"
+  )
+  query_qlever_wd(sparql_query = query) |>
+    tidytable::pull(taxon) |>
+    strip_wikidata_entity_prefix()
 }
 
 #' @title Get subtaxa from Wikidata
@@ -87,7 +111,7 @@ query_qlever_wd <- function(sparql_query, taxon_qid = NULL) {
 #' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
 #' - Data: `http://edamontology.org/data_1868` (Taxon)
 #'
-#' @keywords internal
+#' @noRd
 get_subtaxa_wd <- function(taxon_qid) {
   query_qlever_wd(
     sparql_query = paste0(
@@ -120,7 +144,7 @@ get_subtaxa_wd <- function(taxon_qid) {
 #' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
 #' - Data: `http://edamontology.org/data_1868` (Taxon)
 #'
-#' @keywords internal
+#' @noRd
 get_ott_ids_wd <- function(taxon_qid) {
   query_qlever_wd(
     sparql_query = paste0(
@@ -153,7 +177,7 @@ get_ott_ids_wd <- function(taxon_qid) {
 #' - Format: `http://edamontology.org/format_1196` (SMILES),
 #'   `http://edamontology.org/format_1199` (InChIKey)
 #'
-#' @keywords internal
+#' @noRd
 get_compounds_wd <- function(taxon_qid) {
   query_qlever_wd(
     sparql_query = paste0(
@@ -187,7 +211,7 @@ get_compounds_wd <- function(taxon_qid) {
 #' - Topic: `http://edamontology.org/topic_0780` (Plant biology)
 #' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
 #'
-#' @keywords internal
+#' @noRd
 get_uses_wd <- function(taxon_qid) {
   query_qlever_wd(
     sparql_query = paste0(
@@ -223,7 +247,7 @@ get_uses_wd <- function(taxon_qid) {
 #' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
 #' - Data: `http://edamontology.org/data_1463` (Small molecule structure)
 #'
-#' @keywords internal
+#' @noRd
 get_lotus_wd <- function() {
   query_qlever_wd(
     sparql_query = paste0(

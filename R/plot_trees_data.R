@@ -46,6 +46,24 @@ compute_tip_size <- function(sp_count, genus = TRUE) {
 }
 
 #' @noRd
+compute_fruit_bar_scaling <- function(df_cls, vals, totals, dc_pos) {
+  log_totals <- log1p(dc_pos)
+  max_log <- max(log_totals, na.rm = TRUE)
+  if (!is.finite(max_log) || max_log <= 0) {
+    df_cls$bar_frac <- rep(0, nrow(df_cls))
+    df_cls$values_plot <- rep(0, nrow(df_cls))
+  } else {
+    df_cls$bar_frac <- ifelse(totals > 0 & dc_pos > 0, log_totals / max_log, 0)
+    df_cls$values_plot <- ifelse(
+      totals > 0,
+      (vals / totals) * df_cls$bar_frac,
+      0
+    )
+  }
+  df_cls
+}
+
+#' @noRd
 scale_fruit_values_by_taxon <- function(df_cls, df_cnt) {
   if (nrow(df_cls) == 0L) {
     df_cls$values_plot <- numeric(0)
@@ -75,23 +93,7 @@ scale_fruit_values_by_taxon <- function(df_cls, df_cnt) {
     cnt_match,
     totals
   )
-  log_totals <- log1p(display_count)
-  max_log <- max(log_totals, na.rm = TRUE)
-  if (!is.finite(max_log) || max_log <= 0) {
-    df_cls$bar_frac <- rep(0, nrow(df_cls))
-    df_cls$values_plot <- rep(0, nrow(df_cls))
-  } else {
-    df_cls$bar_frac <- ifelse(
-      totals > 0 & display_count > 0,
-      log_totals / max_log,
-      0
-    )
-    df_cls$values_plot <- ifelse(
-      totals > 0,
-      (vals / totals) * df_cls$bar_frac,
-      0
-    )
-  }
+  df_cls <- compute_fruit_bar_scaling(df_cls, vals, totals, display_count)
   df_cls$display_count <- display_count
   df_cls
 }
@@ -138,16 +140,8 @@ rescale_fruit_for_tree <- function(df_cls, tip_labels) {
     totals
   }
   dc_pos <- ifelse(is.finite(dc) & dc > 0, dc, 0)
-  log_totals <- log1p(dc_pos)
-  max_log <- max(log_totals, na.rm = TRUE)
   max_dc <- max(dc_pos, na.rm = TRUE)
-  if (!is.finite(max_log) || max_log <= 0) {
-    sub$bar_frac <- rep(0, nrow(sub))
-    sub$values_plot <- rep(0, nrow(sub))
-  } else {
-    sub$bar_frac <- ifelse(totals > 0 & dc_pos > 0, log_totals / max_log, 0)
-    sub$values_plot <- ifelse(totals > 0, (vals / totals) * sub$bar_frac, 0)
-  }
+  sub <- compute_fruit_bar_scaling(sub, vals, totals, dc_pos)
   bar_by_lbl <- tapply(sub$bar_frac, sub$label, function(x) {
     max(x, 0, na.rm = TRUE)
   })

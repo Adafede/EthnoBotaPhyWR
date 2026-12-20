@@ -5,17 +5,6 @@
 #' This function performs data retrieval, merging, and logging, and produces
 #' summary statistics and outputs for downstream analysis and visualization.
 #'
-#' @include calculate_branches_values.R
-#' @include get_npclassifier_taxonomy.R
-#' @include get_results_wd.R
-#' @include get_trees.R
-#' @include get_trees_cache.R
-#' @include normalize_ott_ids.R
-#' @include pipeline_exports.R
-#' @include pipeline_inputs.R
-#' @include pipeline_metrics.R
-#' @include plot_trees.R
-#'
 #' @param taxon_name Character. Name of the taxon of interest.
 #' @param n_multiple_genera Integer. Minimum number of genera for filtering.
 #' @param n_ethnobotanical_count_min Integer. Minimum ethnobotanical count for
@@ -103,8 +92,30 @@
 #'
 #' @export
 #'
-#' @examples
-#' NULL
+#' @examples \dontrun{
+#' out_dir <- tempdir()
+#' ethnobotafever_tree(
+#'   taxon_name = "Orchidaceae",
+#'   n_multiple_genera = 10L,
+#'   n_ethnobotanical_count_min = 10L,
+#'   n_compounds_count_min = 50L,
+#'   example_family_names = stats::setNames(
+#'     c("Poaceae", "Fabaceae"),
+#'     c("Poaceae", "Fabaceae")
+#'   ),
+#'   path_molecules = EthnoBotaPhyWR::orchids_compounds,
+#'   path_classes = EthnoBotaPhyWR::orchids_compound_classes,
+#'   path_ethnobotanical = EthnoBotaPhyWR::orchids_ethnobotanical,
+#'   export_tree_full = file.path(out_dir, "tree_full.svg"),
+#'   export_tree_phyto = file.path(out_dir, "tree_phyto.svg"),
+#'   export_tree_phyto_sub = file.path(out_dir, "tree_phyto_sub.svg"),
+#'   export_table_classified = file.path(out_dir, "classified.tsv"),
+#'   export_table_counts = file.path(out_dir, "counts.tsv"),
+#'   export_table_counts_sub = file.path(out_dir, "counts_sub.tsv"),
+#'   local_cache = out_dir,
+#'   log_dir = out_dir
+#' )
+#' }
 ethnobotafever_tree <- function(
   taxon_name,
   n_multiple_genera,
@@ -162,7 +173,8 @@ ethnobotafever_tree <- function(
   )
 
   taxon_qid <- resolve_single_taxon_qid(taxon_name)
-  example_family_qids <- lapply(example_family_names, resolve_single_taxon_qid)
+  cmp_family_names <- example_family_names[example_family_names != taxon_name]
+  example_family_qids <- lapply(cmp_family_names, resolve_single_taxon_qid)
   taxa_wd <- get_subtaxa_wd(taxon_qid)
   example_family_taxa_wd <- lapply(example_family_qids, get_subtaxa_wd)
 

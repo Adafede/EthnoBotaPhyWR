@@ -4,8 +4,6 @@
 #' Builds a deterministic cache key from OTT IDs, a counted data frame, and a
 #' taxon name so that identical inputs map to the same cached tree result.
 #'
-#' @include normalize_ott_ids.R
-#'
 #' @param ott_ids Integer vector. OTT IDs to include in the tree.
 #' @param df_counted Data.frame. Data frame containing at least `taxon_id_ott`,
 #' `compounds_count`, and `ethnobotanical_count` columns.
@@ -29,7 +27,7 @@
 #' #   ),
 #' #   "Orchidaceae"
 #' # )
-#' @keywords internal
+#' @noRd
 get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
   cache_version <- "tree-v2"
   ott_ids <- normalize_ott_ids(ott_ids)
@@ -104,7 +102,7 @@ get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
 #' @param taxon_name Character. Name of the focal taxon used to derive the cache
 #' key.
 #' @param cache_dir Character. Directory used for persistent on-disk `.rda`
-#' caching (for example `data-raw`).
+#' caching.
 #'
 #' @return The cached or newly built tree result list. Results built from the
 #' star-tree fallback (attribute `otl_failed`) are returned but not cached.
@@ -115,7 +113,7 @@ get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
 #'   (Phylogenetic analysis)
 #' - Data: `http://edamontology.org/data_0872` (Phylogenetic tree)
 #'
-#' @keywords internal
+#' @noRd
 get_trees_cached <- function(ott_ids, df_counted, taxon_name, cache_dir) {
   dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
   cache_key <- get_trees_cache_key(ott_ids, df_counted, taxon_name)

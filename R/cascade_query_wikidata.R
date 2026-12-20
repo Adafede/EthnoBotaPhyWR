@@ -1,8 +1,7 @@
 ## Vendored from cascade (https://github.com/adafede/cascade)
 ## Maintainer: Adriano Rutz <adafede@gmail.com>
 ##
-## Vendored to avoid cascade's heavy dependency tree (it pulls in
-## cheminformatics packages like MSnbase, CAMERA, etc.). Only the
+## Vendored to avoid cascade's broader analytical dependency tree. Only the
 ## SPARQL query function is needed here. Dependencies (curl, data.table,
 ## jsonlite) are declared in this package's DESCRIPTION.
 ##
@@ -37,12 +36,12 @@ sparql_make_handle <- function(accept, use_post, sparql_query, agent, timeout) {
 
 #' @noRd
 sparql_strip_wd_dt <- function(dt) {
-  wd <- "^https?://www\\.wikidata\\.org/entity/"
   char_j <- which(vapply(dt, is.character, logical(1L)))
   for (j in char_j) {
     v <- dt[[j]]
-    if (any(grepl(wd, v, perl = TRUE), na.rm = TRUE)) {
-      data.table::set(dt, j = j, value = strip_wikidata_entity_prefix(v))
+    stripped <- strip_wikidata_entity_prefix(v)
+    if (!identical(stripped, as.character(v))) {
+      data.table::set(dt, j = j, value = stripped)
     }
   }
   dt
@@ -270,11 +269,6 @@ sparql_execute_with_fallback <- function(
 }
 
 #' @noRd
-is_scalar_nonmissing <- function(val, predicate) {
-  predicate(val) && length(val) == 1L && !is.na(val)
-}
-
-#' @noRd
 validate_query_wikidata_args <- function(
   sparql_query,
   remove_url,
@@ -355,7 +349,7 @@ validate_query_wikidata_args <- function(
 #' - Topic: `http://edamontology.org/topic_3077` (Data acquisition)
 #' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
 #'
-#' @keywords internal
+#' @noRd
 query_wikidata <- function(
   sparql_query,
   remove_url = TRUE,
@@ -377,7 +371,7 @@ query_wikidata <- function(
     post = post
   )
 
-  fallback_ep <- "https://qlever.dev/api/wikidata"
+  fallback_ep <- QLEVER_WD_ENDPOINT
 
   tryCatch(
     sparql_execute_with_fallback(

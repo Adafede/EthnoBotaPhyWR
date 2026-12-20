@@ -41,7 +41,7 @@ build_girafe_widget <- function(plot_obj, layout_cfg, use_ggiraph) {
 #' @param title Character. Title shown in the interactive HTML search bar.
 #'
 #' @return Character vector of written file paths.
-#' @keywords internal
+#' @noRd
 export_tree_bundle <- function(
   plot_obj,
   girafe_obj,
@@ -119,7 +119,7 @@ export_tree_bundle <- function(
 #' @param genus Logical. Whether tip labels are genus-level.
 #'
 #' @return Character vector of written file paths.
-#' @keywords internal
+#' @noRd
 export_itol_files <- function(
   tree,
   df_counted,

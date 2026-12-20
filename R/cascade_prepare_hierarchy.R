@@ -6,7 +6,8 @@
 ## NPClassifier taxonomy results into a hierarchical data structure for
 ## plotting.
 ##
-## Original file: R/prepare_hierarchy.R in adafede/cascade
+## Adapted from cascade's hierarchy rollup utilities (R/hierarchy.R in
+## adafede/cascade).
 
 #' @title Prepare hierarchy
 #'
@@ -28,7 +29,7 @@
 #' - Topic: `http://edamontology.org/topic_2258` (Cheminformatics)
 #' - Operation: `http://edamontology.org/operation_2990` (Classification)
 #'
-#' @keywords internal
+#' @noRd
 prepare_hierarchy <- function(dataframe) {
   df <- as.data.frame(dataframe, stringsAsFactors = FALSE)
   if (nrow(df) == 0L) {

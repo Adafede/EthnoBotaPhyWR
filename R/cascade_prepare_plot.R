@@ -1,11 +1,24 @@
 ## Vendored from cascade (https://github.com/adafede/cascade)
 ## Maintainer: Adriano Rutz <adafede@gmail.com>
 ##
-## This function was vendored from cascade's R/prepare_plot.R to
-## avoid pulling in the full cascade dependency tree. It depends on
-## color palettes defined in R/cascade_colors.R.
-##
-## Original file: R/prepare_plot.R in adafede/cascade
+## This function was adapted from cascade's hierarchy plotting utilities to
+## avoid pulling in the full cascade dependency tree.
+
+microshades <- list(
+  c("#4E7705", "#6D9F06", "#97CE2F", "#BDEC6F", "#DDFFA0"),
+  c("#9D654C", "#C17754", "#F09163", "#FCB076", "#FFD5AF"),
+  c("#098BD9", "#56B4E9", "#7DCCFF", "#BCE1FF", "#E7F4FF"),
+  c("#148F77", "#009E73", "#43BA8F", "#48C9B0", "#A3E4D7"),
+  c("#7D3560", "#A1527F", "#CC79A7", "#E794C1", "#EFB6D6"),
+  c("#6a51a3", "#807dba", "#9e9ac8", "#bcbddc", "#dadaeb"),
+  c("#ff7f00", "#fe9929", "#fdae6b", "#fec44f", "#feeda0"),
+  c("#4292c6", "#6baed6", "#9ecae1", "#c6dbef", "#eff3ff"),
+  c("#238b45", "#41ab5d", "#74c476", "#a1d99b", "#c7e9c0"),
+  c("#7D3200", "#9E5C00", "#B78560", "#CAA995", "#D8C7BE")
+)
+microshades_grey <- list(
+  c("#616161", "#8B8B8B", "#B7B7B7", "#D6D6D6", "#F5F5F5")
+)
 
 #' @title Prepare plot
 #'
@@ -22,7 +35,7 @@
 #' - Topic: `http://edamontology.org/topic_2258` (Cheminformatics)
 #' - Operation: `http://edamontology.org/operation_0337` (Visualisation)
 #'
-#' @keywords internal
+#' @noRd
 prepare_plot <- function(dataframe, organism = "species") {
   fct_reorder2_base <- function(f, x, y, desc = TRUE) {
     f <- as.factor(f)

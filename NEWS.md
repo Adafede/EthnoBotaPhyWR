@@ -16,9 +16,7 @@
   or ethnobotanical tables counted taxa with at least one local record missing
   from Wikidata, not taxa absent from Wikidata. The pipeline now logs the number
   of local taxa absent from Wikidata and, separately, the number of local
-  records not on Wikidata and the taxa they come from. The committed
-  `data-raw/Orchidaceae_log.txt` predates this change and still shows the old
-  line; it is updated the next time the pipeline is rerun.
+  records not on Wikidata and the taxa they come from.
 - Empirical Bayes rates (`ethnobotanical_rate_eb`, tree `eb_rate`) treated taxa
   with `species_count = 0` as one observed species without use; they now receive
   the prior mean, and the hot-node species pool no longer adds a species per
@@ -38,8 +36,7 @@
 - Wikidata queries are retried on HTTP 429, 5xx and timeouts only.
 - `calculate_branches_values()` warns when several rows map to one tip.
 - *Orchidaceae* tables, figures, iTOL files, log, and tree caches were
-  regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier on
-  2026-11-27.
+  regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier.
 - A failed Open Tree of Life request no longer writes its star-tree fallback to
   the tree cache.
 - The family-vs-LOTUS connectivity enrichment counts carriers over all family

@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   update-citation-cff:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -38,15 +38,14 @@ jobs:
         run: |
 
           library(cffr)
-
-          # Customize with your own code
-          # See https://docs.ropensci.org/cffr/articles/cffr.html
-
-          # Write your own keys
           mykeys <- list()
-
-          # Create your CITATION.cff file
           cff_write(keys = mykeys)
+          lines <- readLines("CITATION.cff", warn = FALSE)
+          lines <- sub("[[:space:]]+$", "", lines)
+          while (length(lines) > 0L && !nzchar(lines[length(lines)])) {
+            lines <- lines[-length(lines)]
+          }
+          writeLines(lines, "CITATION.cff", sep = "\n")
 
         shell: Rscript {0}
 

@@ -32,7 +32,6 @@ build_tree_bars_plot <- function(
   tr_data,
   layout_cfg,
   df_classes_plot,
-  max_display_compounds,
   genus,
   use_ggiraph,
   base_tree_theme
@@ -42,7 +41,6 @@ build_tree_bars_plot <- function(
   has_collapsed <- any(tr_data$is_collapsed, na.rm = TRUE)
   rescaled <- rescale_fruit_for_tree(df_classes_plot, tree$tip.label)
   df_classes_tree <- rescaled$df_cls
-  max_display_compounds <- rescaled$max_display_compounds
   if ("tip_bar_frac" %in% names(tr_data)) {
     frac_idx <- match(tr_data$label, names(rescaled$tip_bar_frac))
     tr_data$tip_bar_frac <- ifelse(
@@ -139,7 +137,7 @@ build_tree_bars_plot <- function(
         align = TRUE,
         hjust = 0,
         offset = layout_cfg$tip_label_offset,
-        linesize = 0.25
+        linesize = 0
       )
   }
 
@@ -173,7 +171,7 @@ build_tree_bars_plot <- function(
     tree = tree,
     p_base_data = p_base$data,
     layout_cfg = layout_cfg,
-    max_display_compounds = max_display_compounds
+    max_display_compounds = rescaled$max_display_compounds
   )
   bar_x0 <- geom$bar_x0
   bar_span <- geom$bar_span
@@ -375,14 +373,12 @@ build_circular_si_plot <- function(
   tree,
   tr_data,
   df_classes_plot,
-  max_display_compounds,
   use_ggiraph,
   base_tree_theme
 ) {
   n_tips <- max(1L, length(tree$tip.label))
   rescaled <- rescale_fruit_for_tree(df_classes_plot, tree$tip.label)
   df_classes_tree <- rescaled$df_cls
-  max_display_compounds <- rescaled$max_display_compounds
   size_max <- max(4, ceiling(max(tr_data$tip_size, 0, na.rm = TRUE)))
   lbl_size <- if (n_tips > 600L) {
     0.82
@@ -455,8 +451,8 @@ build_circular_si_plot <- function(
   max_r <- max(p_circ$data$x, na.rm = TRUE)
   circ_bar_r0 <- max_r * (1 + 0.026)
   circ_bar_span <- max_r * 0.20
-  max_log_c <- log1p(max(1, max_display_compounds))
-  c_ticks <- compute_compound_ticks(max_display_compounds)
+  max_log_c <- log1p(max(1, rescaled$max_display_compounds))
+  c_ticks <- compute_compound_ticks(rescaled$max_display_compounds)
   circ_tick_df <- data.frame(
     tick_x = circ_bar_r0 + circ_bar_span * (log1p(c_ticks) / max_log_c),
     tick_y = rep(n_tips + max(0.15, n_tips * 0.008), length(c_ticks)),
@@ -651,10 +647,6 @@ build_orphan_taxa_plot <- function(
 #' compound bars by `log(1 + n)`, and exports static vector (SVG/PDF),
 #' interactive HTML (`ggiraph`), and iTOL v6 files.
 #'
-#' @include plot_trees_theme.R
-#' @include plot_trees_data.R
-#' @include plot_trees_export.R
-#'
 #' @param taxa_not_in_tree Data.frame. Taxa that are absent from the tree and
 #' should be shown in the orphan panel.
 #' @param tree_taxa_full phylo. Full tree object used for the overview plot.
@@ -687,7 +679,7 @@ build_orphan_taxa_plot <- function(
 #'   (Phylogenetic tree visualisation)
 #' - Data: `http://edamontology.org/data_0872` (Phylogenetic tree)
 #'
-#' @keywords internal
+#' @noRd
 #'
 #' @examples
 #' # plot_trees(...)
@@ -791,11 +783,6 @@ plot_trees <- function(
     df_counted_full <- collapsed_res$df_counted
   }
 
-  max_display_compounds <- if (nrow(df_classes_plot) > 0L) {
-    max(df_classes_plot$display_count, 0, na.rm = TRUE)
-  } else {
-    0
-  }
   compound_summary_by_label <- summarize_compounds_by_label(df_classes_plot)
 
   logger::log_trace(
@@ -858,7 +845,6 @@ plot_trees <- function(
     tree_data,
     layout_full,
     df_classes_plot,
-    max_display_compounds,
     genus,
     use_ggiraph,
     base_tree_theme
@@ -867,7 +853,6 @@ plot_trees <- function(
     tree_taxa_full_raw,
     tree_data_raw,
     df_classes_plot,
-    max_display_compounds,
     use_ggiraph,
     base_tree_theme
   )
@@ -876,7 +861,6 @@ plot_trees <- function(
     tree_data_phyto,
     layout_phyto,
     df_classes_plot,
-    max_display_compounds,
     genus,
     use_ggiraph,
     base_tree_theme

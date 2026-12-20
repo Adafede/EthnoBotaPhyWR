@@ -14,7 +14,6 @@ Blomberg’s
 CMD
 CRC
 Cheminformatics
-Chemotaxonomic
 Cheng
 Christophe
 Clade
@@ -43,7 +42,6 @@ Guo
 Hadley
 Hochberg
 Huachen
-IRI
 Iannone
 InChIKey
 JJ
@@ -55,7 +53,6 @@ Lifecycle
 Lise
 Luciani
 Luo
-MRCA
 Matthieu
 Michonneau
 NDJSON
@@ -66,7 +63,6 @@ ORCID
 OTT
 Ooms
 OpenTreeOfLife
-Optimised
 Orchidaceae
 PRDS
 Panagiotis
@@ -112,13 +108,11 @@ Zenodo
 Zhu
 adafede
 al
-allometric
 backoff
 chemotaxonomic
 clade
 clades
 colours
-congeneric
 deduplicated
 et
 ethnobotanical
@@ -171,7 +165,6 @@ tidyverse
 topologies
 uncached
 uncollapsed
-unrooted
 urlencoded
 vendored
 visualisation

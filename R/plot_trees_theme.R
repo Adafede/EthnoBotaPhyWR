@@ -136,12 +136,40 @@ build_base_tree_theme <- function() {
 }
 
 #' @noRd
+breaks_log10_1p <- function(limits) {
+  if (length(limits) != 2L || !all(is.finite(limits))) {
+    return(numeric(0L))
+  }
+  hi <- max(0, limits[2L])
+  candidates <- c(1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000)
+  c_log <- log1p(candidates) / log(10)
+  kept <- c_log[c_log >= limits[1L] - 1e-9 & c_log <= hi + 1e-9]
+  if (length(kept) < 3L) {
+    raw_max <- max(1, expm1(hi * log(10)))
+    raw_breaks <- unique(pmax(0, round(pretty(c(0, raw_max), n = 4L))))
+    kept <- log1p(raw_breaks) / log(10)
+    kept <- kept[kept >= limits[1L] - 1e-9 & kept <= hi + 1e-9]
+  }
+  kept
+}
+
+#' @noRd
+label_log10_1p <- function(x) {
+  ifelse(
+    is.na(x),
+    NA_character_,
+    as.character(round(pmax(0, expm1(x * log(10)))))
+  )
+}
+
+#' @noRd
 scale_ethno_color <- function(na_value = "#64748b") {
   khroma::scale_color_batlow(
     name = "Known ethnobotanical species",
     range = c(0, 0.80),
     na.value = na_value,
-    labels = label_math_10
+    breaks = breaks_log10_1p,
+    labels = label_log10_1p
   )
 }
 

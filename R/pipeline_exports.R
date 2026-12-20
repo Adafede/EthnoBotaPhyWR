@@ -37,27 +37,43 @@ log_genus_summary_and_fisher <- function(taxa_ethno_counted, taxon_name) {
     " had both"
   )
 
-  tab_2x2 <- table(
-    has_ethno = taxa_ethno_counted$ethnobotanical_count >= 1L,
-    has_cpd = taxa_ethno_counted$compounds_count >= 1L
-  )
-  ft_res <- NULL
-  if (all(dim(tab_2x2) == c(2L, 2L))) {
-    ft_res <- stats::fisher.test(tab_2x2)
+  run_and_log_fisher <- function(df, scope_label) {
+    tab_2x2 <- table(
+      has_ethno = df$ethnobotanical_count >= 1L,
+      has_cpd = df$compounds_count >= 1L
+    )
+    if (!all(dim(tab_2x2) == c(2L, 2L))) {
+      return(NULL)
+    }
+    ft <- stats::fisher.test(tab_2x2)
     logger::log_info(
       sprintf(
         paste0(
           "... Fisher's exact test for ethnobotanical-phytochemical ",
-          "enrichment across genera: OR = %.2f (95%% CI [%.2f, %.2f], p = %.3g)"
+          "enrichment across %s (n = %d): ",
+          "OR = %.2f (95%% CI [%.2f, %.2f], p = %.3g)"
         ),
-        unname(ft_res$estimate),
-        ft_res$conf.int[1L],
-        ft_res$conf.int[2L],
-        ft_res$p.value
+        scope_label,
+        nrow(df),
+        unname(ft$estimate),
+        ft$conf.int[1L],
+        ft$conf.int[2L],
+        ft$p.value
       )
     )
+    ft
   }
-  invisible(ft_res)
+
+  ft_all <- run_and_log_fisher(
+    taxa_ethno_counted,
+    "all OTT-mapped genera"
+  )
+  taxa_nonempty <- tidytable::filter(taxa_ethno_counted, species_count > 0)
+  ft_nonempty <- run_and_log_fisher(
+    taxa_nonempty,
+    "non-empty genera (species_count > 0)"
+  )
+  invisible(list(all = ft_all, nonempty = ft_nonempty))
 }
 
 #' @noRd

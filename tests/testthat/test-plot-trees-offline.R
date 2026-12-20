@@ -751,4 +751,19 @@ test_that("rescale_fruit_for_tree, compute_compound_ticks, iTOL zero-species, an
     ],
     9L
   )
+
+  # Ethnobotanical branch color uses log10(1 + x) matching iTOL gradient
+  col_expr <- paste(format(p_bars$mapping$colour), collapse = " ")
+  expect_true(grepl(
+    "log1p\\(ethnobotanical_species_average\\)\\s*/\\s*log\\(10\\)",
+    col_expr
+  ))
+
+  brk_fn <- pkg_internal("breaks_log10_1p")
+  lbl_fn <- pkg_internal("label_log10_1p")
+  brks_wide <- brk_fn(c(0, log10(1 + 66)))
+  expect_identical(lbl_fn(brks_wide), c("1", "2", "5", "10", "20", "50"))
+  brks_narrow <- brk_fn(c(0, log10(2)))
+  expect_true(all(c("0", "1") %in% lbl_fn(brks_narrow)))
+  expect_identical(lbl_fn(NA_real_), NA_character_)
 })

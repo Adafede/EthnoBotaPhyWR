@@ -135,27 +135,26 @@ felsenstein_asr <- function(tr, tip_x, tip_w) {
   for (i in rev(seq_len(nrow(edges)))) {
     p <- edges[i, 1L]
     u <- edges[i, 2L]
-    if (
-      u > n_tips &&
-        is.finite(mu_full[p]) &&
-        is.finite(prec_full[p]) &&
-        is.finite(mu_down[u])
-    ) {
-      b_pu <- elen[i]
-      d_pu <- b_pu + var_down[u]
-      prec_u_to_p <- 1 / if (d_pu < 1e-8) 1e-8 else d_pu
-      prec_comp <- prec_full[p] - prec_u_to_p
-      if (is.finite(prec_comp) && prec_comp > 1e-8) {
-        mu_comp <- (prec_full[p] * mu_full[p] - prec_u_to_p * mu_down[u]) /
-          prec_comp
-        prec_p_to_u <- 1 / (b_pu + (1 / prec_comp))
-        vd_u <- var_down[u]
-        prec_u_down <- 1 / if (vd_u < 1e-8) 1e-8 else vd_u
-        prec_full[u] <- prec_u_down + prec_p_to_u
-        mu_full[u] <- (prec_u_down *
-          mu_down[u] +
-          prec_p_to_u * mu_comp) /
-          prec_full[u]
+    if (u > n_tips && is.finite(mu_full[p])) {
+      if (!is.finite(mu_down[u])) {
+        mu_full[u] <- mu_full[p]
+      } else if (is.finite(prec_full[p])) {
+        b_pu <- elen[i]
+        d_pu <- b_pu + var_down[u]
+        prec_u_to_p <- 1 / if (d_pu < 1e-8) 1e-8 else d_pu
+        prec_comp <- prec_full[p] - prec_u_to_p
+        if (is.finite(prec_comp) && prec_comp > 1e-8) {
+          mu_comp <- (prec_full[p] * mu_full[p] - prec_u_to_p * mu_down[u]) /
+            prec_comp
+          prec_p_to_u <- 1 / (b_pu + (1 / prec_comp))
+          vd_u <- var_down[u]
+          prec_u_down <- 1 / if (vd_u < 1e-8) 1e-8 else vd_u
+          prec_full[u] <- prec_u_down + prec_p_to_u
+          mu_full[u] <- (prec_u_down *
+            mu_down[u] +
+            prec_p_to_u * mu_comp) /
+            prec_full[u]
+        }
       }
     }
   }

@@ -215,6 +215,10 @@ ethnobotafever_tree <- function(
   logger::log_info("... ", nrow(taxa_spe), " unique species")
   taxa_var <- extract_subrank(taxa_wd, "Q767728")
   logger::log_info("... and ", nrow(taxa_var), " unique varieties")
+  taxa_subsp <- extract_subrank(taxa_wd, "Q68947")
+  logger::log_info("... and ", nrow(taxa_subsp), " unique subspecies")
+  taxa_form <- extract_subrank(taxa_wd, "Q279749")
+  logger::log_info("... and ", nrow(taxa_form), " unique forms")
 
   for (fam_name in names(example_family_taxa_wd)) {
     logger::log_info(
@@ -316,7 +320,9 @@ ethnobotafever_tree <- function(
     taxa_spe = taxa_spe,
     taxa_var = taxa_var,
     taxon_name = taxon_name,
-    n_multiple_genera = n_multiple_genera
+    n_multiple_genera = n_multiple_genera,
+    taxa_subsp = taxa_subsp,
+    taxa_form = taxa_form
   )
 
   genus_agg <- aggregate_genus_counts(

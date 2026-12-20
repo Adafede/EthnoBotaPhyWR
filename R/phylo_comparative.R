@@ -47,6 +47,22 @@ eb_beta_binomial_rate <- function(k, n) {
   rate
 }
 
+#' Sanitize phylogenetic branch lengths
+#'
+#' Replaces non-finite values (`NA`, `NaN`, `-Inf`, `+Inf`) with `1` and clamps
+#' non-positive or sub-floor finite values to `zero_floor`.
+#'
+#' @param edge_length Numeric vector of branch lengths.
+#' @param zero_floor Positive numeric lower bound for finite branch lengths.
+#' @return Sanitized finite numeric vector strictly `>= zero_floor` (or `1`).
+#' @noRd
+sanitize_branch_lengths <- function(edge_length, zero_floor) {
+  v <- as.numeric(edge_length)
+  v[!is.finite(v)] <- 1
+  v[v < zero_floor] <- zero_floor
+  v
+}
+
 #' Two-pass Felsenstein pruning ML ancestral state reconstruction
 #'
 #' Computes Brownian-motion ML ancestral states across all nodes. Collapsed
@@ -74,10 +90,7 @@ felsenstein_asr <- function(tr, tip_x, tip_w) {
   tr_post <- ape::reorder.phylo(tr_cal, "postorder")
   edges <- tr_post$edge
   elen <- if (!is.null(tr_post$edge.length)) {
-    v <- as.numeric(tr_post$edge.length)
-    v[!is.na(v) & v < 1e-4] <- 1e-4
-    v[!is.finite(v) | v <= 0] <- 1
-    v
+    sanitize_branch_lengths(tr_post$edge.length, zero_floor = 1e-4)
   } else {
     rep(1, nrow(edges))
   }
@@ -164,7 +177,8 @@ compute_hot_nodes <- function(partitions, tip_val_vec, tip_sp_vec, valid_tips) {
   # Clade enrichment as in Saslis-Lagoudakis et al. (2012),
   # doi:10.1073/pnas.1202242109, with an exact hypergeometric tail in place of
   # Phylocom nodesig randomization.
-  use_species_pool <- any(tip_sp_vec > 1, na.rm = TRUE)
+  use_species_pool <- any(tip_sp_vec > 1, na.rm = TRUE) ||
+    any(is.finite(tip_sp_vec) & tip_sp_vec == 0)
   if (use_species_pool) {
     tip_k <- ifelse(valid_tips & tip_val_vec > 0, round(tip_val_vec), 0)
     tip_n <- pmax(round(tip_sp_vec), tip_k, na.rm = TRUE)
@@ -350,16 +364,20 @@ compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
   )
 
   tr_sig <- tree
+  tr_sig$tip.label <- as.character(seq_len(n_tips))
   if (is.null(tr_sig$edge.length)) {
     tr_sig <- ape::compute.brlen(tr_sig, method = "Grafen", power = 1)
   }
   if (length(fin_idx) < n_tips) {
     tr_sig <- ape::keep.tip(tr_sig, fin_idx)
   }
-  tr_sig$edge.length <- pmax(1e-8, as.numeric(tr_sig$edge.length))
+  tr_sig$edge.length <- sanitize_branch_lengths(
+    tr_sig$edge.length,
+    zero_floor = 1e-8
+  )
   # Clamp existing branch lengths before multi2di so resolved polytomy edges stay 0
   tr_bin <- ape::multi2di(tr_sig, random = FALSE)
-  tip_idx_orig <- match(tr_bin$tip.label, tree$tip.label)
+  tip_idx_orig <- as.integer(tr_bin$tip.label)
   x_sig <- log1p(pmax(0, tip_val_vec[tip_idx_orig]))
   n_s <- length(x_sig)
   pic_spec <- prepare_binary_pic(tr_bin)

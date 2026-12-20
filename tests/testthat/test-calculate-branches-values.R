@@ -518,3 +518,93 @@ test_that("calculate_branches_values matches NA tip_id_ott via taxon_name fallba
     c(10, 5, 99, 20)
   )
 })
+
+test_that("calculate_branches_values prefers exact taxon_name on OTT collision and supports compute_signal=FALSE", {
+  calc <- pkg_internal("calculate_branches_values")
+  tr <- ape::read.tree(
+    text = "((Bulbophyllum:1,Vanda:1):1,(Oncidium:1,Other:1):1);"
+  )
+  tr$tip_id_ott <- c("10", "20", "30", "40")
+  df_syn_first <- data.frame(
+    taxon_name = c(
+      "Saccoglossum",
+      "Bulbophyllum",
+      "Eparmatostigma",
+      "Vanda",
+      "Mexicoa",
+      "Oncidium",
+      "AliasOther"
+    ),
+    taxon_id_ott = c("10", "10", "20", "20", "30", "30", "40"),
+    value = c(0, 43, 0, 7, 0, 3, 5),
+    species_count = c(0, 2046, 0, 84, 0, 372, 12),
+    stringsAsFactors = FALSE
+  )
+  expect_warning(
+    res <- calc(tr, df_syn_first, "value", "score", method = "phylo"),
+    "6 rows map to 3 tip\\(s\\)"
+  )
+  tips <- res[res$is_tip, ]
+  expect_identical(
+    tips$count[match(
+      c("Bulbophyllum", "Vanda", "Oncidium", "Other"),
+      tips$label
+    )],
+    c(43, 7, 3, 5)
+  )
+  res_nosig <- suppressWarnings(
+    calc(
+      tr,
+      df_syn_first,
+      "value",
+      "score",
+      method = "phylo",
+      compute_signal = FALSE
+    )
+  )
+  expect_null(attr(res_nosig, "phylo_signal"))
+})
+
+test_that("sanitize_branch_lengths, felsenstein_asr, compute_blombergs_k, and compute_hot_nodes guard edge cases", {
+  san_fn <- pkg_internal("sanitize_branch_lengths")
+  asr_fn <- pkg_internal("felsenstein_asr")
+  k_fn <- pkg_internal("compute_blombergs_k")
+  hot_fn <- pkg_internal("compute_hot_nodes")
+
+  expect_identical(
+    san_fn(c(NA, NaN, -Inf, Inf, -2, 0, 1e-6, 0.5), zero_floor = 1e-4),
+    c(1, 1, 1, 1, 1e-4, 1e-4, 1e-4, 0.5)
+  )
+  expect_identical(
+    san_fn(c(-Inf, Inf, -1, 0, 1e-10, 2), zero_floor = 1e-8),
+    c(1, 1, 1e-8, 1e-8, 1e-8, 2)
+  )
+
+  # felsenstein_asr handles -Inf, +Inf, NA, and negative finite branch lengths
+  tr_bad <- ape::read.tree(text = "((A:1,B:1):1,(C:1,D:1):1);")
+  tr_bad$edge.length <- c(-Inf, Inf, NA_real_, -3, 0, 2)
+  asr_out <- asr_fn(tr_bad, c(0, 10, 20, 30), rep(1, 4))
+  expect_true(all(is.finite(asr_out)))
+
+  # compute_blombergs_k handles NA/Inf/negative edges and duplicate tip labels
+  tr_dup <- ape::read.tree(text = "((Dup:1,Dup:1):1,(C:1,D:1):1);")
+  tr_dup$edge.length <- c(NA_real_, Inf, -1, 1, 1, 1)
+  k_dup <- k_fn(tr_dup, c(100, 0, 1, 5), n_perm = 19L, seed = 7L)
+  expect_true(is.finite(k_dup$K))
+  expect_identical(k_dup$n_contrasts, 3L)
+
+  tr_dup_distinct <- tr_dup
+  tr_dup_distinct$tip.label <- c("T1", "T2", "T3", "T4")
+  k_ref <- k_fn(tr_dup_distinct, c(100, 0, 1, 5), n_perm = 19L, seed = 7L)
+  expect_identical(k_dup, k_ref)
+
+  # compute_hot_nodes uses species pool when zero-species tips exist and max <= 1
+  parts <- list(c(1L, 2L, 3L, 4L), c(1L, 2L), c(3L, 4L))
+  hot_z <- hot_fn(parts, c(1, 0, 0, 0), c(1, 1, 0, 0), rep(TRUE, 4L))
+  expect_equal(
+    hot_z$pval[2L],
+    stats::phyper(0, m = 1, n = 1, k = 2, lower.tail = FALSE),
+    tolerance = 1e-12
+  )
+  expect_identical(hot_z$pval[3L], 1)
+})

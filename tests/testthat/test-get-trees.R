@@ -624,3 +624,33 @@ test_that("query_otl_induced and resolve_otl_subtree cover invalid Newick, non-p
   )
   expect_identical(res_na_cnt_otl$taxa_not_in_tree$taxon_name, "TaxB")
 })
+
+test_that("get_trees_cache_key includes exemplar-only rows and sorts across all keyed columns", {
+  key_fn <- pkg_internal("get_trees_cache_key")
+
+  df_ex_only <- data.frame(
+    taxon_name = c("GenA", "GenB"),
+    taxon_id_ott = c("10", NA_character_),
+    compounds_count = c(1L, 0L),
+    ethnobotanical_count = c(0L, 1L),
+    exemplar_ott_id = c(NA_character_, "999"),
+    stringsAsFactors = FALSE
+  )
+  df_no_ex_row <- df_ex_only[1L, , drop = FALSE]
+  expect_false(identical(
+    key_fn("10", df_ex_only, "Fam"),
+    key_fn("10", df_no_ex_row, "Fam")
+  ))
+
+  # Ties on taxon_id_ott and taxon_name must sort deterministically on counts/exemplar
+  df_t1 <- data.frame(
+    taxon_name = c("Same", "Same"),
+    taxon_id_ott = c("10", "10"),
+    compounds_count = c(5L, 1L),
+    ethnobotanical_count = c(0L, 2L),
+    exemplar_ott_id = c("100", "200"),
+    stringsAsFactors = FALSE
+  )
+  df_t2 <- df_t1[2:1, , drop = FALSE]
+  expect_identical(key_fn("10", df_t1, "Fam"), key_fn("10", df_t2, "Fam"))
+})

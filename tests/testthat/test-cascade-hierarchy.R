@@ -234,3 +234,52 @@ test_that("prepare_hierarchy enforces sample/organism/species precedence, strict
   expect_true("Other-ExplicitOtherSc" %in% h_roll$ids)
   expect_true("Pw1-Pw1 Other" %in% h_roll$ids)
 })
+
+test_that("prepare_plot keeps hyphenated pathways, uses exact Other matching, deterministic ties, and tot>0 guard", {
+  prep_h <- pkg_internal("prepare_hierarchy")
+  prep_p <- pkg_internal("prepare_plot")
+
+  df_hyph <- data.frame(
+    organism = c("SpA", "SpB", "SpC"),
+    species = c("SpA", "SpB", "SpC"),
+    sample = c("SpA", "SpB", "SpC"),
+    best_candidate_1 = c("Non-ribosomal peptides", "Other-like", "Other"),
+    best_candidate_2 = c("Cyclic peptides", "RareSub", NA_character_),
+    best_candidate_3 = c("PeptideA", "SubA", NA_character_),
+    weight = c(2, 2, 1),
+    stringsAsFactors = FALSE
+  )
+  h_hyph <- prep_h(df_hyph)
+  p_hyph <- prep_p(h_hyph)
+  expect_true("Non-ribosomal peptides" %in% as.character(p_hyph$parents))
+  expect_false(any(grepl("^Cyclic peptides-", as.character(p_hyph$parents))))
+  # Exact parents == "Other" only: "Other-like" must NOT receive grey palette
+  grey_hex <- pkg_internal("microshades_grey")[[1L]]
+  expect_false(
+    as.character(p_hyph$color[p_hyph$parents == "Other-like"])[1L] %in% grey_hex
+  )
+  expect_true(
+    as.character(p_hyph$color[p_hyph$parents == "Other"])[1L] %in% grey_hex
+  )
+  # Deterministic tie-breaking independent of input row order
+  p_hyph_rev <- prep_p(h_hyph[rev(seq_len(nrow(h_hyph))), ])
+  expect_identical(
+    as.character(p_hyph$parents),
+    as.character(p_hyph_rev$parents)
+  )
+  expect_identical(as.character(p_hyph$ids), as.character(p_hyph_rev$ids))
+
+  # Fallback when no level-1 rows are supplied + tot == 0 guard
+  lvl2_only <- data.frame(
+    parents = c("Terpenoids", "Alkaloids"),
+    ids = c("Terpenoids-Mono", "Alkaloids-Indoles"),
+    labels = c("Mono", "Indoles"),
+    sample = c("SpZ", "SpZ"),
+    species = c("SpZ", "SpZ"),
+    values = c(0, 0),
+    stringsAsFactors = FALSE
+  )
+  p_zero <- prep_p(lvl2_only)
+  expect_identical(p_zero$relative, c(0, 0))
+  expect_false(any(is.nan(p_zero$relative)))
+})

@@ -192,7 +192,14 @@ sparql_execute_json <- function(
       character(1L)
     )
     cols[[j]] <- if (dt_state$is_datetime) {
-      as.POSIXct(vals, format = "%Y-%m-%dT%H:%M:%SZ", tz = "GMT")
+      norm_vals <- sub(
+        "\\.[0-9]+(?=(Z|[+-][0-9]{2}:[0-9]{2})$)",
+        "",
+        vals,
+        perl = TRUE
+      )
+      norm_vals <- sub("\\+00:00$", "Z", norm_vals)
+      as.POSIXct(norm_vals, format = "%Y-%m-%dT%H:%M:%SZ", tz = "GMT")
     } else {
       vals
     }

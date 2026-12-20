@@ -66,18 +66,14 @@ get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
     df_frame$ethnobotanical_count <- as.character(df_frame$ethnobotanical_count)
   }
 
-  df_frame <- df_frame[
-    !is.na(df_frame$taxon_id_ott),
-    ,
-    drop = FALSE
-  ]
+  keep_rows <- !is.na(df_frame$taxon_id_ott)
+  if ("exemplar_ott_id" %in% names(df_frame)) {
+    keep_rows <- keep_rows | !is.na(df_frame$exemplar_ott_id)
+  }
+  df_frame <- df_frame[keep_rows, , drop = FALSE]
   if (nrow(df_frame) > 0L) {
     df_frame <- unique(df_frame)
-    ord <- if ("taxon_name" %in% names(df_frame)) {
-      order(df_frame$taxon_id_ott, df_frame$taxon_name)
-    } else {
-      order(df_frame$taxon_id_ott)
-    }
+    ord <- do.call(order, unname(df_frame))
     df_frame <- df_frame[ord, , drop = FALSE]
   }
 

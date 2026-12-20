@@ -614,3 +614,141 @@ test_that("additional plot_trees data, theme, export, and circular label-size br
   p610 <- circ_fn(c610$tree, c610$td, c610$dc, 1, FALSE, theme_fn())
   expect_s3_class(p610, "gg")
 })
+
+test_that("rescale_fruit_for_tree, compute_compound_ticks, iTOL zero-species, and placeholder behave accurately", {
+  rescale_fn <- pkg_internal("rescale_fruit_for_tree")
+  ticks_fn <- pkg_internal("compute_compound_ticks")
+  bars_fn <- pkg_internal("build_tree_bars_plot")
+  theme_fn <- pkg_internal("build_base_tree_theme")
+  lay_fn <- pkg_internal("estimate_tree_layout")
+  exp_itol <- pkg_internal("export_itol_files")
+  inj <- pkg_internal("inject_tree_search_bar")
+  collapse_fn <- pkg_internal("collapse_unstudied_clades")
+
+  # Global max taxon "AbsentMax" (500) is absent from tree; in-tree max "GenA" (10)
+  # must rescale to bar_frac == 1 and max_display_compounds == 10
+  df_cls <- data.frame(
+    label = c("AbsentMax", "GenA", "GenB"),
+    values = c(500, 10, 2),
+    display_count = c(500, 10, 2),
+    bar_frac = c(1, log1p(10) / log1p(500), log1p(2) / log1p(500)),
+    values_plot = c(1, log1p(10) / log1p(500), log1p(2) / log1p(500)),
+    ids = c("Terpenoids-Mono", "Terpenoids-Mono", "Alkaloids-Indoles"),
+    color = c("#112233", "#112233", "#445566"),
+    taxon_name = c("AbsentMax", "GenA", "GenB"),
+    bar_tooltip = "tip",
+    stringsAsFactors = FALSE
+  )
+  rsc <- rescale_fn(df_cls, c("GenA", "GenB"))
+  expect_identical(rsc$max_display_compounds, 10)
+  expect_equal(unname(rsc$tip_bar_frac[["GenA"]]), 1, tolerance = 1e-12)
+  expect_equal(
+    unname(rsc$tip_bar_frac[["GenB"]]),
+    log1p(2) / log1p(10),
+    tolerance = 1e-12
+  )
+  expect_identical(
+    nrow(rescale_fn(df_cls[0, , drop = FALSE], "GenA")$df_cls),
+    0L
+  )
+
+  # Dynamic ticks cover both small and >1000 maxima
+  expect_identical(ticks_fn(0), c(0, 1))
+  expect_identical(ticks_fn(10), c(0, 1, 10))
+  expect_true(all(c(0, 1000, 2500) %in% ticks_fn(3000)))
+
+  # build_tree_bars_plot applies in-tree rescaling and dynamic scale_size upper limit
+  tr <- ape::read.tree(text = "(GenA:1,GenB:1);")
+  df_cnt <- data.frame(
+    taxon = c("Q1", "Q2"),
+    taxon_name = c("GenA", "GenB"),
+    label = c("GenA", "GenB"),
+    taxon_id_ott = c("1", "2"),
+    compounds_count = c(10L, 2L),
+    species_count = c(1e5, 2),
+    ethnobotanical_count = c(1L, 0L),
+    is_collapsed = FALSE,
+    collapsed_members = "",
+    stringsAsFactors = FALSE
+  )
+  tr_data <- pkg_internal("compute_enriched_tree")(
+    tr,
+    df_cnt,
+    pkg_internal("summarize_compounds_by_label")(df_cls),
+    genus = TRUE
+  )$data
+  p_bars <- bars_fn(
+    tr,
+    tr_data,
+    lay_fn(tr),
+    df_cls,
+    max_display_compounds = 500,
+    genus = TRUE,
+    use_ggiraph = FALSE,
+    base_tree_theme = theme_fn()
+  )
+  sz_scale <- p_bars$scales$get_scales("size")
+  expect_gte(sz_scale$limits[2L], 5)
+  expect_equal(
+    p_bars$data$tip_bar_frac[p_bars$data$isTip & p_bars$data$label == "GenA"],
+    1,
+    tolerance = 1e-12
+  )
+
+  # export_itol_files preserves zero-species genera as 0 (not 1)
+  out_dir <- tempfile("itol_zero_sp_")
+  on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
+  df_cnt_zero <- data.frame(
+    taxon_name = c("GenA", "GenB"),
+    compounds_count = c(0L, 0L),
+    species_count = c(0L, 12L),
+    ethnobotanical_count = c(0L, 1L),
+    stringsAsFactors = FALSE
+  )
+  exp_itol(tr, df_cnt_zero, df_cls[0, , drop = FALSE], out_dir, "Zero", TRUE)
+  sp_lines <- readLines(file.path(out_dir, "Zero_itol_species_richness.txt"))
+  expect_true("GenA\t0" %in% sp_lines)
+  expect_true("GenB\t12" %in% sp_lines)
+
+  # inject_tree_search_bar uses a taxon-agnostic placeholder
+  tmp_html <- tempfile(fileext = ".html")
+  on.exit(unlink(tmp_html), add = TRUE)
+  writeLines("<html><body><div>ok</div></body></html>", tmp_html)
+  inj(tmp_html, title = "Any Family")
+  html_txt <- paste(readLines(tmp_html), collapse = "\n")
+  expect_true(grepl(
+    'placeholder="Search taxon or clade..."',
+    html_txt,
+    fixed = TRUE
+  ))
+  expect_false(grepl("Dendrobium", html_txt, fixed = TRUE))
+  expect_false(grepl("Vanilla", html_txt, fixed = TRUE))
+
+  # collapse_unstudied_clades uses deduplicated cnt_lookup
+  n_tot <- 62L
+  tips <- sprintf("G%02d", seq_len(n_tot))
+  tr_c <- ape::rcoal(n_tot, tip.label = tips)
+  df_dup <- data.frame(
+    taxon_name = c(tips[1L], tips),
+    ethnobotanical_count = c(9L, rep(2L, n_tot)),
+    species_count = c(5L, rep(1L, n_tot)),
+    stringsAsFactors = FALSE
+  )
+  res_c <- collapse_fn(
+    tr_c,
+    df_dup,
+    data.frame(
+      taxon_name = character(0),
+      ids = character(0),
+      values = numeric(0),
+      stringsAsFactors = FALSE
+    )
+  )
+  expect_identical(nrow(res_c$df_counted), n_tot)
+  expect_identical(
+    res_c$df_counted$ethnobotanical_count[
+      res_c$df_counted$taxon_name == tips[1L]
+    ],
+    9L
+  )
+})

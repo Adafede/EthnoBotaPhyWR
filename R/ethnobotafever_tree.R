@@ -393,6 +393,13 @@ ethnobotafever_tree <- function(
     )
   ) |>
     tidytable::filter(!is.na(compound_smiles_canonical)) |>
+    tidytable::arrange(
+      taxon_name,
+      connectivity_layer,
+      compound_inchikey,
+      compound_smiles_canonical
+    ) |>
+    tidytable::distinct(taxon_name, connectivity_layer, .keep_all = TRUE) |>
     build_compound_classes(classes)
 
   taxa_compounds_classes_sub <- taxa_known |>

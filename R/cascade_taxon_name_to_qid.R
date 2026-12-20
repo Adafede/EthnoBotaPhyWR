@@ -37,6 +37,8 @@ taxon_name_to_qid <- function(taxon_name) {
   }
 
   safe_name <- gsub("([\"\\\\])", "\\\\\\1", taxon_name)
+  safe_name <- gsub("\r", "\\r", safe_name, fixed = TRUE)
+  safe_name <- gsub("\n", "\\n", safe_name, fixed = TRUE)
   query <- paste0(
     "PREFIX wdt: <http://www.wikidata.org/prop/direct/>\n",
     "SELECT DISTINCT ?taxon WHERE {\n",

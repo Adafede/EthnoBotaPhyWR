@@ -97,29 +97,97 @@ scale_fruit_values_by_taxon <- function(df_cls, df_cnt) {
 }
 
 #' @noRd
+rescale_fruit_for_tree <- function(df_cls, tip_labels) {
+  if (nrow(df_cls) == 0L || length(tip_labels) == 0L) {
+    return(list(
+      df_cls = df_cls[0L, , drop = FALSE],
+      max_display_compounds = 0,
+      tip_bar_frac = stats::setNames(numeric(0L), character(0L))
+    ))
+  }
+  sub <- df_cls[df_cls$label %in% tip_labels, , drop = FALSE]
+  if (nrow(sub) == 0L) {
+    return(list(
+      df_cls = sub,
+      max_display_compounds = 0,
+      tip_bar_frac = stats::setNames(numeric(0L), character(0L))
+    ))
+  }
+  if (!"values" %in% names(sub)) {
+    dc_max <- if ("display_count" %in% names(sub)) {
+      max(as.numeric(sub$display_count), 0, na.rm = TRUE)
+    } else {
+      0
+    }
+    return(list(
+      df_cls = sub,
+      max_display_compounds = if (is.finite(dc_max)) dc_max else 0,
+      tip_bar_frac = stats::setNames(numeric(0L), character(0L))
+    ))
+  }
+  vals <- parse_numeric_clean(
+    sub$values,
+    default = 0,
+    min_val = 0,
+    warn_context = "rescale_fruit_for_tree(values)"
+  )
+  totals <- stats::ave(vals, sub$label, FUN = sum)
+  dc <- if ("display_count" %in% names(sub)) {
+    as.numeric(sub$display_count)
+  } else {
+    totals
+  }
+  dc_pos <- ifelse(is.finite(dc) & dc > 0, dc, 0)
+  log_totals <- log1p(dc_pos)
+  max_log <- max(log_totals, na.rm = TRUE)
+  max_dc <- max(dc_pos, na.rm = TRUE)
+  if (!is.finite(max_log) || max_log <= 0) {
+    sub$bar_frac <- rep(0, nrow(sub))
+    sub$values_plot <- rep(0, nrow(sub))
+  } else {
+    sub$bar_frac <- ifelse(totals > 0 & dc_pos > 0, log_totals / max_log, 0)
+    sub$values_plot <- ifelse(totals > 0, (vals / totals) * sub$bar_frac, 0)
+  }
+  bar_by_lbl <- tapply(sub$bar_frac, sub$label, function(x) {
+    max(x, 0, na.rm = TRUE)
+  })
+  tip_bar_frac <- stats::setNames(as.numeric(bar_by_lbl), names(bar_by_lbl))
+  list(
+    df_cls = sub,
+    max_display_compounds = max_dc,
+    tip_bar_frac = tip_bar_frac
+  )
+}
+
+#' @noRd
+compute_compound_ticks <- function(max_display_compounds) {
+  cap <- max(1, max_display_compounds)
+  raw_ticks <- c(0, 1, 10, 50, 100, 250, 500, 1000)
+  if (cap > 1000) {
+    extra_mag <- 10^seq(3, floor(log10(cap)))
+    raw_ticks <- unique(c(
+      raw_ticks,
+      extra_mag * 2.5,
+      extra_mag * 5,
+      extra_mag * 10
+    ))
+  }
+  keep_ticks <- sort(unique(raw_ticks[raw_ticks <= cap]))
+  if (
+    length(keep_ticks) > 0L &&
+      max_display_compounds > max(keep_ticks) * 1.15
+  ) {
+    keep_ticks <- c(keep_ticks, as.integer(round(max_display_compounds)))
+  }
+  keep_ticks
+}
+
+#' @noRd
 postorder_subtrees <- function(tr) {
-  n_t <- length(tr$tip.label)
-  n_i <- tr$Nnode
-  if (n_i <= 0L) {
+  if (tr$Nnode <= 0L) {
     return(list())
   }
-  tr_p <- ape::reorder.phylo(tr, "postorder")
-  desc_list <- vector("list", n_t + n_i)
-  for (k in seq_len(n_t)) {
-    desc_list[[k]] <- k
-  }
-  e_mat <- tr_p$edge
-  p_seq <- unique(e_mat[, 1L], fromLast = TRUE)
-  children_by_parent <- split(e_mat[, 2L], match(e_mat[, 1L], p_seq))
-  # fromLast = TRUE guarantees child internal clades complete before parent u
-  for (k in seq_along(p_seq)) {
-    u <- p_seq[k]
-    desc_list[[u]] <- unlist(
-      desc_list[children_by_parent[[k]]],
-      use.names = FALSE
-    )
-  }
-  desc_list[(n_t + 1L):(n_t + n_i)]
+  unclass(ape::prop.part(tr))
 }
 
 #' @noRd
@@ -290,8 +358,11 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
     label = kept_labels,
     species_count = as.numeric(state$tip_species[kept_labels]),
     ethnobotanical_count = ifelse(
-      kept_labels %in% df_cnt$taxon_name,
-      df_cnt$ethnobotanical_count[match(kept_labels, df_cnt$taxon_name)],
+      kept_labels %in% cnt_lookup$taxon_name,
+      cnt_lookup$ethnobotanical_count[match(
+        kept_labels,
+        cnt_lookup$taxon_name
+      )],
       0
     ),
     tip_weight = as.numeric(state$tip_weight[kept_labels]),
@@ -450,14 +521,16 @@ compute_enriched_tree <- function(
   tree,
   df_cnt,
   compound_summary_by_label,
-  genus = TRUE
+  genus = TRUE,
+  compute_signal = TRUE
 ) {
   raw_bv <- calculate_branches_values(
     tree = tree,
     df = df_cnt,
     variable = "ethnobotanical_count",
     name = "ethnobotanical_species_average",
-    method = "phylo"
+    method = "phylo",
+    compute_signal = compute_signal
   )
   list(
     data = enrich_tree_data(
@@ -483,14 +556,7 @@ compute_bar_axis_geometry <- function(
   bar_span <- max_x * layout_cfg$fruit_width
   n_tips_tree <- max(1L, length(tree$tip.label))
   max_log_val <- log1p(max(1, max_display_compounds))
-  raw_ticks <- c(0, 1, 10, 50, 100, 250, 500, 1000)
-  keep_ticks <- raw_ticks[raw_ticks <= max(1, max_display_compounds)]
-  if (
-    length(keep_ticks) > 0L &&
-      max_display_compounds > max(keep_ticks) * 1.15
-  ) {
-    keep_ticks <- c(keep_ticks, as.integer(round(max_display_compounds)))
-  }
+  keep_ticks <- compute_compound_ticks(max_display_compounds)
   tick_x_vals <- bar_x0 + bar_span * (log1p(keep_ticks) / max_log_val)
   tick_df <- data.frame(
     tick_x = tick_x_vals,

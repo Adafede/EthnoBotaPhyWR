@@ -9,7 +9,8 @@ calculate_branches_values(
   df,
   variable,
   name,
-  method = c("mean", "phylo")
+  method = c("mean", "phylo"),
+  compute_signal = TRUE
 )
 }
 \arguments{
@@ -29,6 +30,10 @@ tree's branch lengths, or Grafen branch lengths with \code{power = 1} when the
 tree has none). Terminal branches of collapsed tips with \code{tip_weight} \code{w}
 enter ASR with effective branch length \code{b / w}, equivalent to \code{w}
 independent observations at distance \code{b}.}
+
+\item{compute_signal}{Logical. Whether to compute Blomberg's \code{K}
+phylogenetic signal (default \code{TRUE}). Set \code{FALSE} to skip permutation testing
+when building auxiliary trees such as the collapsed display tree.}
 }
 \value{
 A \code{data.frame} with \code{parent}, \code{node}, \code{label}, \code{count}, \code{phylo_asr},

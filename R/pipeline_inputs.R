@@ -80,13 +80,17 @@ resolve_input_table <- function(x, label) {
 #' @noRd
 resolve_single_taxon_qid <- function(name) {
   qids <- taxon_name_to_qid(name)
-  qids <- qids[!is.na(qids) & nzchar(qids)]
+  qids <- unique(qids[!is.na(qids) & nzchar(qids)])
   if (length(qids) == 0L) {
     stop(
       sprintf("Could not resolve Wikidata QID for '%s'", name),
       call. = FALSE
     )
   }
+  qids <- qids[order(
+    parse_numeric_clean(sub("^Q", "", qids), default = Inf),
+    qids
+  )]
   if (length(qids) > 1L) {
     logger::log_warn(
       "Multiple Wikidata QIDs matched '",
@@ -148,7 +152,13 @@ merge_local_with_wd <- function(
 extract_subrank <- function(taxa_wd, rank_qid) {
   taxa_wd |>
     tidytable::filter(taxon_rank == rank_qid) |>
-    tidytable::mutate(generic_epithet = sub(" .*", "", taxon_name)) |>
+    tidytable::mutate(
+      generic_epithet = sub(
+        " .*",
+        "",
+        sub("^\u00d7\\s+", "\u00d7", trimws(as.character(taxon_name)))
+      )
+    ) |>
     tidytable::distinct(taxon, generic_epithet)
 }
 
@@ -158,37 +168,48 @@ join_ott_ids <- function(df, taxa_ott_wd, distinct_col) {
     tidytable::inner_join(taxa_ott_wd, by = "taxon") |>
     tidytable::mutate(taxon_id_ott = normalize_ott_ids(taxon_id_ott)) |>
     tidytable::filter(!is.na(taxon_id_ott)) |>
+    tidytable::arrange(taxon, as.integer(taxon_id_ott)) |>
     tidytable::distinct(tidytable::all_of(distinct_col), .keep_all = TRUE)
 }
 
 #' @noRd
 classify_smiles_cached <- function(smiles, path_classes) {
-  smiles <- blank_to_na(smiles)
+  smiles <- unique(blank_to_na(smiles))
   smiles <- smiles[!is.na(smiles)]
   classes_known <- resolve_input_table(path_classes, "path_classes")
-  smiles_unknown <- character(0)
   if (!is.null(classes_known)) {
     classes_known <- tidytable::distinct(classes_known)
     cached_valid <- classes_known$query[!is.na(classes_known$glycoside)]
     smiles_unknown <- smiles[!smiles %in% cached_valid]
-    if (length(smiles_unknown) > 0L) {
-      classes <- smiles_unknown |>
-        get_npclassifier_taxonomy() |>
-        tidytable::bind_rows() |>
-        tidytable::bind_rows(classes_known) |>
-        tidytable::distinct(query, .keep_all = TRUE)
-    } else {
-      classes <- classes_known
-    }
   } else {
-    classes <- smiles |>
+    smiles_unknown <- smiles
+  }
+  has_new <- length(smiles_unknown) > 0L
+  if (has_new) {
+    new_classes <- smiles_unknown |>
       get_npclassifier_taxonomy() |>
       tidytable::bind_rows()
+    classes <- if (!is.null(classes_known)) {
+      tidytable::bind_rows(new_classes, classes_known)
+    } else {
+      new_classes
+    }
+  } else {
+    classes <- classes_known
+  }
+  if (
+    !is.null(classes) &&
+      nrow(classes) > 0L &&
+      all(c("query", "glycoside") %in% names(classes))
+  ) {
+    classes <- classes |>
+      tidytable::arrange(is.na(glycoside)) |>
+      tidytable::distinct(query, .keep_all = TRUE)
   }
   if (
     is.character(path_classes) &&
       length(path_classes) == 1L &&
-      (is.null(classes_known) || length(smiles_unknown) > 0L)
+      (is.null(classes_known) || has_new)
   ) {
     classes |>
       tidytable::fwrite(file = path_classes, sep = "\t")

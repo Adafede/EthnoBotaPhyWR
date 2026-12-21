@@ -9,26 +9,11 @@
 ## Adapted from cascade's hierarchy rollup utilities (R/hierarchy.R in
 ## adafede/cascade).
 
-#' @title Prepare hierarchy
+#' Transform NPClassifier annotations into a mass-conserving 3-level hierarchy
 #'
-#' @description
-#' Transforms NPClassifier pathway, superclass, and class annotations into an
-#' exact mass-conserving 3-level parent-child hierarchy suitable for
-#' `prepare_plot()`. Ranks top pathways and top 4 named superclasses per pathway
-#' by marginal abundance (with deterministic tie-breaking) and folds remaining
-#' superclasses into `<Pathway> Other`.
-#'
-#' @param dataframe Data.frame. Classified structures with `best_candidate_1`
-#' (pathway), `best_candidate_2` (superclass), `best_candidate_3` (class),
-#' `sample`/`organism`/`species`, and optional positive `weight` (default 1).
-#'
-#' @return A `tidytable` with prepared hierarchy counts (`parents`, `ids`,
-#' `labels`, `sample`, `species`, `values`).
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_2258` (Cheminformatics)
-#' - Operation: `http://edamontology.org/operation_2990` (Classification)
-#'
+#' Ranks top pathways and top 4 named superclasses per pathway by marginal
+#' abundance (deterministic tie-breaking), folding remaining superclasses into
+#' `<Pathway> Other`.
 #' @noRd
 prepare_hierarchy <- function(dataframe) {
   df <- as.data.frame(dataframe, stringsAsFactors = FALSE)

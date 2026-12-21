@@ -281,6 +281,10 @@ test_that("get_results_wd helpers construct valid QLever SPARQL queries and vali
     calls$records[[4L]]$sparql_query,
     fixed = TRUE
   ))
+  expect_false(grepl(
+    "SELECT DISTINCT \\?taxon \\?taxon_id_ott \\?taxon_use",
+    calls$records[[4L]]$sparql_query
+  ))
   expect_false(grepl("wd:Q", calls$records[[5L]]$sparql_query, fixed = TRUE))
   expect_true(grepl("wdt:P235", calls$records[[5L]]$sparql_query, fixed = TRUE))
 
@@ -453,29 +457,114 @@ test_that("taxon_name_to_qid and query_wikidata_with_retry validate boundaries a
   )
   log_env <- new.env(parent = emptyenv())
   log_env$msgs <- character(0)
-  prev_app <- logger::log_appender()
-  on.exit(
-    logger::log_appender(
-      if (is.function(prev_app)) {
-        prev_app
-      } else {
-        get(
-          as.character(prev_app),
-          mode = "function",
-          envir = asNamespace("logger")
-        )
-      }
-    ),
-    add = TRUE
-  )
-  logger::log_appender(function(lines) {
-    log_env$msgs <- c(log_env$msgs, lines)
-  })
-  expect_error(
-    q_retry(max_retries = 3L, base_delay = 0.001),
-    "TOO MANY REQUESTS"
+  with_test_log_appender(
+    function(lines) {
+      log_env$msgs <- c(log_env$msgs, lines)
+    },
+    expect_error(
+      q_retry(max_retries = 3L, base_delay = 0.001),
+      "TOO MANY REQUESTS"
+    )
   )
   expect_identical(state$calls, 3L)
   expect_true(any(grepl("0.001 seconds", log_env$msgs, fixed = TRUE)))
   expect_true(any(grepl("0.002 seconds", log_env$msgs, fixed = TRUE)))
+})
+
+test_that("SPARQL transport, ISO-8601 offsets, retry regex, and NPClassifier dedup behave accurately", {
+  sp_json <- pkg_internal("sparql_execute_json")
+  sp_fb <- pkg_internal("sparql_execute_with_fallback")
+  q_retry <- pkg_internal("query_wikidata_with_retry")
+  npc <- pkg_internal("get_npclassifier_taxonomy")
+
+  # Non-list cell and non-UTC ISO-8601 offsets
+  offset_json <- paste0(
+    '{"head":{"vars":["ts","val"]},',
+    '"results":{"bindings":[',
+    '{"ts":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#dateTime",',
+    '"value":"2026-05-01T14:00:00.25+02:00"},"val":"not_a_list"},',
+    '{"ts":{"type":"literal","datatype":"http://www.w3.org/2001/XMLSchema#dateTime",',
+    '"value":"2026-05-01T07:00:00-05:00"},"val":{"type":"literal","value":"ok"}}',
+    "]}}"
+  )
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(status_code = 200L, content = charToRaw(offset_json))
+    },
+    .package = "curl"
+  )
+  dt_off <- sp_json("https://example.org/sparql", "SELECT *", "agent", 5L, TRUE)
+  expect_identical(
+    format(dt_off$ts, "%Y-%m-%dT%H:%M:%SZ", tz = "GMT"),
+    c("2026-05-01T12:00:00Z", "2026-05-01T12:00:00Z")
+  )
+  expect_identical(dt_off$val, c(NA_character_, "ok"))
+
+  # sparql_execute_with_fallback re-throws HTTP 429/5xx/timeout without alternate call
+  alt_state <- new.env(parent = emptyenv())
+  for (msg in c(
+    "HTTP 429 Too Many Requests",
+    "The requested URL returned error: 503",
+    "Operation timed out",
+    "Could not resolve host"
+  )) {
+    alt_state$json_calls <- 0L
+    testthat::local_mocked_bindings(
+      curl_download = function(...) stop(msg),
+      curl_fetch_memory = function(...) {
+        alt_state$json_calls <- alt_state$json_calls + 1L
+        stop("alternate should not run")
+      },
+      .package = "curl"
+    )
+    expect_error(
+      sp_fb("https://example.org/sparql", "SELECT *", "agent", 5L, TRUE),
+      msg,
+      fixed = TRUE
+    )
+    expect_identical(alt_state$json_calls, 0L)
+  }
+
+  # query_wikidata_with_retry matches "returned error: 429/5xx"
+  retry_state <- new.env(parent = emptyenv())
+  retry_state$calls <- 0L
+  testthat::local_mocked_bindings(
+    query_wikidata = function(...) {
+      retry_state$calls <- retry_state$calls + 1L
+      if (retry_state$calls == 1L) {
+        stop("The requested URL returned error: 429")
+      }
+      "ok"
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  expect_identical(q_retry(max_retries = 2L, base_delay = 0), "ok")
+  expect_identical(retry_state$calls, 2L)
+
+  # get_npclassifier_taxonomy deduplicates repeated SMILES before HTTP requests
+  npc_state <- new.env(parent = emptyenv())
+  npc_state$calls <- 0L
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      npc_state$calls <- npc_state$calls + 1L
+      payload <- list(
+        pathway_results = list("Terpenoids"),
+        superclass_results = list("Monoterpenoids"),
+        class_results = list("Iridoids"),
+        isglycoside = list(FALSE)
+      )
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+      )
+    },
+    .package = "curl"
+  )
+  dup_out <- npc(c("CCO", "CCO", "CCC", "CCO"))
+  expect_identical(npc_state$calls, 2L)
+  expect_length(dup_out, 4L)
+  expect_identical(
+    vapply(dup_out, `[[`, character(1L), "query"),
+    c("CCO", "CCO", "CCC", "CCO")
+  )
 })

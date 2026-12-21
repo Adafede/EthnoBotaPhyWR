@@ -1,19 +1,7 @@
-#' @title Query Wikidata with retries
+#' Query Wikidata with linear backoff retries for transient errors
 #'
-#' @description
-#' Runs a Wikidata query and retries transient failures (HTTP 429 and 5xx,
-#' rate limits, timeouts) with linearly increasing delay. Other errors are
-#' raised immediately.
-#'
-#' @param ... Arguments passed to `query_wikidata()`.
-#' @param max_retries Integer. Maximum number of attempts before failing.
-#' @param base_delay Numeric. Base delay for retry backoff.
-#'
-#' @return The query result returned by `query_wikidata()`.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_3077` (Data acquisition)
-#' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
+#' Retries HTTP 429 and 5xx, rate limits, and timeouts; raises other errors
+#' immediately.
 #'
 #' @noRd
 query_wikidata_with_retry <- function(..., max_retries = 5L, base_delay = 2) {
@@ -24,7 +12,7 @@ query_wikidata_with_retry <- function(..., max_retries = 5L, base_delay = 2) {
       error = function(e) {
         if (
           grepl(
-            "HTTP (error )?(429|5[0-9]{2})|Too Many Requests|rate limit|time(d)? ?out",
+            "HTTP (error )?(429|5[0-9]{2})|returned error:\\s*(429|5[0-9]{2})|Too Many Requests|rate limit|time(d)? ?out",
             conditionMessage(e),
             ignore.case = TRUE
           ) &&
@@ -97,20 +85,7 @@ taxon_name_to_qid <- function(taxon_name) {
     strip_wikidata_entity_prefix()
 }
 
-#' @title Get subtaxa from Wikidata
-#'
-#' @description
-#' Retrieves all subtaxa and their ranks for a given Wikidata taxon QID.
-#'
-#' @param taxon_qid Character. Wikidata QID of the focal taxon.
-#'
-#' @return A data frame with the retrieved taxon names and ranks.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_0637` (Taxonomy)
-#' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
-#' - Data: `http://edamontology.org/data_1868` (Taxon)
-#'
+#' Retrieve all subtaxa and their ranks for a Wikidata taxon QID
 #' @noRd
 get_subtaxa_wd <- function(taxon_qid) {
   query_qlever_wd(
@@ -129,21 +104,7 @@ get_subtaxa_wd <- function(taxon_qid) {
   )
 }
 
-#' @title Get OTT IDs from Wikidata
-#'
-#' @description
-#' Retrieves the Open Tree of Life identifiers for all subtaxa of the given
-#' Wikidata taxon.
-#'
-#' @param taxon_qid Character. Wikidata QID of the focal taxon.
-#'
-#' @return A data frame with the retrieved taxon identifiers and OTT IDs.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_3293` (Phylogenetics)
-#' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
-#' - Data: `http://edamontology.org/data_1868` (Taxon)
-#'
+#' Retrieve Open Tree of Life identifiers for subtaxa of a Wikidata taxon QID
 #' @noRd
 get_ott_ids_wd <- function(taxon_qid) {
   query_qlever_wd(
@@ -161,22 +122,7 @@ get_ott_ids_wd <- function(taxon_qid) {
   )
 }
 
-#' @title Get compounds from Wikidata
-#'
-#' @description
-#' Retrieves compound annotations for a given Wikidata taxon QID.
-#'
-#' @param taxon_qid Character. Wikidata QID of the focal taxon.
-#'
-#' @return A data frame with compound, SMILES, InChIKey, and taxon identifiers.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_2258` (Cheminformatics)
-#' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
-#' - Data: `http://edamontology.org/data_1463` (Small molecule structure)
-#' - Format: `http://edamontology.org/format_1196` (SMILES),
-#'   `http://edamontology.org/format_1199` (InChIKey)
-#'
+#' Retrieve compound annotations for a Wikidata taxon QID
 #' @noRd
 get_compounds_wd <- function(taxon_qid) {
   query_qlever_wd(
@@ -198,19 +144,7 @@ get_compounds_wd <- function(taxon_qid) {
   )
 }
 
-#' @title Get ethnobotanical uses from Wikidata
-#'
-#' @description
-#' Retrieves ethnobotanical-use annotations for a given Wikidata taxon QID.
-#'
-#' @param taxon_qid Character. Wikidata QID of the focal taxon.
-#'
-#' @return A data frame with the retrieved use information.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_0780` (Plant biology)
-#' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
-#'
+#' Retrieve referenced ethnobotanical-use taxa for a Wikidata taxon QID
 #' @noRd
 get_uses_wd <- function(taxon_qid) {
   query_qlever_wd(
@@ -221,7 +155,7 @@ get_uses_wd <- function(taxon_qid) {
       "PREFIX prov: <http://www.w3.org/ns/prov#>\n",
       "PREFIX wd: <http://www.wikidata.org/entity/>\n",
       "PREFIX wdt: <http://www.wikidata.org/prop/direct/>\n",
-      "SELECT DISTINCT ?taxon ?taxon_id_ott ?taxon_use ?ref WHERE {\n",
+      "SELECT DISTINCT ?taxon ?taxon_id_ott WHERE {\n",
       "  ?taxon (wdt:P171*) wd:",
       taxon_qid,
       ".\n",
@@ -235,18 +169,7 @@ get_uses_wd <- function(taxon_qid) {
   )
 }
 
-#' @title Get LOTUS data from Wikidata
-#'
-#' @description
-#' Retrieves LOTUS compound annotations from Wikidata.
-#'
-#' @return A data frame with compound, SMILES, InChIKey, and taxon identifiers.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_2258` (Cheminformatics)
-#' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
-#' - Data: `http://edamontology.org/data_1463` (Small molecule structure)
-#'
+#' Retrieve LOTUS compound annotations from Wikidata
 #' @noRd
 get_lotus_wd <- function() {
   query_qlever_wd(

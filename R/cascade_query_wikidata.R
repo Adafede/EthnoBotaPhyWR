@@ -177,7 +177,7 @@ sparql_execute_json <- function(
       bindings,
       function(row) {
         cell <- row[[col]]
-        if (is.null(cell)) {
+        if (!is.list(cell)) {
           return(NA_character_)
         }
         if (!dt_state$is_datetime) {
@@ -197,8 +197,9 @@ sparql_execute_json <- function(
         vals,
         perl = TRUE
       )
-      norm_vals <- sub("\\+00:00$", "Z", norm_vals)
-      as.POSIXct(norm_vals, format = "%Y-%m-%dT%H:%M:%SZ", tz = "GMT")
+      norm_vals <- sub("Z$", "+0000", norm_vals)
+      norm_vals <- sub("([+-][0-9]{2}):([0-9]{2})$", "\\1\\2", norm_vals)
+      as.POSIXct(norm_vals, format = "%Y-%m-%dT%H:%M:%S%z", tz = "GMT")
     } else {
       vals
     }
@@ -248,11 +249,25 @@ sparql_execute_with_fallback <- function(
       use_post = use_post
     ),
     error = function(e) {
+      msg <- conditionMessage(e)
+      is_transport_error <- grepl(
+        paste0(
+          "HTTP (error )?(429|5[0-9]{2})|returned error:\\s*(429|5[0-9]{2})|",
+          "Too Many Requests|rate limit|time(d)? ?out|",
+          "could not resolve host|failed to connect|connection reset|",
+          "network is unreachable|ssl connect error|empty reply"
+        ),
+        msg,
+        ignore.case = TRUE
+      )
+      if (is_transport_error) {
+        stop(e)
+      }
       logger::log_warn(
         "Preferred format attempt failed on ",
         ep,
         " (",
-        conditionMessage(e),
+        msg,
         "); retrying with alternate format."
       )
       alternate(
@@ -319,35 +334,11 @@ validate_query_wikidata_args <- function(
   }
 }
 
-#' @title Query a SPARQL endpoint
+#' Query a SPARQL endpoint returning a `data.table`
 #'
-#' @description
-#' Runs a SPARQL query and returns a `data.table`. Requests gzip-encoded CSV,
-#' downloads it to a temporary file, and parses it with `data.table::fread()`.
-#' If that fails, retries the same endpoint with SPARQL JSON results; if both
-#' fail and `fallback = TRUE`, retries on the QLever Wikidata endpoint with a
-#' warning.
-#'
-#' @param sparql_query  Character. SPARQL query string.
-#' @param remove_url    Logical. Strip `http://www.wikidata.org/entity/` prefix
-#'                      from character columns (default TRUE).
-#' @param endpoint      Character. SPARQL endpoint URL.
-#' @param agent         Character. User-Agent header string.
-#' @param timeout       Integer. Total request timeout in seconds
-#'                      (default 3600).
-#' @param fallback      Logical. Retry with QLever Wikidata endpoint on failure.
-#' @param headers       Character or NULL. `Accept` header of the first
-#'                      attempt; a value containing `json` makes JSON the
-#'                      first format.
-#' @param post          Logical. If TRUE, send the query as an
-#'                      `application/x-www-form-urlencoded` POST body instead
-#'                      of a GET parameter.
-#'
-#' @return A `data.table`.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_3077` (Data acquisition)
-#' - Operation: `http://edamontology.org/operation_2422` (Data retrieval)
+#' Tries the preferred format (CSV by default, or JSON if `headers` contains
+#' `json`), retrying with the alternate format on format/parse failures and
+#' falling back to QLever when `fallback = TRUE`.
 #'
 #' @noRd
 query_wikidata <- function(

@@ -27,6 +27,227 @@ prepare_fruit_layer_data <- function(df_classes_plot, tip_labels, use_ggiraph) {
 }
 
 #' @noRd
+add_tree_tip_layers <- function(p_base, layout_cfg, label_x, use_ggiraph) {
+  hot_filter <- function(d) {
+    d[!d$isTip & !is.na(d$is_hot_node) & d$is_hot_node, , drop = FALSE]
+  }
+  tip_filter <- function(d) d[d$isTip, , drop = FALSE]
+  if (use_ggiraph) {
+    return(
+      p_base +
+        ggiraph::geom_point_interactive(
+          data = hot_filter,
+          mapping = ggplot2::aes(
+            x = x,
+            y = y,
+            tooltip = tooltip_text,
+            data_id = as.character(node)
+          ),
+          shape = 18L,
+          size = 3.2,
+          color = "#dc2626",
+          inherit.aes = FALSE
+        ) +
+        ggiraph::geom_point_interactive(
+          data = tip_filter,
+          mapping = ggplot2::aes(
+            x = x,
+            y = y,
+            size = tip_size,
+            shape = tip_shape,
+            tooltip = tooltip_text,
+            data_id = label
+          )
+        ) +
+        ggiraph::geom_text_interactive(
+          data = tip_filter,
+          mapping = ggplot2::aes(
+            x = label_x,
+            y = y,
+            label = label,
+            fontface = label_face,
+            tooltip = tooltip_text,
+            data_id = label
+          ),
+          hjust = 0,
+          size = layout_cfg$label_size
+        )
+    )
+  }
+  p_base +
+    ggplot2::geom_point(
+      data = hot_filter,
+      mapping = ggplot2::aes(x = x, y = y),
+      shape = 18L,
+      size = 3.2,
+      color = "#dc2626",
+      inherit.aes = FALSE
+    ) +
+    ggtree::geom_tippoint(
+      mapping = ggplot2::aes(size = tip_size, shape = tip_shape)
+    ) +
+    ggplot2::geom_text(
+      data = tip_filter,
+      mapping = ggplot2::aes(
+        x = label_x,
+        y = y,
+        label = label,
+        fontface = label_face
+      ),
+      hjust = 0,
+      size = layout_cfg$label_size
+    )
+}
+
+#' @noRd
+add_bar_axis_layers <- function(
+  p_out,
+  geom,
+  layout_cfg,
+  max_x,
+  label_x,
+  taxon_hdr_label
+) {
+  bar_x0 <- geom$bar_x0
+  bar_span <- geom$bar_span
+  n_tips_tree <- geom$n_tips_tree
+  tick_df <- geom$tick_df
+  tick_bottom_df <- geom$tick_bottom_df
+  grid_df <- geom$grid_df
+
+  header_annot <- function(x, label, hjust = 0.5) {
+    ggplot2::annotate(
+      "text",
+      x = x,
+      y = n_tips_tree + 2.45,
+      label = label,
+      size = layout_cfg$label_size * 0.86,
+      fontface = "bold",
+      color = "#1e293b",
+      hjust = hjust,
+      vjust = 0
+    )
+  }
+
+  p_out +
+    ggplot2::geom_segment(
+      data = grid_df,
+      mapping = ggplot2::aes(
+        x = tick_x,
+        xend = tick_x,
+        y = y,
+        yend = tick_y
+      ),
+      linetype = "dashed",
+      linewidth = 0.22,
+      color = "#cbd5e1",
+      alpha = 0.55,
+      inherit.aes = FALSE
+    ) +
+    ggplot2::annotate(
+      "segment",
+      x = bar_x0,
+      xend = bar_x0,
+      y = 0.25,
+      yend = n_tips_tree + 0.90,
+      color = "#64748b",
+      linewidth = 0.35
+    ) +
+    ggplot2::geom_text(
+      data = function(d) {
+        d[d$isTip & nzchar(d$bar_count_label), , drop = FALSE]
+      },
+      mapping = ggplot2::aes(
+        x = bar_x0 + bar_span * tip_bar_frac + 0.008 * max_x,
+        y = y,
+        label = bar_count_label
+      ),
+      hjust = 0,
+      size = layout_cfg$label_size * 0.80,
+      color = "#334155",
+      inherit.aes = FALSE
+    ) +
+    ggplot2::annotate(
+      "segment",
+      x = 0,
+      xend = max_x * 0.96,
+      y = n_tips_tree + 0.85,
+      yend = n_tips_tree + 0.85,
+      color = "#cbd5e1",
+      linewidth = 0.30
+    ) +
+    ggplot2::annotate(
+      "segment",
+      x = label_x,
+      xend = bar_x0 - 0.01 * max_x,
+      y = n_tips_tree + 0.85,
+      yend = n_tips_tree + 0.85,
+      color = "#cbd5e1",
+      linewidth = 0.30
+    ) +
+    ggplot2::annotate(
+      "segment",
+      x = bar_x0,
+      xend = bar_x0 + bar_span,
+      y = n_tips_tree + 0.85,
+      yend = n_tips_tree + 0.85,
+      color = "#64748b",
+      linewidth = 0.35
+    ) +
+    ggplot2::annotate(
+      "segment",
+      x = bar_x0,
+      xend = bar_x0 + bar_span,
+      y = 0.25,
+      yend = 0.25,
+      color = "#64748b",
+      linewidth = 0.35
+    ) +
+    ggplot2::geom_segment(
+      data = rbind(tick_df, tick_bottom_df),
+      mapping = ggplot2::aes(
+        x = tick_x,
+        xend = tick_x,
+        y = tick_y - 0.22,
+        yend = tick_y + 0.22
+      ),
+      color = "#64748b",
+      linewidth = 0.35,
+      inherit.aes = FALSE
+    ) +
+    ggplot2::geom_text(
+      data = tick_df,
+      mapping = ggplot2::aes(
+        x = tick_x,
+        y = tick_y + 0.45,
+        label = tick_label
+      ),
+      size = layout_cfg$label_size * 0.76,
+      color = "#475569",
+      vjust = 0,
+      inherit.aes = FALSE
+    ) +
+    ggplot2::geom_text(
+      data = tick_bottom_df,
+      mapping = ggplot2::aes(
+        x = tick_x,
+        y = tick_y - 0.45,
+        label = tick_label
+      ),
+      size = layout_cfg$label_size * 0.76,
+      color = "#475569",
+      vjust = 1,
+      inherit.aes = FALSE
+    ) +
+    header_annot(
+      max_x * 0.48,
+      "Phylogenetic topology (Open Tree of Life)"
+    ) +
+    header_annot(label_x, taxon_hdr_label, hjust = 0) +
+    header_annot(bar_x0 + bar_span / 2, "Reported compounds (log scale)")
+}
+
+#' @noRd
 build_tree_bars_plot <- function(
   tree,
   tr_data,
@@ -42,7 +263,11 @@ build_tree_bars_plot <- function(
   rescaled <- rescale_fruit_for_tree(df_classes_plot, tree$tip.label)
   df_classes_tree <- rescaled$df_cls
   if ("tip_bar_frac" %in% names(tr_data)) {
-    frac_idx <- match(tr_data$label, names(rescaled$tip_bar_frac))
+    frac_idx <- match(
+      tr_data$label,
+      names(rescaled$tip_bar_frac),
+      incomparables = NA_character_
+    )
     tr_data$tip_bar_frac <- ifelse(
       tr_data$is_tip & !is.na(frac_idx),
       rescaled$tip_bar_frac[frac_idx],
@@ -75,73 +300,7 @@ build_tree_bars_plot <- function(
       color = "#9ca3af"
     )
 
-  if (use_ggiraph) {
-    p_base <- p_base +
-      ggiraph::geom_point_interactive(
-        data = function(d) {
-          d[!d$isTip & !is.na(d$is_hot_node) & d$is_hot_node, , drop = FALSE]
-        },
-        mapping = ggplot2::aes(
-          x = x,
-          y = y,
-          tooltip = tooltip_text,
-          data_id = as.character(node)
-        ),
-        shape = 18L,
-        size = 3.2,
-        color = "#dc2626",
-        inherit.aes = FALSE
-      ) +
-      ggiraph::geom_point_interactive(
-        data = function(d) d[d$isTip, , drop = FALSE],
-        mapping = ggplot2::aes(
-          x = x,
-          y = y,
-          size = tip_size,
-          shape = tip_shape,
-          tooltip = tooltip_text,
-          data_id = label
-        )
-      ) +
-      ggiraph::geom_text_interactive(
-        data = function(d) d[d$isTip, , drop = FALSE],
-        mapping = ggplot2::aes(
-          x = label_x,
-          y = y,
-          label = label,
-          fontface = label_face,
-          tooltip = tooltip_text,
-          data_id = label
-        ),
-        hjust = 0,
-        size = layout_cfg$label_size
-      )
-  } else {
-    p_base <- p_base +
-      ggplot2::geom_point(
-        data = function(d) {
-          d[!d$isTip & !is.na(d$is_hot_node) & d$is_hot_node, , drop = FALSE]
-        },
-        mapping = ggplot2::aes(x = x, y = y),
-        shape = 18L,
-        size = 3.2,
-        color = "#dc2626",
-        inherit.aes = FALSE
-      ) +
-      ggtree::geom_tippoint(
-        mapping = ggplot2::aes(size = tip_size, shape = tip_shape)
-      ) +
-      ggtree::geom_tiplab(
-        mapping = ggplot2::aes(fontface = label_face),
-        size = layout_cfg$label_size,
-        align = TRUE,
-        hjust = 0,
-        offset = layout_cfg$tip_label_offset,
-        linesize = 0
-      )
-  }
-
-  p_base <- p_base +
+  p_base <- add_tree_tip_layers(p_base, layout_cfg, label_x, use_ggiraph) +
     ggplot2::scale_shape_identity(
       name = "Tip representation",
       breaks = c(16L, 17L),
@@ -173,13 +332,6 @@ build_tree_bars_plot <- function(
     layout_cfg = layout_cfg,
     max_display_compounds = rescaled$max_display_compounds
   )
-  bar_x0 <- geom$bar_x0
-  bar_span <- geom$bar_span
-  n_tips_tree <- geom$n_tips_tree
-  tick_df <- geom$tick_df
-  tick_bottom_df <- geom$tick_bottom_df
-  grid_df <- geom$grid_df
-  leader_df <- geom$leader_df
 
   taxon_hdr_label <- if (has_collapsed) {
     "Taxon (+N collapsed)"
@@ -189,25 +341,11 @@ build_tree_bars_plot <- function(
     "Species / Taxon"
   }
 
-  header_annot <- function(x, label, hjust = 0.5) {
-    ggplot2::annotate(
-      "text",
-      x = x,
-      y = n_tips_tree + 2.45,
-      label = label,
-      size = layout_cfg$label_size * 0.86,
-      fontface = "bold",
-      color = "#1e293b",
-      hjust = hjust,
-      vjust = 0
-    )
-  }
-
   with_fruit_geom(
     {
       p_out <- p_base +
         ggplot2::geom_segment(
-          data = leader_df,
+          data = geom$leader_df,
           mapping = ggplot2::aes(
             x = x,
             xend = tick_x,
@@ -232,122 +370,14 @@ build_tree_bars_plot <- function(
           ) +
           scale_compound_fill(leg_spec)
       }
-      p_out +
-        ggplot2::geom_segment(
-          data = grid_df,
-          mapping = ggplot2::aes(
-            x = tick_x,
-            xend = tick_x,
-            y = y,
-            yend = tick_y
-          ),
-          linetype = "dashed",
-          linewidth = 0.22,
-          color = "#cbd5e1",
-          alpha = 0.55,
-          inherit.aes = FALSE
-        ) +
-        ggplot2::annotate(
-          "segment",
-          x = bar_x0,
-          xend = bar_x0,
-          y = 0.25,
-          yend = n_tips_tree + 0.90,
-          color = "#64748b",
-          linewidth = 0.35
-        ) +
-        ggplot2::geom_text(
-          data = function(d) {
-            d[d$isTip & nzchar(d$bar_count_label), , drop = FALSE]
-          },
-          mapping = ggplot2::aes(
-            x = bar_x0 + bar_span * tip_bar_frac + 0.008 * max_x,
-            y = y,
-            label = bar_count_label
-          ),
-          hjust = 0,
-          size = layout_cfg$label_size * 0.80,
-          color = "#334155",
-          inherit.aes = FALSE
-        ) +
-        ggplot2::annotate(
-          "segment",
-          x = 0,
-          xend = max_x * 0.96,
-          y = n_tips_tree + 0.85,
-          yend = n_tips_tree + 0.85,
-          color = "#cbd5e1",
-          linewidth = 0.30
-        ) +
-        ggplot2::annotate(
-          "segment",
-          x = label_x,
-          xend = bar_x0 - 0.01 * max_x,
-          y = n_tips_tree + 0.85,
-          yend = n_tips_tree + 0.85,
-          color = "#cbd5e1",
-          linewidth = 0.30
-        ) +
-        ggplot2::annotate(
-          "segment",
-          x = bar_x0,
-          xend = bar_x0 + bar_span,
-          y = n_tips_tree + 0.85,
-          yend = n_tips_tree + 0.85,
-          color = "#64748b",
-          linewidth = 0.35
-        ) +
-        ggplot2::annotate(
-          "segment",
-          x = bar_x0,
-          xend = bar_x0 + bar_span,
-          y = 0.25,
-          yend = 0.25,
-          color = "#64748b",
-          linewidth = 0.35
-        ) +
-        ggplot2::geom_segment(
-          data = rbind(tick_df, tick_bottom_df),
-          mapping = ggplot2::aes(
-            x = tick_x,
-            xend = tick_x,
-            y = tick_y - 0.22,
-            yend = tick_y + 0.22
-          ),
-          color = "#64748b",
-          linewidth = 0.35,
-          inherit.aes = FALSE
-        ) +
-        ggplot2::geom_text(
-          data = tick_df,
-          mapping = ggplot2::aes(
-            x = tick_x,
-            y = tick_y + 0.45,
-            label = tick_label
-          ),
-          size = layout_cfg$label_size * 0.76,
-          color = "#475569",
-          vjust = 0,
-          inherit.aes = FALSE
-        ) +
-        ggplot2::geom_text(
-          data = tick_bottom_df,
-          mapping = ggplot2::aes(
-            x = tick_x,
-            y = tick_y - 0.45,
-            label = tick_label
-          ),
-          size = layout_cfg$label_size * 0.76,
-          color = "#475569",
-          vjust = 1,
-          inherit.aes = FALSE
-        ) +
-        header_annot(
-          max_x * 0.48,
-          "Phylogenetic topology (Open Tree of Life)"
-        ) +
-        header_annot(label_x, taxon_hdr_label, hjust = 0) +
-        header_annot(bar_x0 + bar_span / 2, "Reported compounds (log scale)") +
+      add_bar_axis_layers(
+        p_out = p_out,
+        geom = geom,
+        layout_cfg = layout_cfg,
+        max_x = max_x,
+        label_x = label_x,
+        taxon_hdr_label = taxon_hdr_label
+      ) +
         build_tree_guides(
           leg_spec,
           shape_guide = if (has_collapsed) {
@@ -636,53 +666,17 @@ build_orphan_taxa_plot <- function(
   list(data = orphan_plot_data, plot = plot_orphan_taxa)
 }
 
-#' @title Plot trees
+#' Render phylogenetic trees with ethnobotanical and phytochemical overlays
 #'
-#' @description
-#' Plots phylogenetic trees with ethnobotanical and phytochemical overlays.
 #' Uses Grafen-calibrated branch lengths with Felsenstein pruning ML ancestral
-#' state reconstruction (`method = "phylo"`), highlights statistically enriched
-#' ethnobotanical clades (`is_hot_node`, FDR `q < 0.05`) with red
-#' diamond markers, scales tip points by `log10` species richness and
-#' compound bars by `log(1 + n)`, and exports static vector (SVG/PDF),
-#' interactive HTML (`ggiraph`), and iTOL v6 files.
-#'
-#' @param taxa_not_in_tree Data.frame. Taxa that are absent from the tree and
-#' should be shown in the orphan panel.
-#' @param tree_taxa_full phylo. Full tree object used for the overview plot.
-#' @param tree_taxa_phyto phylo. Tree object restricted to taxa with reported
-#' compounds or uses.
-#' @param df_counted Data.frame. Count table containing tip labels and
-#' summary counts such as `species_count` and `ethnobotanical_count`.
-#' @param df_classes Data.frame. Classification table providing the compound
-#' superclass values, colours, and per-taxon annotations.
-#' @param offset Numeric. Optional override for the fruit-panel offset.
-#' @param adjust_point Numeric. Optional override for the x-position of
-#' orphan-panel points.
-#' @param adjust_text Numeric. Optional override for the x-position of
-#' orphan-panel labels.
-#' @param genus Logical. If `TRUE`, tip labels are reduced to genus-level names.
-#' @param drop Logical. If `TRUE`, tips not present in `df_counted` are dropped
-#' before plotting.
-#' @param collapse_inactive Logical. If `TRUE` (default), collapses purely
-#' unstudied clades and polytomy siblings in the rectangular `tree_taxa_full`
-#' plot when the tree has more than 60 tips, while keeping the circular SI
-#' overview uncollapsed.
-#'
-#' @return A list containing the rectangular and circular tree plots,
-#' interactive `girafe` widgets (when `ggiraph` is installed), the orphan-taxon
-#' plot, the orphan data frame, and the derived layout settings.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_3293` (Phylogenetics)
-#' - Operation: `http://edamontology.org/operation_0567`
-#'   (Phylogenetic tree visualisation)
-#' - Data: `http://edamontology.org/data_0872` (Phylogenetic tree)
+#' state reconstruction (`method = "phylo"`), highlights enriched ethnobotanical
+#' clades (`is_hot_node`, FDR `q < 0.05`) with red diamond markers, scales tip
+#' point area by `log10` species richness and compound bars by `log(1 + n)`, and
+#' returns static `ggplot` objects and interactive `ggiraph` widgets (when
+#' installed) ready for export via `export_tree_bundle()` and
+#' `export_itol_files()`.
 #'
 #' @noRd
-#'
-#' @examples
-#' # plot_trees(...)
 plot_trees <- function(
   taxa_not_in_tree,
   tree_taxa_full,
@@ -694,7 +688,8 @@ plot_trees <- function(
   adjust_text = NULL,
   genus = TRUE,
   drop = FALSE,
-  collapse_inactive = TRUE
+  collapse_inactive = TRUE,
+  analysis = NULL
 ) {
   stopifnot(
     is.data.frame(taxa_not_in_tree),
@@ -706,120 +701,27 @@ plot_trees <- function(
 
   use_ggiraph <- requireNamespace("ggiraph", quietly = TRUE)
 
-  tree_taxa_full$tip.label <- format_tip_labels(tree_taxa_full$tip.label, genus)
-  tree_taxa_phyto$tip.label <- format_tip_labels(
-    tree_taxa_phyto$tip.label,
-    genus
-  )
-
-  df_counted_plot <- as.data.frame(df_counted, stringsAsFactors = FALSE) |>
-    tidytable::mutate(
-      taxon_name_original = taxon_name,
-      plot_label = format_tip_labels(taxon_name, genus),
-      label = plot_label,
-      taxon_name = plot_label,
-      species_count = parse_numeric_clean(
-        species_count,
-        default = 0,
-        min_val = 0,
-        warn_context = "plot_trees(species_count)"
-      ),
-      ethnobotanical_count = parse_numeric_clean(
-        ethnobotanical_count,
-        default = 0,
-        min_val = 0,
-        warn_context = "plot_trees(ethnobotanical_count)"
-      ),
-      tip_weight = 1,
-      is_collapsed = FALSE,
-      collapsed_members = ""
-    )
-
-  df_classes_plot <- as.data.frame(df_classes, stringsAsFactors = FALSE) |>
-    tidytable::mutate(
-      taxon_name_original = taxon_name,
-      plot_label = format_tip_labels(taxon_name, genus),
-      label = plot_label,
-      taxon_name = plot_label,
-      values = parse_numeric_clean(
-        values,
-        default = 0,
-        warn_context = "plot_trees(values)"
-      )
-    ) |>
-    scale_fruit_values_by_taxon(df_counted_plot) |>
-    tidytable::mutate(
-      bar_tooltip = sprintf(
-        paste0(
-          "<b>%s</b><br/>Class: %s<br/>",
-          "Class count: %s<br/>Taxon total compounds: %s"
-        ),
-        label,
-        ifelse(is.na(ids), "Unclassified", as.character(ids)),
-        format(round(values, 1), trim = TRUE),
-        format(round(display_count, 1), trim = TRUE)
-      )
-    )
-
-  if (drop) {
-    labelz <- setdiff(tree_taxa_full$tip.label, df_counted_plot$taxon_name)
-    labelz_phyto <- setdiff(
-      tree_taxa_phyto$tip.label,
-      df_counted_plot$taxon_name
-    )
-    tree_taxa_full <- drop_tree_tips(tree_taxa_full, labelz)
-    tree_taxa_phyto <- drop_tree_tips(tree_taxa_phyto, labelz_phyto)
-  }
-
-  tree_taxa_full_raw <- tree_taxa_full
-  df_counted_full <- df_counted_plot
-  if (isTRUE(collapse_inactive)) {
-    collapsed_res <- collapse_unstudied_clades(
-      tree = tree_taxa_full,
-      df_cnt = df_counted_plot,
-      df_cls = df_classes_plot
-    )
-    tree_taxa_full <- collapsed_res$tree
-    df_counted_full <- collapsed_res$df_counted
-  }
-
-  compound_summary_by_label <- summarize_compounds_by_label(df_classes_plot)
-
-  logger::log_trace(
-    "Calculating ethnobotanical use at different levels of the tree..."
-  )
-  is_collapsed_tree <- !identical(
-    tree_taxa_full$tip.label,
-    tree_taxa_full_raw$tip.label
-  )
-  uncollapsed_res <- compute_enriched_tree(
-    tree_taxa_full_raw,
-    df_counted_plot,
-    compound_summary_by_label,
-    genus = genus
-  )
-  phylo_signal_full <- uncollapsed_res$phylo_signal
-  tree_data_raw <- uncollapsed_res$data
-  tree_data <- if (is_collapsed_tree) {
-    compute_enriched_tree(
-      tree_taxa_full,
-      df_counted_full,
-      compound_summary_by_label,
+  if (is.null(analysis)) {
+    analysis <- analyze_tree_traits(
+      tree_taxa_full = tree_taxa_full,
+      tree_taxa_phyto = tree_taxa_phyto,
+      df_counted = df_counted,
+      df_classes = df_classes,
       genus = genus,
-      compute_signal = FALSE
-    )$data
-  } else {
-    tree_data_raw
+      drop = drop,
+      collapse_inactive = collapse_inactive
+    )
   }
 
-  phyto_res <- compute_enriched_tree(
-    tree_taxa_phyto,
-    df_counted_plot,
-    compound_summary_by_label,
-    genus = genus
-  )
-  phylo_signal_phyto <- phyto_res$phylo_signal
-  tree_data_phyto <- phyto_res$data
+  tree_taxa_full <- analysis$tree_taxa_full
+  tree_taxa_full_raw <- analysis$tree_taxa_full_raw
+  tree_taxa_phyto <- analysis$tree_taxa_phyto
+  df_classes_plot <- analysis$df_classes_plot
+  tree_data <- analysis$tree_data
+  tree_data_raw <- analysis$tree_data_raw
+  tree_data_phyto <- analysis$tree_data_phyto
+  phylo_signal_full <- analysis$phylo_signal_full
+  phylo_signal_phyto <- analysis$phylo_signal_phyto
 
   layout_full <- estimate_tree_layout(
     tree_taxa_full,

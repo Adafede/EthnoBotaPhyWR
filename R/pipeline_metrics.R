@@ -103,7 +103,7 @@ exemplar_candidates <- function(spe_df, n) {
   spe_df <- as.data.frame(spe_df)
   spe_df <- spe_df[!is.na(spe_df$taxon_id_ott), , drop = FALSE]
   spe_df <- spe_df[
-    order(spe_df$generic_epithet, as.integer(spe_df$taxon_id_ott)),
+    order(spe_df$generic_epithet, parse_integer_clean(spe_df$taxon_id_ott)),
     ,
     drop = FALSE
   ]
@@ -212,7 +212,7 @@ aggregate_genus_counts <- function(
     taxon_name,
     taxon_id_ott
   )
-  spe_counts_by_genus <- taxa_spe_ott_cpd |>
+  spe_counts_by_genus <- taxa_spe_ott |>
     tidytable::summarize(
       species_count = sum(!is.na(unique(taxon))),
       .by = generic_epithet
@@ -267,17 +267,18 @@ aggregate_genus_counts <- function(
     tidytable::relocate(taxon_name, .before = taxon_id_ott) |>
     tidytable::distinct()
 
-  taxa_ethno <- taxa_spe_ott_cpd |>
-    tidytable::select(-compound) |>
+  taxa_ethno <- taxa_spe_ott |>
+    tidytable::select(generic_epithet, taxon_id_ott) |>
     tidytable::distinct() |>
     tidytable::inner_join(
       tidytable::distinct(table_ethnobotanical, taxon_id_ott),
       by = "taxon_id_ott"
     ) |>
-    tidytable::group_by(generic_epithet) |>
-    tidytable::distinct(taxon_id_ott) |>
-    tidytable::count() |>
-    tidytable::rename(taxon_name = generic_epithet, ethnobotanical_count = n)
+    tidytable::summarize(
+      ethnobotanical_count = tidytable::n_distinct(taxon_id_ott),
+      .by = generic_epithet
+    ) |>
+    tidytable::rename(taxon_name = generic_epithet)
 
   taxa_ethno_counted <- taxa_counted |>
     tidytable::left_join(taxa_ethno, by = "taxon_name") |>
@@ -342,7 +343,8 @@ aggregate_species_subset <- function(
     tidytable::inner_join(
       taxa_wd |>
         tidytable::select(taxon, taxon_name) |>
-        tidytable::distinct(),
+        tidytable::arrange(taxon, taxon_name) |>
+        tidytable::distinct(taxon, .keep_all = TRUE),
       by = "taxon"
     ) |>
     tidytable::relocate(taxon_name, .after = taxon) |>
@@ -436,14 +438,17 @@ summarize_family_enrichment <- function(
     " were specific to the family ..."
   )
 
-  taxa_compounds_specific_genus <- map_compounds_to_genera(
-    taxa_compounds_specific,
+  mapped_compounds <- map_compounds_to_genera(
+    taxa_compounds,
     taxa_gen,
     taxa_spe,
     taxa_var,
     taxa_subsp = taxa_subsp,
     taxa_form = taxa_form
-  ) |>
+  )
+  specific_layers <- unique(taxa_compounds_specific$connectivity_layer)
+  taxa_compounds_specific_genus <- mapped_compounds |>
+    tidytable::filter(connectivity_layer %in% specific_layers) |>
     tidytable::distinct(connectivity_layer, generic_epithet) |>
     tidytable::group_by(connectivity_layer) |>
     tidytable::count(sort = TRUE)
@@ -472,14 +477,7 @@ summarize_family_enrichment <- function(
     paste0(widespread_connectivities, collapse = ", ")
   )
 
-  conn_genera <- map_compounds_to_genera(
-    taxa_compounds,
-    taxa_gen,
-    taxa_spe,
-    taxa_var,
-    taxa_subsp = taxa_subsp,
-    taxa_form = taxa_form
-  ) |>
+  conn_genera <- mapped_compounds |>
     tidytable::summarize(
       n_genera = tidytable::n_distinct(generic_epithet),
       .by = connectivity_layer

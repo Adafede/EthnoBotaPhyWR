@@ -64,6 +64,85 @@ compute_fruit_bar_scaling <- function(df_cls, vals, totals, dc_pos) {
 }
 
 #' @noRd
+prepare_counted_plot_df <- function(df_counted, genus = TRUE) {
+  as.data.frame(df_counted, stringsAsFactors = FALSE) |>
+    tidytable::mutate(
+      taxon_name_original = taxon_name,
+      plot_label = format_tip_labels(taxon_name, genus),
+      label = plot_label,
+      taxon_name = plot_label,
+      species_count = parse_numeric_clean(
+        species_count,
+        default = 0,
+        min_val = 0,
+        warn_context = "plot_trees(species_count)"
+      ),
+      ethnobotanical_count = parse_numeric_clean(
+        ethnobotanical_count,
+        default = 0,
+        min_val = 0,
+        warn_context = "plot_trees(ethnobotanical_count)"
+      ),
+      tip_weight = 1,
+      is_collapsed = FALSE,
+      collapsed_members = ""
+    )
+}
+
+#' @noRd
+prepare_classes_plot_df <- function(df_classes, df_counted_plot, genus = TRUE) {
+  as.data.frame(df_classes, stringsAsFactors = FALSE) |>
+    tidytable::mutate(
+      taxon_name_original = taxon_name,
+      plot_label = format_tip_labels(taxon_name, genus),
+      label = plot_label,
+      taxon_name = plot_label,
+      values = parse_numeric_clean(
+        values,
+        default = 0,
+        warn_context = "plot_trees(values)"
+      )
+    ) |>
+    scale_fruit_values_by_taxon(df_counted_plot) |>
+    tidytable::mutate(
+      bar_tooltip = sprintf(
+        paste0(
+          "<b>%s</b><br/>Class: %s<br/>",
+          "Class count: %s<br/>Taxon total compounds: %s"
+        ),
+        escape_html(label),
+        escape_html(ifelse(is.na(ids), "Unclassified", as.character(ids))),
+        format(round(values, 1), trim = TRUE),
+        format(round(display_count, 1), trim = TRUE)
+      )
+    )
+}
+
+#' @noRd
+attach_display_counts <- function(df_cls, df_cnt, totals) {
+  cnt_lookup <- df_cnt[!duplicated(df_cnt$label), , drop = FALSE]
+  cnt_match <- if ("compounds_count" %in% names(cnt_lookup)) {
+    parse_numeric_clean(
+      cnt_lookup$compounds_count[match(
+        df_cls$label,
+        cnt_lookup$label,
+        incomparables = NA_character_
+      )],
+      default = NA_real_,
+      warn_context = "scale_fruit_values_by_taxon(compounds_count)"
+    )
+  } else {
+    rep(NA_real_, nrow(df_cls))
+  }
+  df_cls$display_count <- ifelse(
+    is.finite(cnt_match) & cnt_match > 0,
+    cnt_match,
+    totals
+  )
+  df_cls
+}
+
+#' @noRd
 scale_fruit_values_by_taxon <- function(df_cls, df_cnt) {
   if (nrow(df_cls) == 0L) {
     df_cls$values_plot <- numeric(0)
@@ -78,24 +157,8 @@ scale_fruit_values_by_taxon <- function(df_cls, df_cnt) {
     warn_context = "scale_fruit_values_by_taxon(values)"
   )
   totals <- stats::ave(vals, df_cls$label, FUN = sum)
-  cnt_lookup <- df_cnt[!duplicated(df_cnt$label), , drop = FALSE]
-  cnt_match <- if ("compounds_count" %in% names(cnt_lookup)) {
-    parse_numeric_clean(
-      cnt_lookup$compounds_count[match(df_cls$label, cnt_lookup$label)],
-      default = NA_real_,
-      warn_context = "scale_fruit_values_by_taxon(compounds_count)"
-    )
-  } else {
-    rep(NA_real_, nrow(df_cls))
-  }
-  display_count <- ifelse(
-    is.finite(cnt_match) & cnt_match > 0,
-    cnt_match,
-    totals
-  )
-  df_cls <- compute_fruit_bar_scaling(df_cls, vals, totals, display_count)
-  df_cls$display_count <- display_count
-  df_cls
+  df_cls <- attach_display_counts(df_cls, df_cnt, totals)
+  compute_fruit_bar_scaling(df_cls, vals, totals, df_cls$display_count)
 }
 
 #' @noRd
@@ -241,35 +304,51 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
     tidytable::distinct(taxon_name, .keep_all = TRUE)
   sp_match <- cnt_lookup$species_count[match(
     tree$tip.label,
-    cnt_lookup$taxon_name
+    cnt_lookup$taxon_name,
+    incomparables = NA_character_
   )]
   sp_match[!is.finite(sp_match) | sp_match < 0] <- 0
 
+  make_env_map <- function(keys, values) {
+    env <- new.env(hash = TRUE, parent = emptyenv(), size = length(keys))
+    list2env(stats::setNames(as.list(values), keys), envir = env)
+  }
+  env_get_dbl <- function(env, keys) {
+    vapply(keys, function(k) env[[k]], numeric(1L), USE.NAMES = FALSE)
+  }
+  env_get_int <- function(env, keys) {
+    vapply(keys, function(k) env[[k]], integer(1L), USE.NAMES = FALSE)
+  }
+  env_get_chr <- function(env, keys) {
+    vapply(keys, function(k) env[[k]], character(1L), USE.NAMES = FALSE)
+  }
+  env_get_lst <- function(env, keys) {
+    lapply(keys, function(k) env[[k]])
+  }
+
   state <- new.env(parent = emptyenv())
   state$tree <- tree
-  state$tip_weight <- stats::setNames(rep(1L, n_orig), tree$tip.label)
-  state$tip_species <- stats::setNames(as.numeric(sp_match), tree$tip.label)
-  state$tip_base <- stats::setNames(tree$tip.label, tree$tip.label)
-  state$tip_members <- stats::setNames(
-    as.list(tree$tip.label),
-    tree$tip.label
-  )
+  state$tip_weight <- make_env_map(tree$tip.label, rep(1L, n_orig))
+  state$tip_species <- make_env_map(tree$tip.label, as.numeric(sp_match))
+  state$tip_base <- make_env_map(tree$tip.label, tree$tip.label)
+  state$tip_members <- make_env_map(tree$tip.label, as.list(tree$tip.label))
 
   collapse_tip_group <- function(idx, node_lbl = NA_character_) {
     lbls <- state$tree$tip.label[idx]
-    best_local <- which.max(state$tip_species[lbls])
+    best_local <- which.max(env_get_dbl(state$tip_species, lbls))
     rep_idx <- idx[best_local]
     rep_lbl <- lbls[best_local]
-    total_w <- sum(state$tip_weight[lbls])
-    total_sp <- sum(state$tip_species[lbls])
-    members <- unique(unlist(state$tip_members[lbls], use.names = FALSE))
-    base_nm <- if (
-      !is.na(node_lbl) &&
-        !(node_lbl %in% state$tip_base[state$tree$tip.label])
-    ) {
+    total_w <- sum(env_get_int(state$tip_weight, lbls))
+    total_sp <- sum(env_get_dbl(state$tip_species, lbls))
+    members <- unique(unlist(
+      env_get_lst(state$tip_members, lbls),
+      use.names = FALSE
+    ))
+    existing_bases <- env_get_chr(state$tip_base, state$tree$tip.label)
+    base_nm <- if (!is.na(node_lbl) && !(node_lbl %in% existing_bases)) {
       node_lbl
     } else {
-      state$tip_base[rep_lbl]
+      state$tip_base[[rep_lbl]]
     }
     new_lbl <- format_collapsed_label(
       base_nm,
@@ -298,7 +377,7 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
 
     parts <- postorder_subtrees(state$tree)
     n_tips <- length(state$tree$tip.label)
-    is_act <- state$tip_base[state$tree$tip.label] %in% active_set
+    is_act <- env_get_chr(state$tip_base, state$tree$tip.label) %in% active_set
     inact_clade <- vapply(
       parts,
       function(idx) !any(is_act[idx]) && length(idx) > 1L,
@@ -324,7 +403,7 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
     }
 
     n_tips <- length(state$tree$tip.label)
-    is_act <- state$tip_base[state$tree$tip.label] %in% active_set
+    is_act <- env_get_chr(state$tip_base, state$tree$tip.label) %in% active_set
     edges <- state$tree$edge
     dir_inact <- edges[
       edges[, 2L] <= n_tips & !is_act[edges[, 2L]],
@@ -346,21 +425,23 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
   }
 
   kept_labels <- state$tree$tip.label
+  kept_weights <- env_get_int(state$tip_weight, kept_labels)
   collapsed_summary <- data.frame(
     taxon_name = kept_labels,
     plot_label = kept_labels,
     label = kept_labels,
-    species_count = as.numeric(state$tip_species[kept_labels]),
+    species_count = env_get_dbl(state$tip_species, kept_labels),
     ethnobotanical_count = ifelse(
       kept_labels %in% cnt_lookup$taxon_name,
       cnt_lookup$ethnobotanical_count[match(
         kept_labels,
-        cnt_lookup$taxon_name
+        cnt_lookup$taxon_name,
+        incomparables = NA_character_
       )],
       0
     ),
-    tip_weight = as.numeric(state$tip_weight[kept_labels]),
-    is_collapsed = as.integer(state$tip_weight[kept_labels]) > 1L,
+    tip_weight = as.numeric(kept_weights),
+    is_collapsed = kept_weights > 1L,
     collapsed_members = vapply(
       kept_labels,
       function(k) {
@@ -481,10 +562,10 @@ enrich_tree_data <- function(
             "<b>%s</b>%s<br/>Known species: %d<br/>",
             "Ethnobotanical species: %d (EB rate: %.1f%%)%s"
           ),
-          ifelse(is.na(label), "", label),
+          escape_html(ifelse(is.na(label), "", label)),
           ifelse(
             is_collapsed & nzchar(collapsed_members),
-            paste0("<br/>Collapsed: ", collapsed_members),
+            paste0("<br/>Collapsed: ", escape_html(collapsed_members)),
             ""
           ),
           as.integer(round(species_count)),
@@ -492,7 +573,7 @@ enrich_tree_data <- function(
           ifelse(is.finite(eb_rate), 100 * eb_rate, 0),
           ifelse(
             !is.na(compound_summary) & nzchar(compound_summary),
-            paste0("<br/>", compound_summary),
+            paste0("<br/>", escape_html(compound_summary)),
             ""
           )
         ),
@@ -501,7 +582,11 @@ enrich_tree_data <- function(
             "<b>Clade %s</b><br/>Felsenstein ML ASR: %.2f<br/>",
             "Empirical Bayes rate: %.1f%%<br/>Hot-clade FDR q = %.3g"
           ),
-          ifelse(is.na(label) | !nzchar(label), paste0("#", node), label),
+          escape_html(ifelse(
+            is.na(label) | !nzchar(label),
+            paste0("#", node),
+            label
+          )),
           ifelse(is.finite(phylo_asr), phylo_asr, 0),
           ifelse(is.finite(eb_rate), 100 * eb_rate, 0),
           ifelse(is.finite(hot_node_qval), hot_node_qval, 1)

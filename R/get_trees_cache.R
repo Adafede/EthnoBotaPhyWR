@@ -1,32 +1,4 @@
-#' @title Tree cache key
-#'
-#' @description
-#' Builds a deterministic cache key from OTT IDs, a counted data frame, and a
-#' taxon name so that identical inputs map to the same cached tree result.
-#'
-#' @param ott_ids Integer vector. OTT IDs to include in the tree.
-#' @param df_counted Data.frame. Data frame containing at least `taxon_id_ott`,
-#' `compounds_count`, and `ethnobotanical_count` columns.
-#' @param taxon_name Character. Name of the focal taxon used to build the cache
-#' key and log context.
-#'
-#' @return A character scalar cache key.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_3293` (Phylogenetics)
-#' - Operation: `http://edamontology.org/operation_0324`
-#'   (Phylogenetic analysis)
-#'
-#' @examples
-#' # get_trees_cache_key(
-#' #   c(1234, 5678),
-#' #   data.frame(
-#' #     taxon_id_ott = c(1234, 5678),
-#' #     compounds_count = c(1, 0),
-#' #     ethnobotanical_count = c(0, 1)
-#' #   ),
-#' #   "Orchidaceae"
-#' # )
+#' Build deterministic cache key from OTT IDs, counts, and taxon name
 #' @noRd
 get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
   cache_version <- "tree-v2"
@@ -90,29 +62,9 @@ get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
   paste(key_parts, collapse = "::")
 }
 
-#' @title Get cached trees
+#' Return cached tree result or build and atomically persist to `.rda`
 #'
-#' @description
-#' Returns a cached tree result when available, otherwise builds and serializes
-#' the tree result to an `.rda` dataset file on disk.
-#'
-#' @param ott_ids Integer vector. OTT IDs to include in the tree.
-#' @param df_counted Data.frame. Data frame containing at least `taxon_id_ott`,
-#' `compounds_count`, and `ethnobotanical_count` columns.
-#' @param taxon_name Character. Name of the focal taxon used to derive the cache
-#' key.
-#' @param cache_dir Character. Directory used for persistent on-disk `.rda`
-#' caching.
-#'
-#' @return The cached or newly built tree result list. Results built from the
-#' star-tree fallback (attribute `otl_failed`) are returned but not cached.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_3293` (Phylogenetics)
-#' - Operation: `http://edamontology.org/operation_0324`
-#'   (Phylogenetic analysis)
-#' - Data: `http://edamontology.org/data_0872` (Phylogenetic tree)
-#'
+#' Star-tree fallbacks (`attr(, "otl_failed")`) are returned without caching.
 #' @noRd
 get_trees_cached <- function(ott_ids, df_counted, taxon_name, cache_dir) {
   dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
@@ -152,6 +104,15 @@ get_trees_cached <- function(ott_ids, df_counted, taxon_name, cache_dir) {
     stats::setNames(list(result), cache_object_name),
     parent = emptyenv()
   )
-  save(list = cache_object_name, file = cache_file, envir = cache_env)
+  tmp_file <- tempfile(
+    pattern = ".tmp_trees_",
+    tmpdir = cache_dir,
+    fileext = ".rda"
+  )
+  on.exit(if (file.exists(tmp_file)) unlink(tmp_file), add = TRUE)
+  save(list = cache_object_name, file = tmp_file, envir = cache_env)
+  if (!file.rename(tmp_file, cache_file)) {
+    stop("Failed to atomically move cache file into place: ", cache_file)
+  }
   result
 }

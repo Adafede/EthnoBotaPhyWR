@@ -265,26 +265,16 @@ test_that("pipeline input validation, file resolution, QID resolution, and SMILE
   # taxa are not on Wikidata.
   log_env <- new.env(parent = emptyenv())
   log_env$msgs <- character(0)
-  prev_app <- logger::log_appender()
-  logger::log_appender(function(lines) {
-    log_env$msgs <- c(log_env$msgs, lines)
-  })
   loc_extra <- data.frame(
     taxon = c("Q2", "Q2", "Q3", "Q3"),
     val = c(2L, 5L, 3L, 4L),
     stringsAsFactors = FALSE
   )
-  merged_extra <- merge_wd(loc_extra, wd_df, "Fam", "loc", "tot")
-  logger::log_appender(
-    if (is.function(prev_app)) {
-      prev_app
-    } else {
-      get(
-        as.character(prev_app),
-        mode = "function",
-        envir = asNamespace("logger")
-      )
-    }
+  merged_extra <- with_test_log_appender(
+    function(lines) {
+      log_env$msgs <- c(log_env$msgs, lines)
+    },
+    merge_wd(loc_extra, wd_df, "Fam", "loc", "tot")
   )
   expect_identical(nrow(merged_extra), 5L)
   expect_true(any(grepl(
@@ -376,55 +366,8 @@ test_that("pipeline input validation, file resolution, QID resolution, and SMILE
   expect_identical(ex_ok$exemplar_ott_id, "20")
 })
 
-test_that("utils_coercion helpers handle boundaries, factors, logicals, and warning controls", {
-  pnum <- pkg_internal("parse_numeric_clean")
-  pint <- pkg_internal("parse_integer_clean")
+test_that("pipeline aggregation, hill diversity, and blank_to_na helpers handle boundaries", {
   bna <- pkg_internal("blank_to_na")
-
-  # parse_numeric_clean: empty, factor, logical, min_val strict vs non-strict, warnings
-  expect_identical(pnum(numeric(0)), numeric(0))
-  expect_identical(
-    pnum(factor(c("1.5", "bad", "")), default = -1, warn_context = "ctx") |>
-      suppressWarnings(),
-    c(1.5, -1, -1)
-  )
-  expect_identical(pnum(c(TRUE, FALSE, NA), default = 9), c(1, 0, 9))
-  expect_identical(
-    pnum(c(-1, 0, 1), default = -99, min_val = 0, strict_min = FALSE),
-    c(-99, 0, 1)
-  )
-  expect_identical(
-    pnum(c(-1, 0, 1), default = -99, min_val = 0, strict_min = TRUE),
-    c(-99, -99, 1)
-  )
-  expect_identical(pnum(c(-5, 2), min_val = NULL), c(-5, 2))
-  expect_no_warning(pnum(c("1", "2.5", ""), warn_context = "ctx"))
-  expect_warning(
-    pnum(c("1", "oops"), warn_context = "ctx"),
-    "ctx: 1 non-numeric"
-  )
-  expect_no_warning(pnum(c("1", "oops"), warn_context = NULL))
-
-  # parse_integer_clean: empty, factor, logical, .Machine$integer.max boundary, warnings
-  expect_identical(pint(integer(0)), integer(0))
-  expect_identical(pint(factor(c("10", "20"))), c(10L, 20L))
-  expect_identical(pint(c(TRUE, FALSE, NA), default = -1L), c(1L, 0L, -1L))
-  max_i <- .Machine$integer.max
-  expect_identical(
-    pint(c(max_i, max_i + 1), default = -1L),
-    c(max_i, -1L)
-  )
-  expect_identical(
-    pint(c(as.character(max_i), "2147483648"), default = -1L),
-    c(max_i, -1L)
-  )
-  expect_no_warning(pint(c("42", "", NA), warn_context = "ictx"))
-  expect_warning(
-    pint(c("42", "abc"), warn_context = "ictx"),
-    "ictx: 1 non-integer"
-  )
-  expect_no_warning(pint(c("42", "abc"), warn_context = NULL))
-  expect_error(pint(list(1)), "Expected integer")
 
   # blank_to_na
   expect_identical(
@@ -821,24 +764,10 @@ test_that("log_genus_summary_and_fisher logs both all-genera and non-empty Fishe
   )
   log_path <- tempfile(fileext = ".txt")
   on.exit(unlink(log_path), add = TRUE)
-  prev <- logger::log_appender()
-  on.exit(
-    logger::log_appender(
-      if (is.function(prev)) {
-        prev
-      } else {
-        get(
-          as.character(prev),
-          mode = "function",
-          envir = asNamespace("logger")
-        )
-      }
-    ),
-    add = TRUE
+  ft_out <- with_test_log_appender(
+    logger::appender_file(log_path),
+    log_fisher(df_cnt, "TestFam")
   )
-  logger::log_appender(logger::appender_file(log_path))
-
-  ft_out <- log_fisher(df_cnt, "TestFam")
   lines <- readLines(log_path)
   expect_identical(sum(grepl("Fisher's exact test", lines, fixed = TRUE)), 2L)
   expect_true(any(grepl("all OTT-mapped genera \\(n = 20\\)", lines)))
@@ -857,4 +786,89 @@ test_that("log_genus_summary_and_fisher logs both all-genera and non-empty Fishe
     ),
     tolerance = 1e-12
   )
+})
+
+test_that("pipeline input and metric helpers normalize hybrids and break ties deterministically", {
+  res_qid <- pkg_internal("resolve_single_taxon_qid")
+  ext_sub <- pkg_internal("extract_subrank")
+  join_ott <- pkg_internal("join_ott_ids")
+  cls_cache <- pkg_internal("classify_smiles_cached")
+  agg_sub <- pkg_internal("aggregate_species_subset")
+
+  # Deterministic numeric QID ordering
+  testthat::local_mocked_bindings(
+    taxon_name_to_qid = function(name) c("Q100", "Q20", "Q5"),
+    .package = "EthnoBotaPhyWR"
+  )
+  expect_identical(res_qid("Ambig"), "Q5")
+
+  # Hybrid multiplication sign followed by whitespace
+  wd_hyb <- data.frame(
+    taxon = c("Q1", "Q2"),
+    taxon_name = c("\u00d7 Cattleya foo", "Dendrobium nobile"),
+    taxon_rank = c("Q7432", "Q7432"),
+    stringsAsFactors = FALSE
+  )
+  hyb_res <- ext_sub(wd_hyb, "Q7432")
+  expect_identical(
+    hyb_res$generic_epithet,
+    c("\u00d7Cattleya", "Dendrobium")
+  )
+
+  # join_ott_ids picks smallest integer OTT ID deterministically
+  df_t <- data.frame(taxon = c("Q1", "Q1"), stringsAsFactors = FALSE)
+  df_o <- data.frame(
+    taxon = c("Q1", "Q1"),
+    taxon_id_ott = c("100", "20"),
+    stringsAsFactors = FALSE
+  )
+  expect_identical(join_ott(df_t, df_o, "taxon")$taxon_id_ott, "20")
+
+  # classify_smiles_cached prefers non-NA glycoside row regardless of row order
+  dup_seed <- data.frame(
+    query = c("CCO", "CCO"),
+    pathway = c(NA_character_, "Terpenoids"),
+    superclass = c(NA_character_, "Mono"),
+    class = c(NA_character_, "Iridoid"),
+    glycoside = c(NA, FALSE),
+    stringsAsFactors = FALSE
+  )
+  cls_dup <- cls_cache("CCO", dup_seed)
+  expect_identical(nrow(cls_dup), 1L)
+  expect_identical(cls_dup$pathway, "Terpenoids")
+  expect_identical(cls_dup$glycoside, FALSE)
+
+  # aggregate_species_subset chooses lexicographically first taxon_name on duplicate taxon QID
+  eth_cnt <- data.frame(
+    taxon = "QG1",
+    taxon_name = "Gen1",
+    taxon_id_ott = "1",
+    compounds_count = 1L,
+    species_count = 1L,
+    ethnobotanical_count = 1L,
+    stringsAsFactors = FALSE
+  )
+  spe_cpd <- data.frame(
+    taxon = "QS1",
+    generic_epithet = "Gen1",
+    taxon_id_ott = "11",
+    compound = "C1",
+    compound_inchikey = "IK1-A",
+    connectivity_layer = "IK1",
+    stringsAsFactors = FALSE
+  )
+  tbl_eth <- data.frame(
+    taxon = "QS1",
+    taxon_id_ott = "11",
+    ethnobotanical = TRUE,
+    stringsAsFactors = FALSE
+  )
+  wd_dup <- data.frame(
+    taxon = c("QS1", "QS1"),
+    taxon_name = c("Gen1 zeta", "Gen1 alpha"),
+    stringsAsFactors = FALSE
+  )
+  sub_dup <- agg_sub(eth_cnt, spe_cpd, tbl_eth, wd_dup, 1L, 1L)$taxa_known_sub
+  expect_identical(nrow(sub_dup), 1L)
+  expect_identical(sub_dup$taxon_name, "Gen1 alpha")
 })

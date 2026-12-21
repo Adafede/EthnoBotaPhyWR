@@ -71,9 +71,11 @@ counts export.}
 \item{log_dir}{Character. Directory for log files.}
 }
 \value{
-A list containing the rendered plots, interactive widgets, exported
-tables (\code{df_taxa_full}, \code{df_taxa_ethno_counted}, \code{df_taxa_known_sub}), and
-the log-file path (\code{log_file}).
+A list with \code{plots_gen} and \code{plots_sub} (each containing rendered
+\code{ggplot} trees, interactive \code{ggiraph} widgets when installed, orphan panel,
+layout settings, and phylogenetic summaries), exported tables
+(\code{df_taxa_full}, \code{df_taxa_ethno_counted}, \code{df_taxa_known_sub}), and the
+log-file path (\code{log_file}).
 }
 \description{
 Collects and plots ethnobotanical and phytochemical data for a given taxon.

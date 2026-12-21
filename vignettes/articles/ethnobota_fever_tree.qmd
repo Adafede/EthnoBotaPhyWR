@@ -242,8 +242,8 @@ In all trees:
 
 - **Phylogenetic ancestral state reconstruction & hot clades**: internal
   branches are colored using Felsenstein pruning ML ancestral state
-  reconstruction on Grafen-calibrated branch lengths (`method = "phylo"`), and
-  On the rectangular trees, clades significantly enriched in ethnobotanical uses
+  reconstruction on Grafen-calibrated branch lengths (`method = "phylo"`). On
+  the rectangular trees, clades significantly enriched in ethnobotanical uses
   (species-weighted hypergeometric test, Benjamini-Hochberg
   $\text{FDR } q < 0.05$) are marked with red diamonds (`♦`); the circular
   supplementary tree displays branch and tip summaries without diamonds.
@@ -251,8 +251,8 @@ In all trees:
   $\log(1 + \text{compounds})$ (with a reference log-scale axis at the top of
   the bar column and the exact integer compound count printed at the right tip
   of each bar), while segments inside each bar preserve the exact within-taxon
-  superclass proportions, and tip circle areas scale with $\log_{10}$ species
-  richness.
+  superclass proportions, and tip circle areas scale with
+  $\log_{10}(\max(1, \text{species}))$ richness.
 - **Hierarchical 6-column legend**: each row corresponds to one NPClassifier
   chemical pathway (`PATHWAY :` in column 1 followed by its 5 `microshades`
   subclasses ordered from darkest to lightest across columns 2--6).

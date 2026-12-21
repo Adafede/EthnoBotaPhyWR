@@ -20,21 +20,7 @@ microshades_grey <- list(
   c("#616161", "#8B8B8B", "#B7B7B7", "#D6D6D6", "#F5F5F5")
 )
 
-#' @title Prepare plot
-#'
-#' @description
-#' Prepares hierarchical compound classification data for plotting by assigning
-#' group ranks, microshades palettes, and ordered factor levels.
-#'
-#' @param dataframe Data.frame. Output of `prepare_hierarchy()`.
-#' @param organism Character. Column name identifying the organism or species.
-#'
-#' @return A `tidytable` prepared for plotting.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_2258` (Cheminformatics)
-#' - Operation: `http://edamontology.org/operation_0337` (Visualisation)
-#'
+#' Assign group ranks, microshades palettes, and ordered factor levels
 #' @noRd
 prepare_plot <- function(dataframe, organism = "species") {
   fct_reorder2_base <- function(f, x, y, desc = TRUE) {
@@ -133,9 +119,10 @@ prepare_plot <- function(dataframe, organism = "species") {
   samples <- samples |>
     tidytable::mutate(relative = ifelse(tot > 0, values / tot, 0)) |>
     tidytable::ungroup() |>
-    tidytable::arrange(subgroup) |>
-    tidytable::arrange(group) |>
-    tidytable::mutate(idz = paste(group, subgroup))
+    tidytable::arrange(group, subgroup) |>
+    tidytable::mutate(
+      idz = sprintf("%04d %04d", as.integer(group), as.integer(subgroup))
+    )
 
   uncolored <- samples |>
     tidytable::filter(is.na(color)) |>

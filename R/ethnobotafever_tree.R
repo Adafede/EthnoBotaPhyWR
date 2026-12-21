@@ -1,3 +1,445 @@
+#' @noRd
+fetch_pipeline_data <- function(
+  taxon_name,
+  example_family_names,
+  path_molecules,
+  path_ethnobotanical
+) {
+  taxon_qid <- resolve_single_taxon_qid(taxon_name)
+  cmp_family_names <- example_family_names[example_family_names != taxon_name]
+  example_family_qids <- lapply(cmp_family_names, resolve_single_taxon_qid)
+  taxa_wd <- get_subtaxa_wd(taxon_qid)
+  example_family_taxa_wd <- lapply(example_family_qids, get_subtaxa_wd)
+
+  table_ethnobotanical_wd <- taxon_qid |>
+    get_uses_wd() |>
+    tidytable::distinct(taxon, taxon_id_ott) |>
+    tidytable::mutate(
+      taxon_id_ott = normalize_ott_ids(taxon_id_ott),
+      ethnobotanical = TRUE
+    )
+  log_unique_taxa(
+    table_ethnobotanical_wd,
+    taxon_name,
+    "subtaxa with ethnobotanical use reported on Wikidata"
+  )
+
+  table_ethnobotanical_local <- resolve_input_table(
+    path_ethnobotanical,
+    "path_ethnobotanical"
+  )
+  if (!is.null(table_ethnobotanical_local)) {
+    table_ethnobotanical_local$taxon_id_ott <- normalize_ott_ids(
+      table_ethnobotanical_local$taxon_id_ott
+    )
+    table_ethnobotanical_local$ethnobotanical <- TRUE
+    table_ethnobotanical_local <- tidytable::distinct(
+      table_ethnobotanical_local
+    )
+  }
+  table_ethnobotanical <- merge_local_with_wd(
+    table_ethnobotanical_local,
+    table_ethnobotanical_wd,
+    taxon_name,
+    "subtaxa with ethnobotanical use reported locally",
+    "subtaxa with ethnobotanical use reported in total"
+  )
+
+  logger::log_info(
+    "We found ",
+    nrow(taxa_wd),
+    " ",
+    taxon_name,
+    " subtaxa in Wikidata"
+  )
+  taxa_gen <- taxa_wd |>
+    tidytable::filter(taxon_rank == "Q34740") |>
+    tidytable::distinct(taxon, taxon_name)
+  logger::log_info("... ", nrow(taxa_gen), " unique genera")
+  taxa_spe <- extract_subrank(taxa_wd, "Q7432")
+  logger::log_info("... ", nrow(taxa_spe), " unique species")
+  taxa_var <- extract_subrank(taxa_wd, "Q767728")
+  logger::log_info("... and ", nrow(taxa_var), " unique varieties")
+  taxa_subsp <- extract_subrank(taxa_wd, "Q68947")
+  logger::log_info("... and ", nrow(taxa_subsp), " unique subspecies")
+  taxa_form <- extract_subrank(taxa_wd, "Q279749")
+  logger::log_info("... and ", nrow(taxa_form), " unique forms")
+
+  for (fam_name in names(example_family_taxa_wd)) {
+    logger::log_info(
+      "In comparison, ",
+      fam_name,
+      " had ",
+      nrow(example_family_taxa_wd[[fam_name]]),
+      " subtaxa in Wikidata"
+    )
+  }
+
+  taxa_ott_wd <- get_ott_ids_wd(taxon_qid)
+  logger::log_info(
+    "We found ",
+    nrow(taxa_ott_wd),
+    " ",
+    taxon_name,
+    " subtaxa with an Open Tree of Life ID in Wikidata"
+  )
+  taxa_gen_ott <- join_ott_ids(taxa_gen, taxa_ott_wd, "taxon_name")
+  logger::log_info("... ", nrow(taxa_gen_ott), " unique genera")
+  taxa_spe_ott <- join_ott_ids(taxa_spe, taxa_ott_wd, "taxon")
+  logger::log_info("... ", nrow(taxa_spe_ott), " unique species")
+  taxa_var_ott <- join_ott_ids(taxa_var, taxa_ott_wd, "taxon")
+  logger::log_info("... ", nrow(taxa_var_ott), " unique varieties")
+
+  example_family_compounds_wd <- lapply(example_family_qids, get_compounds_wd)
+  taxa_compounds_wd <- get_compounds_wd(taxon_qid)
+  log_unique_taxa(
+    taxa_compounds_wd,
+    taxon_name,
+    "subtaxa with at least one chemical compound reported in Wikidata"
+  )
+  taxa_compounds_local <- resolve_input_table(
+    path_molecules,
+    "path_molecules"
+  )
+  if (!is.null(taxa_compounds_local)) {
+    taxa_compounds_local <- tidytable::distinct(
+      taxa_compounds_local,
+      compound,
+      compound_smiles_canonical,
+      compound_inchikey,
+      taxon
+    )
+  }
+  taxa_compounds_tot <- merge_local_with_wd(
+    taxa_compounds_local,
+    taxa_compounds_wd,
+    taxon_name,
+    "subtaxa with at least one chemical compound reported locally",
+    "subtaxa with chemical compounds reported in total"
+  )
+
+  list(
+    taxa_wd = taxa_wd,
+    taxa_gen = taxa_gen,
+    taxa_spe = taxa_spe,
+    taxa_var = taxa_var,
+    taxa_subsp = taxa_subsp,
+    taxa_form = taxa_form,
+    taxa_gen_ott = taxa_gen_ott,
+    taxa_spe_ott = taxa_spe_ott,
+    taxa_var_ott = taxa_var_ott,
+    table_ethnobotanical = table_ethnobotanical,
+    taxa_compounds_tot = taxa_compounds_tot,
+    example_family_compounds_wd = example_family_compounds_wd
+  )
+}
+
+#' @noRd
+compute_pipeline_tables <- function(
+  raw_data,
+  taxon_name,
+  n_multiple_genera,
+  n_ethnobotanical_count_min,
+  n_compounds_count_min,
+  path_classes
+) {
+  taxa_compounds_tot <- raw_data$taxa_compounds_tot
+  logger::log_info(
+    "... ",
+    taxa_compounds_tot |>
+      tidytable::distinct(taxon, compound_inchikey) |>
+      nrow(),
+    " unique chemical compound-taxon pairs"
+  )
+  logger::log_info(
+    "... ",
+    taxa_compounds_tot |>
+      tidytable::distinct(compound_inchikey) |>
+      nrow(),
+    " unique chemical compounds"
+  )
+
+  taxa_compounds <- collapse_to_connectivity(taxa_compounds_tot)
+  example_family_taxa_compounds <- lapply(
+    raw_data$example_family_compounds_wd,
+    collapse_to_connectivity
+  )
+
+  n_connectivities <- taxa_compounds |>
+    tidytable::distinct(connectivity_layer) |>
+    nrow()
+  logger::log_info("... ", n_connectivities, " unique connectivities")
+
+  for (fam_name in names(example_family_taxa_compounds)) {
+    logger::log_info(
+      "In comparison, ",
+      fam_name,
+      " had ",
+      example_family_taxa_compounds[[fam_name]] |>
+        tidytable::distinct(connectivity_layer) |>
+        nrow(),
+      " unique connectivities"
+    )
+  }
+
+  lotus_compounds <- get_lotus_wd() |>
+    collapse_to_connectivity()
+  summarize_family_enrichment(
+    taxa_compounds = taxa_compounds,
+    lotus_compounds = lotus_compounds,
+    taxa_gen = raw_data$taxa_gen,
+    taxa_spe = raw_data$taxa_spe,
+    taxa_var = raw_data$taxa_var,
+    taxon_name = taxon_name,
+    n_multiple_genera = n_multiple_genera,
+    taxa_subsp = raw_data$taxa_subsp,
+    taxa_form = raw_data$taxa_form
+  )
+
+  genus_agg <- aggregate_genus_counts(
+    raw_data$taxa_gen_ott,
+    raw_data$taxa_spe_ott,
+    raw_data$taxa_var_ott,
+    taxa_compounds,
+    raw_data$table_ethnobotanical
+  )
+  taxa_gen_ott_cpd <- genus_agg$taxa_gen_ott_cpd
+  taxa_spe_ott_cpd <- genus_agg$taxa_spe_ott_cpd
+  taxa_var_ott_cpd <- genus_agg$taxa_var_ott_cpd
+  taxa_ethno_counted <- genus_agg$taxa_ethno_counted
+
+  log_genus_summary_and_fisher(taxa_ethno_counted, taxon_name)
+
+  sub_agg <- aggregate_species_subset(
+    taxa_ethno_counted = taxa_ethno_counted,
+    taxa_spe_ott_cpd = taxa_spe_ott_cpd,
+    table_ethnobotanical = raw_data$table_ethnobotanical,
+    taxa_wd = raw_data$taxa_wd,
+    n_ethnobotanical_count_min = n_ethnobotanical_count_min,
+    n_compounds_count_min = n_compounds_count_min
+  )
+  taxa_known <- sub_agg$taxa_known
+  taxa_known_sub <- sub_agg$taxa_known_sub
+
+  logger::log_info(
+    "... ",
+    taxa_known |>
+      tidytable::distinct(taxon_name) |>
+      tidytable::arrange(taxon_name) |>
+      tidytable::pull() |>
+      paste(collapse = ", "),
+    " had at least ",
+    n_ethnobotanical_count_min,
+    " ethnobotanical uses or ",
+    n_compounds_count_min,
+    " compounds reported"
+  )
+  logger::log_info(
+    "... ... they encompass ",
+    taxa_known |>
+      tidytable::distinct(taxon_id_ott.y) |>
+      nrow(),
+    " species"
+  )
+  logger::log_info(
+    "... ... ... of which ",
+    taxa_known_sub |>
+      tidytable::distinct(taxon_id_ott) |>
+      nrow(),
+    " had at least one compound or ethnobotanical use reported"
+  )
+
+  logger::log_trace("Retrieving compounds classification ...")
+  smiles <- taxa_compounds |>
+    tidytable::distinct(compound_smiles_canonical) |>
+    tidytable::pull()
+  classes <- classify_smiles_cached(smiles, path_classes)
+
+  gen_names <- tidytable::distinct(taxa_gen_ott_cpd, taxon_name)
+  taxa_compounds_classes <- tidytable::bind_rows(
+    taxa_gen_ott_cpd,
+    tidytable::left_join(
+      gen_names,
+      taxa_spe_ott_cpd,
+      by = c("taxon_name" = "generic_epithet")
+    ),
+    tidytable::left_join(
+      gen_names,
+      taxa_var_ott_cpd,
+      by = c("taxon_name" = "generic_epithet")
+    )
+  ) |>
+    tidytable::filter(!is.na(compound_smiles_canonical)) |>
+    tidytable::arrange(
+      taxon_name,
+      connectivity_layer,
+      compound_inchikey,
+      compound_smiles_canonical
+    ) |>
+    tidytable::distinct(taxon_name, connectivity_layer, .keep_all = TRUE) |>
+    build_compound_classes(classes)
+
+  taxa_compounds_classes_sub <- taxa_known |>
+    tidytable::filter(
+      !is.na(compound_inchikey) & !is.na(compound_smiles_canonical)
+    ) |>
+    tidytable::select(
+      taxon = taxon.y,
+      compound_smiles_canonical
+    ) |>
+    tidytable::distinct() |>
+    tidytable::inner_join(
+      tidytable::distinct(taxa_known_sub, taxon, taxon_name),
+      by = "taxon"
+    ) |>
+    build_compound_classes(classes)
+
+  taxa_classes <- prepare_taxa_classes(taxa_compounds_classes, gen_names)
+  taxa_classes_sub <- prepare_taxa_classes(
+    taxa_compounds_classes_sub,
+    taxa_compounds_classes_sub |>
+      tidytable::rename(taxon_name = organism) |>
+      tidytable::distinct(taxon_name)
+  )
+
+  hill_by_genus <- compute_hill_diversity(taxa_compounds_classes)
+  exemplar_map <- resolve_exemplar_otts(raw_data$taxa_spe_ott)
+
+  taxa_ethno_counted <- taxa_ethno_counted |>
+    tidytable::left_join(hill_by_genus, by = c("taxon_name" = "organism")) |>
+    tidytable::left_join(exemplar_map, by = "taxon_name") |>
+    tidytable::mutate(
+      ethnobotanical_rate_eb = round(
+        eb_beta_binomial_rate(ethnobotanical_count, species_count),
+        5L
+      ),
+      compounds_residual = compounds_residual(compounds_count, species_count),
+      shannon_diversity = tidytable::replace_na(shannon_diversity, 0),
+      hill_q1 = tidytable::replace_na(hill_q1, 0)
+    )
+
+  list(
+    taxa_compounds = taxa_compounds,
+    classes = classes,
+    taxa_ethno_counted = taxa_ethno_counted,
+    taxa_known_sub = taxa_known_sub,
+    taxa_classes = taxa_classes,
+    taxa_classes_sub = taxa_classes_sub
+  )
+}
+
+#' @noRd
+analyze_and_plot_trees <- function(tables, taxon_name, local_cache) {
+  logger::log_trace("Retrieving Open Tree of Life subtrees")
+  cache_dir <- local_cache %||% file.path("data")
+  dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+  trees_gen <- get_trees_cached(
+    ott_ids = unique(tables$taxa_ethno_counted$taxon_id_ott),
+    df_counted = tables$taxa_ethno_counted,
+    taxon_name = taxon_name,
+    cache_dir = cache_dir
+  )
+  trees_sub <- get_trees_cached(
+    ott_ids = unique(tables$taxa_known_sub$taxon_id_ott),
+    df_counted = tables$taxa_known_sub,
+    taxon_name = taxon_name,
+    cache_dir = cache_dir
+  )
+
+  analysis_gen <- analyze_tree_traits(
+    tree_taxa_full = trees_gen$tree_taxa_full,
+    tree_taxa_phyto = trees_gen$tree_taxa_phyto,
+    df_counted = tables$taxa_ethno_counted,
+    df_classes = tables$taxa_classes
+  )
+  analysis_sub <- analyze_tree_traits(
+    tree_taxa_full = trees_sub$tree_taxa_full,
+    tree_taxa_phyto = trees_sub$tree_taxa_phyto,
+    df_counted = tables$taxa_known_sub,
+    df_classes = tables$taxa_classes_sub,
+    genus = FALSE,
+    drop = TRUE
+  )
+
+  plots_gen <- plot_trees(
+    taxa_not_in_tree = trees_gen$taxa_not_in_tree,
+    tree_taxa_full = trees_gen$tree_taxa_full,
+    tree_taxa_phyto = trees_gen$tree_taxa_phyto,
+    df_counted = tables$taxa_ethno_counted,
+    df_classes = tables$taxa_classes,
+    analysis = analysis_gen
+  )
+  log_phylo_signal(analysis_gen$phylo_signal_full, "full genus tree")
+  log_phylo_signal(analysis_gen$phylo_signal_phyto, "active phyto genus tree")
+  if (!is.null(analysis_gen$tree_data_phyto)) {
+    hot_df <- analysis_gen$tree_data_phyto
+    logger::log_info(
+      "Clade-level hypergeometric hot-node analysis identified ",
+      sum(!hot_df$is_tip & hot_df$is_hot_node, na.rm = TRUE),
+      " statistically significant ethnobotanical clades (FDR q < 0.05)"
+    )
+  }
+
+  plots_sub <- plot_trees(
+    taxa_not_in_tree = trees_sub$taxa_not_in_tree,
+    tree_taxa_full = trees_sub$tree_taxa_full,
+    tree_taxa_phyto = trees_sub$tree_taxa_phyto,
+    df_counted = tables$taxa_known_sub,
+    df_classes = tables$taxa_classes_sub,
+    genus = FALSE,
+    drop = TRUE,
+    analysis = analysis_sub
+  )
+
+  list(
+    trees_gen = trees_gen,
+    trees_sub = trees_sub,
+    plots_gen = plots_gen,
+    plots_sub = plots_sub
+  )
+}
+
+#' @noRd
+export_pipeline_outputs <- function(
+  taxon_name,
+  raw_data,
+  tables,
+  tree_res,
+  export_tree_full,
+  export_tree_phyto,
+  export_tree_phyto_sub,
+  export_table_classified,
+  export_table_counts,
+  export_table_counts_sub
+) {
+  logger::log_trace("Exporting ...")
+  export_pipeline_trees_and_itol(
+    taxon_name = taxon_name,
+    plots_gen = tree_res$plots_gen,
+    plots_sub = tree_res$plots_sub,
+    trees_gen = tree_res$trees_gen,
+    trees_sub = tree_res$trees_sub,
+    taxa_ethno_counted = tables$taxa_ethno_counted,
+    taxa_classes = tables$taxa_classes,
+    taxa_known_sub = tables$taxa_known_sub,
+    taxa_classes_sub = tables$taxa_classes_sub,
+    export_tree_full = export_tree_full,
+    export_tree_phyto = export_tree_phyto,
+    export_tree_phyto_sub = export_tree_phyto_sub,
+    export_table_counts = export_table_counts
+  )
+  export_pipeline_tables(
+    taxa_wd = raw_data$taxa_wd,
+    taxa_compounds = tables$taxa_compounds,
+    classes = tables$classes,
+    taxa_ethno_counted = tables$taxa_ethno_counted,
+    taxa_known_sub = tables$taxa_known_sub,
+    export_table_classified = export_table_classified,
+    export_table_counts = export_table_counts,
+    export_table_counts_sub = export_table_counts_sub
+  )
+}
+
 #' @title Ethnobota fever
 #'
 #' @description
@@ -36,9 +478,11 @@
 #' `NULL` uses `data` in the working directory.
 #' @param log_dir Character. Directory for log files.
 #'
-#' @return A list containing the rendered plots, interactive widgets, exported
-#' tables (`df_taxa_full`, `df_taxa_ethno_counted`, `df_taxa_known_sub`), and
-#' the log-file path (`log_file`).
+#' @return A list with `plots_gen` and `plots_sub` (each containing rendered
+#' `ggplot` trees, interactive `ggiraph` widgets when installed, orphan panel,
+#' layout settings, and phylogenetic summaries), exported tables
+#' (`df_taxa_full`, `df_taxa_ethno_counted`, `df_taxa_known_sub`), and the
+#' log-file path (`log_file`).
 #'
 #' @details
 #' Executes the full analysis pipeline:
@@ -157,386 +601,43 @@ ethnobotafever_tree <- function(
   }
   previous_appender <- logger::log_appender()
   logger::log_appender(appender = logger::appender_tee(file = log_file))
-  on.exit(
-    logger::log_appender(
-      appender = if (is.function(previous_appender)) {
-        previous_appender
-      } else {
-        get(
-          as.character(previous_appender),
-          mode = "function",
-          envir = asNamespace("logger")
-        )
-      }
-    ),
-    add = TRUE
-  )
+  on.exit(restore_log_appender(previous_appender), add = TRUE)
 
-  taxon_qid <- resolve_single_taxon_qid(taxon_name)
-  cmp_family_names <- example_family_names[example_family_names != taxon_name]
-  example_family_qids <- lapply(cmp_family_names, resolve_single_taxon_qid)
-  taxa_wd <- get_subtaxa_wd(taxon_qid)
-  example_family_taxa_wd <- lapply(example_family_qids, get_subtaxa_wd)
-
-  table_ethnobotanical_wd <- taxon_qid |>
-    get_uses_wd() |>
-    tidytable::distinct(taxon, taxon_id_ott) |>
-    tidytable::mutate(
-      taxon_id_ott = normalize_ott_ids(taxon_id_ott),
-      ethnobotanical = TRUE
-    )
-  log_unique_taxa(
-    table_ethnobotanical_wd,
-    taxon_name,
-    "subtaxa with ethnobotanical use reported on Wikidata"
+  raw_data <- fetch_pipeline_data(
+    taxon_name = taxon_name,
+    example_family_names = example_family_names,
+    path_molecules = path_molecules,
+    path_ethnobotanical = path_ethnobotanical
   )
-
-  table_ethnobotanical_local <- resolve_input_table(
-    path_ethnobotanical,
-    "path_ethnobotanical"
-  )
-  if (!is.null(table_ethnobotanical_local)) {
-    table_ethnobotanical_local$taxon_id_ott <- normalize_ott_ids(
-      table_ethnobotanical_local$taxon_id_ott
-    )
-    table_ethnobotanical_local$ethnobotanical <- TRUE
-    table_ethnobotanical_local <- tidytable::distinct(
-      table_ethnobotanical_local
-    )
-  }
-  table_ethnobotanical <- merge_local_with_wd(
-    table_ethnobotanical_local,
-    table_ethnobotanical_wd,
-    taxon_name,
-    "subtaxa with ethnobotanical use reported locally",
-    "subtaxa with ethnobotanical use reported in total"
-  )
-
-  logger::log_info(
-    "We found ",
-    nrow(taxa_wd),
-    " ",
-    taxon_name,
-    " subtaxa in Wikidata"
-  )
-  taxa_gen <- taxa_wd |>
-    tidytable::filter(taxon_rank == "Q34740") |>
-    tidytable::distinct(taxon, taxon_name)
-  logger::log_info("... ", nrow(taxa_gen), " unique genera")
-  taxa_spe <- extract_subrank(taxa_wd, "Q7432")
-  logger::log_info("... ", nrow(taxa_spe), " unique species")
-  taxa_var <- extract_subrank(taxa_wd, "Q767728")
-  logger::log_info("... and ", nrow(taxa_var), " unique varieties")
-  taxa_subsp <- extract_subrank(taxa_wd, "Q68947")
-  logger::log_info("... and ", nrow(taxa_subsp), " unique subspecies")
-  taxa_form <- extract_subrank(taxa_wd, "Q279749")
-  logger::log_info("... and ", nrow(taxa_form), " unique forms")
-
-  for (fam_name in names(example_family_taxa_wd)) {
-    logger::log_info(
-      "In comparison, ",
-      fam_name,
-      " had ",
-      nrow(example_family_taxa_wd[[fam_name]]),
-      " subtaxa in Wikidata"
-    )
-  }
-
-  taxa_ott_wd <- get_ott_ids_wd(taxon_qid)
-  logger::log_info(
-    "We found ",
-    nrow(taxa_ott_wd),
-    " ",
-    taxon_name,
-    " subtaxa with an Open Tree of Life ID in Wikidata"
-  )
-  taxa_gen_ott <- join_ott_ids(taxa_gen, taxa_ott_wd, "taxon_name")
-  logger::log_info("... ", nrow(taxa_gen_ott), " unique genera")
-  taxa_spe_ott <- join_ott_ids(taxa_spe, taxa_ott_wd, "taxon")
-  logger::log_info("... ", nrow(taxa_spe_ott), " unique species")
-  taxa_var_ott <- join_ott_ids(taxa_var, taxa_ott_wd, "taxon")
-  logger::log_info("... ", nrow(taxa_var_ott), " unique varieties")
-
-  example_family_compounds_wd <- lapply(example_family_qids, get_compounds_wd)
-  taxa_compounds_wd <- get_compounds_wd(taxon_qid)
-  log_unique_taxa(
-    taxa_compounds_wd,
-    taxon_name,
-    "subtaxa with at least one chemical compound reported in Wikidata"
-  )
-  taxa_compounds_local <- resolve_input_table(
-    path_molecules,
-    "path_molecules"
-  )
-  if (!is.null(taxa_compounds_local)) {
-    taxa_compounds_local <- tidytable::distinct(
-      taxa_compounds_local,
-      compound,
-      compound_smiles_canonical,
-      compound_inchikey,
-      taxon
-    )
-  }
-  taxa_compounds_tot <- merge_local_with_wd(
-    taxa_compounds_local,
-    taxa_compounds_wd,
-    taxon_name,
-    "subtaxa with at least one chemical compound reported locally",
-    "subtaxa with chemical compounds reported in total"
-  )
-
-  logger::log_info(
-    "... ",
-    taxa_compounds_tot |>
-      tidytable::distinct(taxon, compound_inchikey) |>
-      nrow(),
-    " unique chemical compound-taxon pairs"
-  )
-  logger::log_info(
-    "... ",
-    taxa_compounds_tot |>
-      tidytable::distinct(compound_inchikey) |>
-      nrow(),
-    " unique chemical compounds"
-  )
-
-  taxa_compounds <- collapse_to_connectivity(taxa_compounds_tot)
-  example_family_taxa_compounds <- lapply(
-    example_family_compounds_wd,
-    collapse_to_connectivity
-  )
-
-  n_connectivities <- taxa_compounds |>
-    tidytable::distinct(connectivity_layer) |>
-    nrow()
-  logger::log_info("... ", n_connectivities, " unique connectivities")
-
-  for (fam_name in names(example_family_taxa_compounds)) {
-    logger::log_info(
-      "In comparison, ",
-      fam_name,
-      " had ",
-      example_family_taxa_compounds[[fam_name]] |>
-        tidytable::distinct(connectivity_layer) |>
-        nrow(),
-      " unique connectivities"
-    )
-  }
-
-  lotus_compounds <- get_lotus_wd() |>
-    collapse_to_connectivity()
-  summarize_family_enrichment(
-    taxa_compounds = taxa_compounds,
-    lotus_compounds = lotus_compounds,
-    taxa_gen = taxa_gen,
-    taxa_spe = taxa_spe,
-    taxa_var = taxa_var,
+  tables <- compute_pipeline_tables(
+    raw_data = raw_data,
     taxon_name = taxon_name,
     n_multiple_genera = n_multiple_genera,
-    taxa_subsp = taxa_subsp,
-    taxa_form = taxa_form
-  )
-
-  genus_agg <- aggregate_genus_counts(
-    taxa_gen_ott,
-    taxa_spe_ott,
-    taxa_var_ott,
-    taxa_compounds,
-    table_ethnobotanical
-  )
-  taxa_gen_ott_cpd <- genus_agg$taxa_gen_ott_cpd
-  taxa_spe_ott_cpd <- genus_agg$taxa_spe_ott_cpd
-  taxa_var_ott_cpd <- genus_agg$taxa_var_ott_cpd
-  taxa_ethno_counted <- genus_agg$taxa_ethno_counted
-
-  log_genus_summary_and_fisher(taxa_ethno_counted, taxon_name)
-
-  sub_agg <- aggregate_species_subset(
-    taxa_ethno_counted = taxa_ethno_counted,
-    taxa_spe_ott_cpd = taxa_spe_ott_cpd,
-    table_ethnobotanical = table_ethnobotanical,
-    taxa_wd = taxa_wd,
     n_ethnobotanical_count_min = n_ethnobotanical_count_min,
-    n_compounds_count_min = n_compounds_count_min
+    n_compounds_count_min = n_compounds_count_min,
+    path_classes = path_classes
   )
-  taxa_known <- sub_agg$taxa_known
-  taxa_known_sub <- sub_agg$taxa_known_sub
-
-  logger::log_info(
-    "... ",
-    taxa_known |>
-      tidytable::distinct(taxon_name) |>
-      tidytable::arrange(taxon_name) |>
-      tidytable::pull() |>
-      paste(collapse = ", "),
-    " had at least ",
-    n_ethnobotanical_count_min,
-    " ethnobotanical uses or ",
-    n_compounds_count_min,
-    " compounds reported"
-  )
-  logger::log_info(
-    "... ... they encompass ",
-    taxa_known |>
-      tidytable::distinct(taxon_id_ott.y) |>
-      nrow(),
-    " species"
-  )
-  logger::log_info(
-    "... ... ... of which ",
-    taxa_known_sub |>
-      tidytable::distinct(taxon_id_ott) |>
-      nrow(),
-    " had at least one compound or ethnobotanical use reported"
-  )
-
-  logger::log_trace("Retrieving compounds classification ...")
-  smiles <- taxa_compounds |>
-    tidytable::distinct(compound_smiles_canonical) |>
-    tidytable::pull()
-  classes <- classify_smiles_cached(smiles, path_classes)
-
-  gen_names <- tidytable::distinct(taxa_gen_ott_cpd, taxon_name)
-  taxa_compounds_classes <- tidytable::bind_rows(
-    taxa_gen_ott_cpd,
-    tidytable::left_join(
-      gen_names,
-      taxa_spe_ott_cpd,
-      by = c("taxon_name" = "generic_epithet")
-    ),
-    tidytable::left_join(
-      gen_names,
-      taxa_var_ott_cpd,
-      by = c("taxon_name" = "generic_epithet")
-    )
-  ) |>
-    tidytable::filter(!is.na(compound_smiles_canonical)) |>
-    tidytable::arrange(
-      taxon_name,
-      connectivity_layer,
-      compound_inchikey,
-      compound_smiles_canonical
-    ) |>
-    tidytable::distinct(taxon_name, connectivity_layer, .keep_all = TRUE) |>
-    build_compound_classes(classes)
-
-  taxa_compounds_classes_sub <- taxa_known |>
-    tidytable::filter(
-      !is.na(compound_inchikey) & !is.na(compound_smiles_canonical)
-    ) |>
-    tidytable::select(
-      taxon = taxon.y,
-      compound_smiles_canonical
-    ) |>
-    tidytable::distinct() |>
-    tidytable::inner_join(
-      tidytable::distinct(taxa_known_sub, taxon, taxon_name),
-      by = "taxon"
-    ) |>
-    build_compound_classes(classes)
-
-  taxa_classes <- prepare_taxa_classes(taxa_compounds_classes, gen_names)
-  taxa_classes_sub <- prepare_taxa_classes(
-    taxa_compounds_classes_sub,
-    taxa_compounds_classes_sub |>
-      tidytable::rename(taxon_name = organism) |>
-      tidytable::distinct(taxon_name)
-  )
-
-  hill_by_genus <- compute_hill_diversity(taxa_compounds_classes)
-  exemplar_map <- resolve_exemplar_otts(taxa_spe_ott)
-
-  taxa_ethno_counted <- taxa_ethno_counted |>
-    tidytable::left_join(hill_by_genus, by = c("taxon_name" = "organism")) |>
-    tidytable::left_join(exemplar_map, by = "taxon_name") |>
-    tidytable::mutate(
-      ethnobotanical_rate_eb = round(
-        eb_beta_binomial_rate(ethnobotanical_count, species_count),
-        5L
-      ),
-      compounds_residual = compounds_residual(compounds_count, species_count),
-      shannon_diversity = tidytable::replace_na(shannon_diversity, 0),
-      hill_q1 = tidytable::replace_na(hill_q1, 0)
-    )
-
-  taxa_ott_wd_ids <- unique(taxa_ethno_counted$taxon_id_ott)
-  taxa_ott_wd_ids_sub <- unique(taxa_known_sub$taxon_id_ott)
-
-  logger::log_trace("Retrieving Open Tree of Life subtrees")
-  cache_dir <- local_cache %||% file.path("data")
-  dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-  trees_gen <- get_trees_cached(
-    ott_ids = taxa_ott_wd_ids,
-    df_counted = taxa_ethno_counted,
+  tree_res <- analyze_and_plot_trees(
+    tables = tables,
     taxon_name = taxon_name,
-    cache_dir = cache_dir
+    local_cache = local_cache
   )
-  trees_sub <- get_trees_cached(
-    ott_ids = taxa_ott_wd_ids_sub,
-    df_counted = taxa_known_sub,
+  exported_tables <- export_pipeline_outputs(
     taxon_name = taxon_name,
-    cache_dir = cache_dir
-  )
-
-  plots_gen <- plot_trees(
-    taxa_not_in_tree = trees_gen$taxa_not_in_tree,
-    tree_taxa_full = trees_gen$tree_taxa_full,
-    tree_taxa_phyto = trees_gen$tree_taxa_phyto,
-    df_counted = taxa_ethno_counted,
-    df_classes = taxa_classes
-  )
-
-  log_phylo_signal(plots_gen$phylo_signal_full, "full genus tree")
-  log_phylo_signal(plots_gen$phylo_signal_phyto, "active phyto genus tree")
-  if (!is.null(plots_gen$tree_data_phyto)) {
-    hot_df <- plots_gen$tree_data_phyto
-    logger::log_info(
-      "Clade-level hypergeometric hot-node analysis identified ",
-      sum(!hot_df$is_tip & hot_df$is_hot_node, na.rm = TRUE),
-      " statistically significant ethnobotanical clades (FDR q < 0.05)"
-    )
-  }
-
-  plots_sub <- plot_trees(
-    taxa_not_in_tree = trees_sub$taxa_not_in_tree,
-    tree_taxa_full = trees_sub$tree_taxa_full,
-    tree_taxa_phyto = trees_sub$tree_taxa_phyto,
-    df_counted = taxa_known_sub,
-    df_classes = taxa_classes_sub,
-    genus = FALSE,
-    drop = TRUE
-  )
-
-  logger::log_trace("Exporting ...")
-  export_pipeline_trees_and_itol(
-    taxon_name = taxon_name,
-    plots_gen = plots_gen,
-    plots_sub = plots_sub,
-    trees_gen = trees_gen,
-    trees_sub = trees_sub,
-    taxa_ethno_counted = taxa_ethno_counted,
-    taxa_classes = taxa_classes,
-    taxa_known_sub = taxa_known_sub,
-    taxa_classes_sub = taxa_classes_sub,
+    raw_data = raw_data,
+    tables = tables,
+    tree_res = tree_res,
     export_tree_full = export_tree_full,
     export_tree_phyto = export_tree_phyto,
     export_tree_phyto_sub = export_tree_phyto_sub,
-    export_table_counts = export_table_counts
-  )
-  exported_tables <- export_pipeline_tables(
-    taxa_wd = taxa_wd,
-    taxa_compounds = taxa_compounds,
-    classes = classes,
-    taxa_ethno_counted = taxa_ethno_counted,
-    taxa_known_sub = taxa_known_sub,
     export_table_classified = export_table_classified,
     export_table_counts = export_table_counts,
     export_table_counts_sub = export_table_counts_sub
   )
 
   list(
-    plots_gen = plots_gen,
-    plots_sub = plots_sub,
+    plots_gen = tree_res$plots_gen,
+    plots_sub = tree_res$plots_sub,
     df_taxa_full = exported_tables$taxa_full,
     df_taxa_ethno_counted = exported_tables$taxa_ethno_counted,
     df_taxa_known_sub = exported_tables$taxa_known_sub,

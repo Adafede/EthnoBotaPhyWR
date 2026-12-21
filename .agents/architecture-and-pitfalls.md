@@ -18,22 +18,27 @@ lazy-loaded *Orchidaceae* datasets:
    - `taxon_name_to_qid()` escapes quotes/backslashes cleanly;
      `validate_taxon_qid()` enforces `^Q[1-9][0-9]*$`.
    - `parse_numeric_clean()` / `parse_integer_clean()` validate and coerce
-     inputs without `suppressWarnings()`.
+     inputs without `suppressWarnings()`. `escape_html()` escapes HTML text for
+     tooltips and search-bar titles; `restore_log_appender()` restores captured
+     `logger` appenders cleanly.
 2. **Chemical Taxonomy** (`get_npclassifier_taxonomy.R`):
-   - Queries GNPS2 NPClassifier (`/classify`) using `curl::curl_escape()`.
-     Returns a 1-element list holding a 5-column `data.frame` (`query`,
-     `pathway`, `superclass`, `class`, `glycoside`).
+   - Queries GNPS2 NPClassifier (`/classify`) using `curl::curl_escape()`,
+     deduplicating unique non-blank SMILES before HTTP requests and preserving
+     input order and length. Returns a list of 5-column `data.frame` rows
+     (`query`, `pathway`, `superclass`, `class`, `glycoside`).
 3. **Tree Building & Caching** (`get_trees.R`, `get_trees_cache.R`):
-   - `get_trees()` queries Open Tree of Life `induced_subtree` in batch,
-     substitutes `exemplar_ott_id` for paraphyletic genera (lowest-OTT-ID
-     species per genus), and matches tips by `_ott<ID>`. Taxa absent from the
-     induced subtree are returned in `taxa_not_in_tree`, not grafted. A failed
-     OTL query emits a structured warning and yields a star tree flagged
+   - `get_trees()` queries Open Tree of Life `induced_subtree` in batch
+     (short-circuiting the phyto query when IDs match the full query), collapses
+     unary nodes with `ape::collapse.singles()`, substitutes `exemplar_ott_id`
+     for paraphyletic genera (lowest-OTT-ID species per genus), and matches tips
+     by anchored `(?:^|_)ott([0-9]+)$` suffix. Taxa absent from the induced
+     subtree are returned in `taxa_not_in_tree`, not grafted. A failed OTL query
+     emits a structured warning and yields a star tree flagged
      `attr(, "otl_failed")`, which `get_trees_cached()` does not write to disk.
    - `get_trees_cache_key()` computes `"tree-v2"` MD5 over sorted OTT IDs plus
      `df_counted` (`taxon_id_ott`, `taxon_name`, `compounds_count`,
      `ethnobotanical_count`, `exemplar_ott_id`), reading/writing
-     `data/trees_<hash>.rda`.
+     `data/trees_<hash>.rda` atomically via temp file + `file.rename()`.
    - Changing `df_counted` counts (genus or species) changes the MD5 hash:
      regenerate `data/trees_*.rda`, `git rm` superseded `.rda`/`.Rd` files,
      update `R/data.R`, and run `roxygen2::roxygenise()`.
@@ -48,19 +53,27 @@ lazy-loaded *Orchidaceae* datasets:
      genus-level `ethnobotanical_rate_eb`; `species_count = 0` means no
      observation and yields the prior mean), `hot_node_pval`/`hot_node_qval`
      (`compute_hot_nodes()`, clade hypergeometric BH FDR), and exact analytical
-     Blomberg's `K` (`compute_blombergs_k()`, precomputing postorder contrast
-     specs via `prepare_binary_pic()` and evaluating observed/permuted tip
-     matrices via `eval_pic_mse_matrix()`).
-   - `ethnobotafever_tree()` delegates family scaffold enrichment reporting to
+     Blomberg's `K` (`compute_blombergs_k()`, collapsing unary nodes before
+     `ape::multi2di()`, precomputing postorder contrast specs via
+     `prepare_binary_pic()`, and evaluating observed/permuted tip matrices via
+     `eval_pic_mse_matrix()`).
+   - `analyze_tree_traits()` (`calculate_branches_values.R`) computes enriched
+     `tree_data` and `phylo_signal` before plotting; `plot_trees()` accepts the
+     precomputed `analysis` bundle (or computes it when `NULL`).
+   - `ethnobotafever_tree()` orchestrates `fetch_pipeline_data()`,
+     `compute_pipeline_tables()`, `analyze_and_plot_trees()`, and
+     `export_pipeline_outputs()`. Family scaffold enrichment reporting lives in
      `summarize_family_enrichment()` (`pipeline_metrics.R`), genus-level
-     count/Fisher 2x2 logging to `log_genus_summary_and_fisher()`
-     (`pipeline_exports.R`), renders `.svg`/`.pdf`/interactive `.html` bundles
-     via `plot_trees()`, and writes 12 Newick/iTOL v6 files (`*_full_genera`,
-     `*_phyto_genera`, `*_phyto_species`).
+     count/Fisher 2x2 logging in `log_genus_summary_and_fisher()`
+     (`pipeline_exports.R`), bar layer assembly in `add_tree_tip_layers()` /
+     `add_bar_axis_layers()` (`plot_trees.R`), display count attachment in
+     `attach_display_counts()` (`plot_trees_data.R`), and static/interactive
+     exports plus 12 Newick/iTOL v6 files (`*_full_genera`, `*_phyto_genera`,
+     `*_phyto_species`) in `plot_trees_export.R`.
    - `estimate_tree_layout()` computes tree depth via `compute_tree_span()`
-     (`plot_trees_theme.R`), and `plot_trees()` computes compound-bar
-     tick/grid/label coordinates via `compute_bar_axis_geometry()`
-     (`plot_trees_data.R`).
+     (`plot_trees_theme.R`, with hoisted `VISUAL_CHAR_WEIGHTS`), and
+     `plot_trees()` computes compound-bar tick/grid/label coordinates via
+     `compute_bar_axis_geometry()` (`plot_trees_data.R`).
 
 ## Ten Verified Pitfalls
 

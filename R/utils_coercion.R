@@ -158,5 +158,34 @@ is_nonempty_scalar_char <- function(val) {
 #' preserving missing values as `NA_character_`.
 #' @noRd
 normalize_ott_ids <- function(x) {
+  if (is.factor(x)) {
+    x <- as.character(x)
+  }
   as.character(as.integer(x))
+}
+
+#' Escape HTML special characters
+#' @noRd
+escape_html <- function(x) {
+  x <- gsub("&", "&amp;", as.character(x), fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  x <- gsub(">", "&gt;", x, fixed = TRUE)
+  x <- gsub("\"", "&quot;", x, fixed = TRUE)
+  gsub("'", "&#39;", x, fixed = TRUE)
+}
+
+#' Restore a previously captured logger appender
+#' @noRd
+restore_log_appender <- function(previous_appender) {
+  logger::log_appender(
+    appender = if (is.function(previous_appender)) {
+      previous_appender
+    } else {
+      get(
+        as.character(previous_appender),
+        mode = "function",
+        envir = asNamespace("logger")
+      )
+    }
+  )
 }

@@ -113,7 +113,11 @@ query_otl_induced <- function(ids_int) {
     error = function(e2) list(ok = FALSE, msg = conditionMessage(e2))
   )
   if (fallback$ok && inherits(fallback$tree, "phylo")) {
-    return(list(tree = fallback$tree, broken = character(), error = NULL))
+    return(list(
+      tree = ape::collapse.singles(fallback$tree),
+      broken = character(),
+      error = NULL
+    ))
   }
   fallback_msg <- if (fallback$ok) {
     "did not return a phylo object"
@@ -134,8 +138,8 @@ query_otl_induced <- function(ids_int) {
 #' @noRd
 extract_tip_ott <- function(labels) {
   labels <- gsub("^'+|'+$", "", as.character(labels))
-  has_ott <- grepl("ott[0-9]+$", labels)
-  ifelse(has_ott, sub(".*ott([0-9]+)$", "\\1", labels), NA_character_)
+  has_ott <- grepl("(?:^|_)ott([0-9]+)$", labels)
+  ifelse(has_ott, sub(".*(?:^|_)ott([0-9]+)$", "\\1", labels), NA_character_)
 }
 
 #' @noRd
@@ -162,13 +166,24 @@ build_placeholder_tree <- function(ott_ids_subset, df_frame) {
 
 #' @noRd
 build_taxon_lookup <- function(df_counted) {
+  cpd_ord <- ifelse(
+    is.finite(df_counted$compounds_count),
+    df_counted$compounds_count,
+    0
+  )
+  eth_ord <- ifelse(
+    is.finite(df_counted$ethnobotanical_count),
+    df_counted$ethnobotanical_count,
+    0
+  )
+  sp_ord <- if ("species_count" %in% names(df_counted)) {
+    ifelse(is.finite(df_counted$species_count), df_counted$species_count, 0)
+  } else {
+    rep(0L, nrow(df_counted))
+  }
   ord_lookup <- order(
-    -(df_counted$compounds_count + df_counted$ethnobotanical_count),
-    -(if ("species_count" %in% names(df_counted)) {
-      df_counted$species_count
-    } else {
-      rep(0L, nrow(df_counted))
-    }),
+    -(cpd_ord + eth_ord),
+    -sp_ord,
     as.character(df_counted$taxon_name)
   )
   df_sorted <- df_counted[ord_lookup, , drop = FALSE]
@@ -321,31 +336,12 @@ resolve_otl_subtree <- function(
   tree_result
 }
 
-#' @title Build trees from OTT IDs
+#' Build full and phytochemical trees from Open Tree of Life OTT IDs
 #'
-#' @description
-#' Builds the full and phytochemical trees for a collection of OTT IDs via the
-#' Open Tree of Life synthetic tree, resolving paraphyletic/broken genus nodes
-#' via exemplar species OTT IDs when available and matching returned Newick tips
-#' by their exact `_ott<ID>` suffix.
-#'
-#' @param ott_ids Integer vector. OTT IDs to include in the tree.
-#' @param df_counted Data.frame. Data frame containing at least `taxon_id_ott`,
-#' `compounds_count`, and `ethnobotanical_count` columns, and optionally
-#' `exemplar_ott_id`.
-#' @param taxon_name Character. Name of the focal taxon used for warning and log
-#' context when Open Tree of Life retrieval fails.
-#'
-#' @return A list with the taxa missing from the full tree, the full tree
-#' object, and the phytochemical tree object. When an Open Tree of Life query
-#' fails, the affected tree is a star tree, a warning is emitted, and the list
-#' carries `attr(, "otl_failed") = TRUE`.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_3293` (Phylogenetics)
-#' - Operation: `http://edamontology.org/operation_0324`
-#'   (Phylogenetic analysis)
-#' - Data: `http://edamontology.org/data_0872` (Phylogenetic tree)
+#' Resolves paraphyletic/broken genus nodes via exemplar species OTT IDs when
+#' available and matches returned Newick tips by their exact `_ott<ID>` suffix.
+#' On query failure, returns a star-tree fallback flagged with
+#' `attr(, "otl_failed") = TRUE`.
 #'
 #' @noRd
 get_trees <- function(ott_ids, df_counted, taxon_name) {
@@ -412,14 +408,21 @@ get_trees <- function(ott_ids, df_counted, taxon_name) {
     otl_state = otl_state
   )
 
-  tree_taxa_phyto <- resolve_otl_subtree(
-    tree_query_ids[tree_query_ids %in% phyto_taxa_ids],
-    fallback_labels = phyto_labels,
-    df_lookup = df_lookup,
-    df_counted = df_counted,
-    taxon_name = taxon_name,
-    otl_state = otl_state
-  )
+  phyto_query_ids <- tree_query_ids[tree_query_ids %in% phyto_taxa_ids]
+  tree_taxa_phyto <- if (
+    !otl_state$failed && setequal(phyto_query_ids, tree_query_ids)
+  ) {
+    tree_taxa_full
+  } else {
+    resolve_otl_subtree(
+      phyto_query_ids,
+      fallback_labels = phyto_labels,
+      df_lookup = df_lookup,
+      df_counted = df_counted,
+      taxon_name = taxon_name,
+      otl_state = otl_state
+    )
+  }
 
   tree_tip_labels_full <- unique(as.character(
     tree_taxa_full$tip.label[

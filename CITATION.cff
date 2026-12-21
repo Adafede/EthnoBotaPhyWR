@@ -31,7 +31,6 @@ preferred-citation:
   year: '2026'
   notes: R package, version 0.0.0.9001
   url: https://adafede.github.io/EthnoBotaPhyWR/
-repository: https://bioconductor.org/
 repository-code: https://github.com/adafede/EthnoBotaPhyWR
 url: https://adafede.github.io/EthnoBotaPhyWR/
 contact:

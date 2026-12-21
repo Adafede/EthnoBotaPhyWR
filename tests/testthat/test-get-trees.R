@@ -654,3 +654,66 @@ test_that("get_trees_cache_key includes exemplar-only rows and sorts across all 
   df_t2 <- df_t1[2:1, , drop = FALSE]
   expect_identical(key_fn("10", df_t1, "Fam"), key_fn("10", df_t2, "Fam"))
 })
+
+test_that("get_trees collapses unary rotl fallbacks, anchors OTT regex, coalesces lookup counts, and short-circuits duplicate queries", {
+  q_otl <- pkg_internal("query_otl_induced")
+  ext_ott <- pkg_internal("extract_tip_ott")
+  lkp_fn <- pkg_internal("build_taxon_lookup")
+  get_tr <- pkg_internal("get_trees")
+
+  expect_identical(
+    ext_ott(c("Genus_ott123", "ott456", "Genus_scott789", "'Sp_ott1'")),
+    c("123", "456", NA_character_, "1")
+  )
+
+  # rotl fallback returns a tree with a unary internal node
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) stop("otl down"),
+    .package = "curl"
+  )
+  testthat::local_mocked_bindings(
+    tol_induced_subtree = function(...) {
+      ape::read.tree(text = "(((A_ott1:1,B_ott2:1):1):0.5,C_ott3:1);")
+    },
+    .package = "rotl"
+  )
+  res_fb <- q_otl(c(1L, 2L, 3L))
+  expect_identical(ape::Nnode(res_fb$tree), 2L)
+
+  # build_taxon_lookup coalesces non-finite counts to 0
+  df_nf <- data.frame(
+    taxon_name = c("Zero", "Finite", "NaRow"),
+    taxon_id_ott = c("1", "2", "3"),
+    compounds_count = c(0, 5, NA_real_),
+    ethnobotanical_count = c(0, 0, Inf),
+    species_count = c(1, 2, NA_real_),
+    stringsAsFactors = FALSE
+  )
+  lkp <- lkp_fn(df_nf)
+  expect_identical(lkp$taxon_name[1L], "Finite")
+
+  # get_trees short-circuits duplicate OTL call when phyto subset == full set
+  state <- new.env(parent = emptyenv())
+  state$calls <- 0L
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      state$calls <- state$calls + 1L
+      payload <- list(newick = "(GenA_ott10:1,GenB_ott20:1);")
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+      )
+    },
+    .package = "curl"
+  )
+  df_all_active <- data.frame(
+    taxon_name = c("GenA", "GenB"),
+    taxon_id_ott = c("10", "20"),
+    compounds_count = c(2L, 1L),
+    ethnobotanical_count = c(0L, 1L),
+    stringsAsFactors = FALSE
+  )
+  res_sc <- get_tr(c("10", "20"), df_all_active, "Fam")
+  expect_identical(state$calls, 1L)
+  expect_identical(res_sc$tree_taxa_phyto, res_sc$tree_taxa_full)
+})

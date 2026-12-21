@@ -1,68 +1,12 @@
-#' @title Calculate branches values
+#' Calculate branch values, ASR, EB rates, hot-node enrichment, and Blomberg's K
 #'
-#' @description
-#' Calculates values for each branch (node) in a phylogenetic tree. Assigns tip
-#' values from a data frame and computes internal node states via both weighted
-#' descendant means (`count`) and two-pass Felsenstein pruning / belief
-#' propagation ancestral state reconstruction (`phylo_asr`) on Grafen-calibrated
-#' branch lengths. Also computes Empirical Bayes Beta-Binomial shrunk rates
-#' (`eb_rate`), clade-level hypergeometric "hot node" enrichment p/q-values
-#' (`hot_node_pval`, `hot_node_qval`, `is_hot_node`), and Blomberg's K
-#' phylogenetic signal (`attr(result, "phylo_signal")`).
-#'
-#' @param tree A `phylo` object (from the `ape` package).
-#' @param df A `data.frame` containing at least a `taxon_name` column and a
-#' column for the variable of interest.
-#' @param variable Character. Name of the column in `df` to use for tip values.
-#' @param name Character. Name for the output column in the result.
-#' @param method Character. Source of the branch value: `"mean"` (default,
-#' `tip_weight`-weighted mean of descendant tip values) or `"phylo"`
-#' (Brownian-motion ML ancestral states by two-pass Felsenstein pruning on the
-#' tree's branch lengths, or Grafen branch lengths with `power = 1` when the
-#' tree has none). Terminal branches of collapsed tips with `tip_weight` `w`
-#' enter ASR with effective branch length `b / w`, equivalent to `w`
-#' independent observations at distance `b`.
-#'
-#' @param compute_signal Logical. Whether to compute Blomberg's `K`
-#' phylogenetic signal (default `TRUE`). Set `FALSE` to skip permutation testing
-#' when building auxiliary trees such as the collapsed display tree.
-#'
-#' @details
-#' - **Branch display rule**: Tips take their own observed (`method = "mean"`)
-#'   or reconstructed (`method = "phylo"`) value without smoothing, whereas
-#'   internal edges take the midpoint `(node + parent) / 2` to produce smooth
-#'   internal branch gradients while keeping exact tip values intact.
-#' - **Nested-clade multiple testing**: `hot_node_pval` evaluates the
-#'   hypergeometric upper tail of successes within each internal clade. Because
-#'   nested clades are positively dependent, Benjamini-Hochberg adjustment
-#'   (`hot_node_qval`) relies on positive regression dependence on a subset
-#'   (PRDS; Benjamini & Yekutieli 2001) as a standard exploratory approximation
-#'   rather than an exact guarantee for arbitrary tree topologies; `is_hot_node`
-#'   should therefore be interpreted as an exploratory clade-enrichment flag.
-#'
-#' @return A `data.frame` with `parent`, `node`, `label`, `count`, `phylo_asr`,
-#' `eb_rate`, `hot_node_pval`, `hot_node_qval`, `is_hot_node`, `is_tip`,
-#' `parent_count`, and the branch value (named by `name`): the node value for
-#' tips and the mean of node and parent values for internal nodes. Attribute
-#' `phylo_signal` holds Blomberg et al. (2003,
-#' \doi{10.1111/j.0014-3820.2003.tb00285.x}) `K` of `log1p(variable)` on the
-#' finite tips (polytomies resolved with zero-length branches), `p_val`
-#' (one-sided permutation p-value of the contrast mean square from 199 tip
-#' shuffles with seed 42; the caller's RNG state is restored), and
-#' `n_contrasts`. `eb_rate` is the `eb_beta_binomial_rate()` posterior with
-#' `variable` as successes and `species_count` as trials, propagated to internal
-#' nodes with the `"phylo"` reconstruction. `hot_node_pval` is the
-#' hypergeometric upper tail of successes within each clade (species pool when
-#' any `species_count > 1`, otherwise tips with `variable > 0`);
-#' `hot_node_qval` is its Benjamini-Hochberg adjustment over internal nodes, and
-#' `is_hot_node` is `hot_node_qval < 0.05`.
-#'
-#' @section EDAM:
-#' - Topic: `http://edamontology.org/topic_3293` (Phylogenetics)
-#' - Operation: `http://edamontology.org/operation_0324`
-#'   (Phylogenetic analysis)
-#' - Data: `http://edamontology.org/data_0872` (Phylogenetic tree),
-#'   `http://edamontology.org/data_3272` (Species tree)
+#' Assigns tip values from `df` and computes internal node states via weighted
+#' descendant means (`count`) and two-pass Felsenstein pruning ML ancestral
+#' state reconstruction (`phylo_asr`) on Grafen-calibrated branch lengths.
+#' Internal edges display `(node + parent) / 2` while tips retain unsmoothed
+#' values. `hot_node_qval` applies Benjamini-Hochberg adjustment over nested
+#' clades as an exploratory PRDS approximation. Blomberg's `K` is attached as
+#' `attr(result, "phylo_signal")` when `compute_signal = TRUE`.
 #'
 #' @noRd
 calculate_branches_values <- function(
@@ -265,4 +209,106 @@ calculate_branches_values <- function(
   attr(tree_data, "phylo_signal") <- phylo_signal
 
   tree_data
+}
+
+#' Compute enriched tree data and phylogenetic signal before plotting
+#' @noRd
+analyze_tree_traits <- function(
+  tree_taxa_full,
+  tree_taxa_phyto,
+  df_counted,
+  df_classes,
+  genus = TRUE,
+  drop = FALSE,
+  collapse_inactive = TRUE
+) {
+  stopifnot(
+    inherits(tree_taxa_full, "phylo"),
+    inherits(tree_taxa_phyto, "phylo"),
+    is.data.frame(df_counted),
+    is.data.frame(df_classes)
+  )
+
+  tree_taxa_full$tip.label <- format_tip_labels(tree_taxa_full$tip.label, genus)
+  tree_taxa_phyto$tip.label <- format_tip_labels(
+    tree_taxa_phyto$tip.label,
+    genus
+  )
+
+  df_counted_plot <- prepare_counted_plot_df(df_counted, genus = genus)
+  df_classes_plot <- prepare_classes_plot_df(
+    df_classes,
+    df_counted_plot,
+    genus = genus
+  )
+
+  if (drop) {
+    labelz <- setdiff(tree_taxa_full$tip.label, df_counted_plot$taxon_name)
+    labelz_phyto <- setdiff(
+      tree_taxa_phyto$tip.label,
+      df_counted_plot$taxon_name
+    )
+    tree_taxa_full <- drop_tree_tips(tree_taxa_full, labelz)
+    tree_taxa_phyto <- drop_tree_tips(tree_taxa_phyto, labelz_phyto)
+  }
+
+  tree_taxa_full_raw <- tree_taxa_full
+  df_counted_full <- df_counted_plot
+  if (isTRUE(collapse_inactive)) {
+    collapsed_res <- collapse_unstudied_clades(
+      tree = tree_taxa_full,
+      df_cnt = df_counted_plot,
+      df_cls = df_classes_plot
+    )
+    tree_taxa_full <- collapsed_res$tree
+    df_counted_full <- collapsed_res$df_counted
+  }
+
+  compound_summary_by_label <- summarize_compounds_by_label(df_classes_plot)
+
+  logger::log_trace(
+    "Calculating ethnobotanical use at different levels of the tree..."
+  )
+  is_collapsed_tree <- !identical(
+    tree_taxa_full$tip.label,
+    tree_taxa_full_raw$tip.label
+  )
+  uncollapsed_res <- compute_enriched_tree(
+    tree_taxa_full_raw,
+    df_counted_plot,
+    compound_summary_by_label,
+    genus = genus
+  )
+  tree_data_raw <- uncollapsed_res$data
+  tree_data <- if (is_collapsed_tree) {
+    compute_enriched_tree(
+      tree_taxa_full,
+      df_counted_full,
+      compound_summary_by_label,
+      genus = genus,
+      compute_signal = FALSE
+    )$data
+  } else {
+    tree_data_raw
+  }
+
+  phyto_res <- compute_enriched_tree(
+    tree_taxa_phyto,
+    df_counted_plot,
+    compound_summary_by_label,
+    genus = genus
+  )
+
+  list(
+    tree_taxa_full = tree_taxa_full,
+    tree_taxa_full_raw = tree_taxa_full_raw,
+    tree_taxa_phyto = tree_taxa_phyto,
+    df_counted_plot = df_counted_plot,
+    df_classes_plot = df_classes_plot,
+    tree_data = tree_data,
+    tree_data_raw = tree_data_raw,
+    tree_data_phyto = phyto_res$data,
+    phylo_signal_full = uncollapsed_res$phylo_signal,
+    phylo_signal_phyto = phyto_res$phylo_signal
+  )
 }

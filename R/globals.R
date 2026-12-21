@@ -33,6 +33,7 @@ utils::globalVariables(c(
   "ethnobotanical_count",
   "ethnobotanical_species_average",
   "generic_epithet",
+  "glycoside",
   "group",
   "hill_q1",
   "hot_node_qval",

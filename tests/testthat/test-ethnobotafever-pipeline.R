@@ -499,46 +499,57 @@ test_that("ethnobotafever_tree restores a custom function logger appender on exi
   dir.create(out_dir, recursive = TRUE)
   on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
 
-  prev_app <- logger::log_appender()
-  on.exit(
-    logger::log_appender(
-      if (is.function(prev_app)) {
-        prev_app
-      } else {
-        get(
-          as.character(prev_app),
-          mode = "function",
-          envir = asNamespace("logger")
-        )
-      }
-    ),
-    add = TRUE
-  )
   custom_app <- function(lines) invisible(NULL)
-  logger::log_appender(custom_app)
-
   testthat::local_mocked_bindings(
     taxon_name_to_qid = function(taxon_name) stop("stop after logger setup"),
     .package = "EthnoBotaPhyWR"
   )
 
-  expect_error(
+  with_test_log_appender(custom_app, {
+    expect_error(
+      EthnoBotaPhyWR::ethnobotafever_tree(
+        taxon_name = "Testaceae",
+        n_multiple_genera = 1,
+        n_ethnobotanical_count_min = 1,
+        n_compounds_count_min = 1,
+        example_family_names = NULL,
+        export_tree_full = file.path(out_dir, "full.svg"),
+        export_tree_phyto = file.path(out_dir, "phyto.svg"),
+        export_tree_phyto_sub = file.path(out_dir, "phyto_sub.svg"),
+        export_table_classified = file.path(out_dir, "classified.tsv"),
+        export_table_counts = file.path(out_dir, "counts.tsv"),
+        export_table_counts_sub = file.path(out_dir, "counts_sub.tsv"),
+        local_cache = out_dir,
+        log_dir = out_dir
+      ),
+      "stop after logger setup"
+    )
+    expect_identical(logger::log_appender(), custom_app)
+  })
+})
+
+test_that("ethnobotafever_tree validates taxon_name and numeric arguments", {
+  call_tree <- function(taxon_name, n_multiple_genera) {
     EthnoBotaPhyWR::ethnobotafever_tree(
-      taxon_name = "Testaceae",
-      n_multiple_genera = 1,
-      n_ethnobotanical_count_min = 1,
-      n_compounds_count_min = 1,
+      taxon_name = taxon_name,
+      n_multiple_genera = n_multiple_genera,
+      n_ethnobotanical_count_min = 0,
+      n_compounds_count_min = 0,
       example_family_names = NULL,
-      export_tree_full = file.path(out_dir, "full.svg"),
-      export_tree_phyto = file.path(out_dir, "phyto.svg"),
-      export_tree_phyto_sub = file.path(out_dir, "phyto_sub.svg"),
-      export_table_classified = file.path(out_dir, "classified.tsv"),
-      export_table_counts = file.path(out_dir, "counts.tsv"),
-      export_table_counts_sub = file.path(out_dir, "counts_sub.tsv"),
-      local_cache = out_dir,
-      log_dir = out_dir
-    ),
-    "stop after logger setup"
-  )
-  expect_identical(logger::log_appender(), custom_app)
+      path_molecules = NULL,
+      path_classes = NULL,
+      path_ethnobotanical = NULL,
+      export_tree_full = NULL,
+      export_tree_phyto = NULL,
+      export_tree_phyto_sub = NULL,
+      export_table_classified = NULL,
+      export_table_counts = NULL,
+      export_table_counts_sub = NULL,
+      local_cache = NULL,
+      log_dir = NULL
+    )
+  }
+  expect_error(call_tree("Orchidaceae", -1), "non-negative")
+  expect_error(call_tree("", 1), "taxon_name")
+  expect_error(call_tree(NA_character_, 1), "taxon_name")
 })

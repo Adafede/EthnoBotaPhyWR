@@ -100,7 +100,7 @@ felsenstein_asr <- function(tr, tip_x, tip_w) {
   mu_down[seq_len(n_tips)] <- tip_x
 
   tip_w_eff <- as.numeric(tip_w)
-  tip_w_eff[is.na(tip_w_eff) | tip_w_eff < 1] <- 1
+  tip_w_eff[!is.finite(tip_w_eff) | tip_w_eff < 1] <- 1
 
   # Pre-index child edges per parent; fromLast = TRUE ensures child clades precede parent u
   p_seq <- unique(edges[, 1L], fromLast = TRUE)
@@ -249,6 +249,7 @@ prepare_binary_pic <- function(tr_bin) {
       e2[pos] <- idx
     }
   }
+  stopifnot(all(e1 > 0L & e2 > 0L))
 
   c1 <- e_mat[e1, 2L]
   c2 <- e_mat[e2, 2L]
@@ -374,7 +375,9 @@ compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
     tr_sig$edge.length,
     zero_floor = 1e-8
   )
-  # Clamp existing branch lengths before multi2di so resolved polytomy edges stay 0
+  # Collapse unary nodes and clamp branch lengths before multi2di so resolved
+  # polytomy edges stay 0
+  tr_sig <- ape::collapse.singles(tr_sig)
   tr_bin <- ape::multi2di(tr_sig, random = FALSE)
   tip_idx_orig <- as.integer(tr_bin$tip.label)
   x_sig <- log1p(pmax(0, tip_val_vec[tip_idx_orig]))

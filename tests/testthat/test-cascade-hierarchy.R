@@ -282,4 +282,27 @@ test_that("prepare_plot keeps hyphenated pathways, uses exact Other matching, de
   p_zero <- prep_p(lvl2_only)
   expect_identical(p_zero$relative, c(0, 0))
   expect_false(any(is.nan(p_zero$relative)))
+
+  # 10+ pathways must format idz with zero-padding so group 10 sorts after group 2
+  pws <- paste0("Pw", sprintf("%02d", 1:11))
+  df_11 <- data.frame(
+    organism = rep("SpA", 11L),
+    species = rep("SpA", 11L),
+    sample = rep("SpA", 11L),
+    best_candidate_1 = pws,
+    best_candidate_2 = paste0("Sc", sprintf("%02d", 1:11)),
+    best_candidate_3 = paste0("Cl", sprintf("%02d", 1:11)),
+    weight = 11:1,
+    stringsAsFactors = FALSE
+  )
+  p_11 <- prep_p(prep_h(df_11))
+  expect_true("0010 0001" %in% p_11$idz)
+  expect_lt(
+    match("0002 0001", p_11$idz),
+    match("0010 0001", p_11$idz)
+  )
+  expect_lt(
+    which(levels(p_11$ids) == "Pw02-Sc02"),
+    which(levels(p_11$ids) == "Pw10-Sc10")
+  )
 })

@@ -229,7 +229,7 @@ test_that("zero-species tips are not counted as observed non-medicinal species",
   )
 })
 
-test_that("calculate_branches_values handles empty clades, small trees, non-finite inputs, and OQ5 midpoint rule", {
+test_that("calculate_branches_values handles empty clades, small trees, non-finite inputs, and midpoint rule", {
   calc <- pkg_internal("calculate_branches_values")
 
   # Empty/all-zero clade (total_active == 0) and small tree (< 4 tips)
@@ -261,15 +261,15 @@ test_that("calculate_branches_values handles empty clades, small trees, non-fini
   expect_equal(res_bad$score[which(res_bad$label == "A")], 4)
   expect_true(is.na(res_bad$score[which(res_bad$label == "B")]))
 
-  # OQ5 display rule: tips unsmoothed, internal nodes = (node + parent) / 2
-  df_oq5 <- data.frame(
+  # Midpoint display rule: tips unsmoothed, internal nodes = (node + parent) / 2
+  df_mid <- data.frame(
     taxon_name = c("A", "B", "C", "D"),
     value = c(10, 2, 0, 4),
     species_count = c(10, 5, 5, 8),
     stringsAsFactors = FALSE
   )
   for (m in c("mean", "phylo")) {
-    res_m <- calc(tr4, df_oq5, "value", "score", method = m)
+    res_m <- calc(tr4, df_mid, "value", "score", method = m)
     col_src <- if (m == "phylo") "phylo_asr" else "count"
     tips_m <- res_m[res_m$is_tip, ]
     int_m <- res_m[!res_m$is_tip, ]
@@ -667,4 +667,22 @@ test_that("felsenstein_asr matches exact weighted Laplacian including unobserved
   got2 <- asr_fn(tr_u2, tx2, tw2)
   ref2 <- solve_bm_laplacian(tr_u2, tx2, tw2)
   expect_equal(got2, ref2, tolerance = 1e-10)
+})
+
+test_that("comparative helpers guard unary nodes and non-finite tip weights", {
+  k_fn <- pkg_internal("compute_blombergs_k")
+  prep_fn <- pkg_internal("prepare_binary_pic")
+  asr_fn <- pkg_internal("felsenstein_asr")
+
+  tr_unary <- ape::read.tree(text = "(((A:1,B:1):1):0.5,(C:1,D:1):1);")
+  expect_gt(tr_unary$Nnode, 3L)
+  k_res <- k_fn(tr_unary, c(10, 8, 1, 2), n_perm = 19L, seed = 5L)
+  expect_true(is.finite(k_res$K))
+  expect_identical(k_res$n_contrasts, 3L)
+  expect_error(prep_fn(tr_unary))
+
+  tr_star <- ape::read.tree(text = "(A:1,B:1,C:1);")
+  asr_inf <- asr_fn(tr_star, c(9, 0, 0), c(Inf, -Inf, NaN))
+  expect_true(all(is.finite(asr_inf)))
+  expect_equal(asr_inf[4L], 3, tolerance = 1e-12)
 })

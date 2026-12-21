@@ -197,7 +197,9 @@ export_itol_files <- function(
   if (nrow(cls) > 0L) {
     cls$id_chr <- as.character(cls$ids)
     cls$col_chr <- as.character(cls$color)
+    cls$col_chr[is.na(cls$col_chr) | !nzchar(cls$col_chr)] <- "#94a3b8"
     u_cls <- cls[!duplicated(cls$id_chr), c("id_chr", "col_chr"), drop = FALSE]
+    u_cls <- u_cls[order(u_cls$id_chr), , drop = FALSE]
     field_ids <- u_cls$id_chr
     field_cols <- u_cls$col_chr
 
@@ -262,14 +264,6 @@ inject_tree_search_bar <- function(html_path, title = "Phylogenetic Tree") {
   end_idx <- grep("</body>", lines, fixed = TRUE)
   if (length(body_idx) == 0L || length(end_idx) == 0L) {
     return(invisible(FALSE))
-  }
-
-  escape_html <- function(x) {
-    x <- gsub("&", "&amp;", as.character(x), fixed = TRUE)
-    x <- gsub("<", "&lt;", x, fixed = TRUE)
-    x <- gsub(">", "&gt;", x, fixed = TRUE)
-    x <- gsub("\"", "&quot;", x, fixed = TRUE)
-    gsub("'", "&#39;", x, fixed = TRUE)
   }
 
   toolbar_html <- sprintf(

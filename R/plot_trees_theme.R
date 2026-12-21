@@ -70,28 +70,19 @@ with_fruit_geom <- function(expr, interactive = FALSE) {
   force(expr)
 }
 
+VISUAL_CHAR_WEIGHTS <- c(
+  stats::setNames(
+    rep(0.52, 13L),
+    c("i", "I", "l", "j", "t", "f", "r", "1", "(", ")", " ", ".", "-")
+  ),
+  stats::setNames(
+    rep(1.32, 11L),
+    c("M", "W", "m", "w", "Q", "G", "O", "D", "C", "U", "+")
+  )
+)
+
 #' @noRd
 visual_str_width <- function(s) {
-  narrow_chars <- c(
-    "i",
-    "I",
-    "l",
-    "j",
-    "t",
-    "f",
-    "r",
-    "1",
-    "(",
-    ")",
-    " ",
-    ".",
-    "-"
-  )
-  wide_chars <- c("M", "W", "m", "w", "Q", "G", "O", "D", "C", "U", "+")
-  weights <- c(
-    stats::setNames(rep(0.52, length(narrow_chars)), narrow_chars),
-    stats::setNames(rep(1.32, length(wide_chars)), wide_chars)
-  )
   vapply(
     as.character(s),
     function(x) {
@@ -99,7 +90,7 @@ visual_str_width <- function(s) {
         return(0)
       }
       ch <- strsplit(x, "", fixed = TRUE)[[1L]]
-      w <- unname(weights[ch])
+      w <- unname(VISUAL_CHAR_WEIGHTS[ch])
       w[is.na(w)] <- 1.0
       sum(w)
     },

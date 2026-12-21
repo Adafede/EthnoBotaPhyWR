@@ -589,7 +589,7 @@ test_that("additional plot_trees data, theme, export, and circular label-size br
       label = tips,
       ethnobotanical_species_average = rep(1, n),
       tip_size = rep(0.5, n),
-      tip_shape = rep("circle", n),
+      tip_shape = rep(16L, n),
       label_face = rep("italic", n),
       tooltip_text = tips,
       stringsAsFactors = FALSE
@@ -763,4 +763,132 @@ test_that("rescale_fruit_for_tree, compute_compound_ticks, iTOL zero-species, an
   brks_narrow <- brk_fn(c(0, log10(2)))
   expect_true(all(c("0", "1") %in% lbl_fn(brks_narrow)))
   expect_identical(lbl_fn(NA_real_), NA_character_)
+})
+
+test_that("tooltip escaping, iTOL NA color fallback, extension-less export, static label_x, and analyze_tree_traits work", {
+  analyze_fn <- pkg_internal("analyze_tree_traits")
+  plot_tr <- pkg_internal("plot_trees")
+  exp_itol <- pkg_internal("export_itol_files")
+  exp_pipe <- pkg_internal("export_pipeline_trees_and_itol")
+
+  tr <- ape::read.tree(text = "(Gen<A>:1,GenB:1);")
+  df_cnt <- data.frame(
+    taxon = c("Q1", "Q2"),
+    taxon_name = c("Gen<A>", "GenB"),
+    taxon_id_ott = c("1", "2"),
+    compounds_count = c(2L, 1L),
+    species_count = c(5L, 2L),
+    ethnobotanical_count = c(1L, 0L),
+    stringsAsFactors = FALSE
+  )
+  df_cls <- data.frame(
+    taxon_name = c("Gen<A>", "GenB"),
+    ids = c("Zeta-Class<1>", "Alpha-Class"),
+    values = c(2, 1),
+    color = c(NA_character_, "#112233"),
+    parents = c("Zeta", "Alpha"),
+    group = c(2L, 1L),
+    subgroup = c(1L, 1L),
+    stringsAsFactors = FALSE
+  )
+
+  analysis <- analyze_fn(
+    tree_taxa_full = tr,
+    tree_taxa_phyto = tr,
+    df_counted = df_cnt,
+    df_classes = df_cls,
+    genus = TRUE
+  )
+  expect_true(any(grepl(
+    "Gen&lt;A&gt;",
+    analysis$tree_data$tooltip_text,
+    fixed = TRUE
+  )))
+  expect_true(any(grepl(
+    "Zeta-Class&lt;1&gt;",
+    analysis$df_classes_plot$bar_tooltip,
+    fixed = TRUE
+  )))
+
+  plots <- plot_tr(
+    taxa_not_in_tree = make_orphan_df(df_cnt),
+    tree_taxa_full = tr,
+    tree_taxa_phyto = tr,
+    df_counted = df_cnt,
+    df_classes = df_cls,
+    analysis = analysis
+  )
+  expect_identical(plots$phylo_signal_full, analysis$phylo_signal_full)
+  expect_identical(plots$tree_data_phyto, analysis$tree_data_phyto)
+
+  # Static bars plot uses geom_text at x = label_x (not geom_tiplab)
+  p_static <- pkg_internal("build_tree_bars_plot")(
+    tree = analysis$tree_taxa_full,
+    tr_data = analysis$tree_data,
+    layout_cfg = plots$layout_full,
+    df_classes_plot = analysis$df_classes_plot,
+    genus = TRUE,
+    use_ggiraph = FALSE,
+    base_tree_theme = pkg_internal("build_base_tree_theme")()
+  )
+  text_layers <- Filter(
+    function(l) inherits(l$geom, "GeomText"),
+    p_static$layers
+  )
+  expect_true(any(vapply(
+    text_layers,
+    function(l) {
+      !is.null(l$mapping$x) &&
+        grepl(
+          "label_x",
+          paste(format(l$mapping$x), collapse = " "),
+          fixed = TRUE
+        )
+    },
+    logical(1L)
+  )))
+
+  # export_itol_files coalesces NA color to #94a3b8 and sorts field IDs
+  out_dir <- tempfile("itol_na_col_")
+  on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
+  exp_itol(tr, df_cnt, df_cls, out_dir, prefix = "NaCol", genus = TRUE)
+  mb_lines <- readLines(file.path(
+    out_dir,
+    "NaCol_itol_compounds_multibar.txt"
+  ))
+  expect_true(
+    "FIELD_LABELS\tAlpha-Class\tZeta-Class<1>" %in% mb_lines
+  )
+  expect_true(
+    "FIELD_COLORS\t#112233\t#94a3b8" %in% mb_lines
+  )
+
+  # export_pipeline_trees_and_itol handles extension-less export_tree_full
+  seen_paths <- new.env(parent = emptyenv())
+  seen_paths$files <- character(0)
+  testthat::local_mocked_bindings(
+    export_tree_bundle = function(file_path, ...) {
+      seen_paths$files <- c(seen_paths$files, file_path)
+      invisible(file_path)
+    },
+    export_itol_files = function(...) invisible(character(0)),
+    .package = "EthnoBotaPhyWR"
+  )
+  extless <- file.path(out_dir, "tree_full")
+  exp_pipe(
+    taxon_name = "TestFam",
+    plots_gen = plots,
+    plots_sub = plots,
+    trees_gen = list(tree_taxa_full = tr, tree_taxa_phyto = tr),
+    trees_sub = list(tree_taxa_phyto = tr),
+    taxa_ethno_counted = df_cnt,
+    taxa_classes = df_cls,
+    taxa_known_sub = df_cnt,
+    taxa_classes_sub = df_cls,
+    export_tree_full = extless,
+    export_tree_phyto = file.path(out_dir, "phyto.svg"),
+    export_tree_phyto_sub = file.path(out_dir, "sub.svg"),
+    export_table_counts = file.path(out_dir, "counts.tsv")
+  )
+  expect_true(paste0(extless, "_circular_si") %in% seen_paths$files)
 })

@@ -110,11 +110,11 @@ export_pipeline_trees_and_itol <- function(
   export_tree_phyto_sub,
   export_table_counts
 ) {
-  export_tree_circular <- sub(
-    "\\.([A-Za-z0-9]+)$",
-    "_circular_si.\\1",
-    export_tree_full
-  )
+  export_tree_circular <- if (grepl("\\.[A-Za-z0-9]+$", export_tree_full)) {
+    sub("\\.([A-Za-z0-9]+)$", "_circular_si.\\1", export_tree_full)
+  } else {
+    paste0(export_tree_full, "_circular_si")
+  }
   bundles <- list(
     list(
       plot_obj = plots_gen$plot_tree_taxa_bars,

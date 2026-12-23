@@ -42,6 +42,10 @@ test_that("bundled orchid datasets are plain non-empty data.frames", {
       names(e$orchids_ethnobotanical)
   ))
   expect_false(anyNA(e$orchids_compound_classes$glycoside))
+  expect_identical(
+    anyDuplicated(e$orchids_compounds[, c("taxon", "connectivity_layer")]),
+    0L
+  )
 })
 
 test_that("Orchidaceae iTOL files exist, match species tree tips, and cap richness at 1", {

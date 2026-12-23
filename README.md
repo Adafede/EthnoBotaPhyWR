@@ -23,7 +23,7 @@ The package exports a single pipeline entry point alongside curated
   querying Wikidata (via QLever), Open Tree of Life, and NPClassifier, computing
   diversity and phylogenetic metrics, and exporting trees, tables, and iTOL
   annotations.
-- `orchids_compounds` (3,055 rows), `orchids_compound_classes` (1,574 rows), and
+- `orchids_compounds` (2,826 rows), `orchids_compound_classes` (1,574 rows), and
   `orchids_ethnobotanical` (419 rows) are curated plain `data.frame` objects for
   *Orchidaceae*.
 - `trees_cbf1dc616d74ddce64fe477ad5643eb8` and

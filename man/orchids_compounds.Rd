@@ -5,7 +5,8 @@
 \alias{orchids_compounds}
 \title{Orchids Compound Data}
 \format{
-A data.frame with 3055 rows and 10 columns:
+A data.frame with 2826 rows and 10 columns, one row per taxon and
+connectivity layer:
 \describe{
 \item{taxon}{Wikidata QID of the taxon (genus, species, or variety)}
 \item{taxon_name}{Scientific name of the taxon}

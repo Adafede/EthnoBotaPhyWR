@@ -112,6 +112,30 @@ test_that("get_npclassifier_taxonomy parses valid payloads and returns NA on fai
   expect_true(is.na(out[[5L]]$pathway))
 })
 
+test_that("get_npclassifier_taxonomy returns one ontology lineage, not the first of each list", {
+  npc <- pkg_internal("get_npclassifier_taxonomy")
+  # Live response for threonic acid: the three lists are unordered sets
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(
+        status_code = 200L,
+        content = charToRaw(paste0(
+          '{"class_results": ["Hydroxy fatty acids", "Monosaccharides"], ',
+          '"superclass_results": ["Fatty Acids and Conjugates", "Saccharides"], ',
+          '"pathway_results": ["Carbohydrates", "Fatty acids"], ',
+          '"isglycoside": false}'
+        ))
+      )
+    },
+    .package = "curl"
+  )
+  out <- npc("C(C(C(C(=O)O)O)O)O")[[1L]]
+  expect_identical(
+    c(out$pathway, out$superclass, out$class),
+    c("Fatty acids", "Fatty Acids and Conjugates", "Hydroxy fatty acids")
+  )
+})
+
 test_that("validate_taxon_qid enforces QID format and taxon_name_to_qid escapes literals", {
   val_qid <- pkg_internal("validate_taxon_qid")
   t_qid <- pkg_internal("taxon_name_to_qid")

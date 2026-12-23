@@ -395,14 +395,12 @@ analyze_and_plot_trees <- function(
   )
   log_phylo_signal(analysis_gen$phylo_signal_full, "full genus tree")
   log_phylo_signal(analysis_gen$phylo_signal_phyto, "active phyto genus tree")
-  if (!is.null(analysis_gen$tree_data_phyto)) {
-    hot_df <- analysis_gen$tree_data_phyto
-    logger::log_info(
-      "Clade-level hypergeometric hot-node analysis identified ",
-      sum(!hot_df$is_tip & hot_df$is_hot_node, na.rm = TRUE),
-      " statistically significant ethnobotanical clades (FDR q < 0.05)"
-    )
-  }
+  logger::log_info(
+    "Clade-level hypergeometric hot-node analysis of the full genus tree ",
+    "identified ",
+    sum(analysis_gen$tree_data_raw$is_hot_node),
+    " statistically significant ethnobotanical clades (FDR q < 0.05)"
+  )
 
   plots_sub <- plot_trees(
     taxa_not_in_tree = trees_sub$taxa_not_in_tree,
@@ -529,8 +527,13 @@ export_pipeline_outputs <- function(
 #'   `log2` odds ratio) and ethnobotanical-phytochemical association across
 #'   genera (Fisher's exact test).
 #' - Computes Grafen branch lengths, Felsenstein pruning ML ancestral states,
-#'   Blomberg's `K` phylogenetic signal, and species-weighted hypergeometric
-#'   clade enrichment (`is_hot_node`).
+#'   and Blomberg's `K` phylogenetic signal of the logit empirical Bayes
+#'   ethnobotanical rate across genera with known species.
+#' - Tests each clade of the full genus tree for enrichment in ethnobotanical
+#'   species against all known species of the family (species-weighted
+#'   hypergeometric test, `is_hot_node`). Clades of the other genus trees take
+#'   the test of the full-tree clade they span. Species-level trees hold only
+#'   species with a record and carry neither rates nor clade tests.
 #'
 #' @section EDAM:
 #' - Topics:

@@ -892,3 +892,62 @@ test_that("tooltip escaping, iTOL NA color fallback, extension-less export, stat
   )
   expect_true(paste0(extless, "_circular_si") %in% seen_paths$files)
 })
+
+test_that("hot clades are tested against the whole family on every genus tree", {
+  analyze_fn <- pkg_internal("analyze_tree_traits")
+  full <- ape::read.tree(text = "(((A,B),(C,D)),((E,F),(G,H)));")
+  phyto <- ape::keep.tip(full, c("A", "B", "E"))
+  df_cnt <- data.frame(
+    taxon_name = LETTERS[1:8],
+    taxon_id_ott = as.character(1:8),
+    compounds_count = c(1L, 1L, 0L, 0L, 1L, 0L, 0L, 0L),
+    species_count = c(10, 10, 40, 40, 50, 50, 50, 50),
+    ethnobotanical_count = c(8, 7, 0, 0, 1, 0, 0, 0),
+    stringsAsFactors = FALSE
+  )
+  df_cls <- data.frame(
+    taxon_name = character(0),
+    ids = character(0),
+    values = numeric(0),
+    color = character(0),
+    stringsAsFactors = FALSE
+  )
+  res <- analyze_fn(full, phyto, df_cnt, df_cls)
+  clade_ab <- function(d, tr) d[d$node == ape::getMRCA(tr, c("A", "B")), ]
+  # 15 of 20 species used in (A, B), against 16 of 300 in the family
+  expect_identical(
+    clade_ab(res$tree_data_phyto, res$tree_taxa_phyto)$hot_node_pval,
+    stats::phyper(14, 16, 284, 20, lower.tail = FALSE)
+  )
+  expect_identical(
+    clade_ab(res$tree_data_phyto, res$tree_taxa_phyto)$hot_node_qval,
+    clade_ab(res$tree_data_raw, res$tree_taxa_full_raw)$hot_node_qval
+  )
+  # The phyto root spans the family: 16 used of 300 known, not 16 of 70
+  root <- res$tree_data_phyto[res$tree_data_phyto$node == 4L, ]
+  expect_match(root$tooltip_text, "Ethnobotanical species: 16 of 300 known")
+})
+
+test_that("species-level trees report no rate and test no clade", {
+  analyze_fn <- pkg_internal("analyze_tree_traits")
+  tr <- ape::read.tree(text = "((Gen_a,Gen_b),(Gen_c,Gen_d));")
+  df_cnt <- data.frame(
+    taxon_name = c("Gen a", "Gen b", "Gen c", "Gen d"),
+    taxon_id_ott = as.character(1:4),
+    compounds_count = c(0L, 0L, 3L, 2L),
+    species_count = 1L,
+    ethnobotanical_count = c(1L, 1L, 0L, 0L),
+    stringsAsFactors = FALSE
+  )
+  df_cls <- data.frame(
+    taxon_name = character(0),
+    ids = character(0),
+    values = numeric(0),
+    color = character(0),
+    stringsAsFactors = FALSE
+  )
+  res <- analyze_fn(tr, tr, df_cnt, df_cls, genus = FALSE, drop = TRUE)
+  expect_true(all(is.na(res$tree_data$hot_node_pval)))
+  expect_false(any(grepl("rate", res$tree_data$tooltip_text)))
+  expect_null(res$phylo_signal_full)
+})

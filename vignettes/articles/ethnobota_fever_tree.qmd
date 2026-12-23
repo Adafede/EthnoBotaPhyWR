@@ -243,10 +243,12 @@ In all trees:
 - **Phylogenetic ancestral state reconstruction & hot clades**: internal
   branches are colored using Felsenstein pruning ML ancestral state
   reconstruction on Grafen-calibrated branch lengths (`method = "phylo"`). On
-  the rectangular trees, clades significantly enriched in ethnobotanical uses
-  (species-weighted hypergeometric test, Benjamini-Hochberg
-  $\text{FDR } q < 0.05$) are marked with red diamonds (`♦`); the circular
-  supplementary tree displays branch and tip summaries without diamonds.
+  the rectangular genus trees, clades significantly enriched in ethnobotanical
+  uses (species-weighted hypergeometric test against all known species of the
+  family on the full genus tree, Benjamini-Hochberg $\text{FDR } q < 0.05$) are
+  marked with red diamonds (`♦`); the circular supplementary tree displays
+  branch and tip summaries without diamonds. Species-level trees hold only
+  species with a record, so their clades are not tested.
 - **Compound bar scale & counts**: total bar length scales with
   $\log(1 + \text{compounds})$ (with a reference log-scale axis at the top of
   the bar column and the exact integer compound count printed at the right tip

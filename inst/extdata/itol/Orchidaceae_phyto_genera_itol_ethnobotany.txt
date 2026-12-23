@@ -15,7 +15,6 @@ Changnienia	0.3010
 Geodorum	0.4771
 Otochilus	0.4771
 Pecteilis	0.3010
-Ischnogyne	0.3010
 Oreorchis	0.7782
 Diplomeris	0.3010
 Thelasis	0.3010
@@ -27,7 +26,6 @@ Paphiopedilum	0.8451
 Ornithocephalus	0.3010
 Rhynchostele	0.3010
 Pelatantheria	0.3010
-Rauhiella	0.0000
 Phragmipedium	0.0000
 Laelia	0.6990
 Sobralia	0.3010
@@ -111,7 +109,6 @@ Hemipilia	0.6021
 Monomeria	0.3010
 Panisea	0.0000
 Tropidia	0.3010
-Cleisostoma	0.6990
 Cephalantheropsis	0.3010
 Bulleyia	0.3010
 Galearis	0.3010

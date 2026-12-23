@@ -288,11 +288,11 @@ test_that("compute_tree_span and estimate_tree_layout match ggtree span to 1e-12
 
   e <- new.env(parent = emptyenv())
   utils::data(
-    "trees_cbf1dc616d74ddce64fe477ad5643eb8",
+    "trees_16791354a32ce490bbe01aae44f370d0",
     package = "EthnoBotaPhyWR",
     envir = e
   )
-  tr_orch <- e$trees_cbf1dc616d74ddce64fe477ad5643eb8$tree_taxa_full
+  tr_orch <- e$trees_16791354a32ce490bbe01aae44f370d0$tree_taxa_full
 
   set.seed(12)
   tr_no_bl <- ape::rtree(15L)

@@ -339,7 +339,7 @@ resolve_otl_subtree <- function(
 #' Drop lineages attached above or outside the family
 #'
 #' The synthetic tree places some taxa far from their family, and Wikidata
-#' carries OTT IDs of homonyms in other kingdoms. An internal node labelled
+#' carries OTT IDs of homonyms in other kingdoms. An internal node labeled
 #' with an OTT taxon that is not in `family_ott_ids` is a taxon above or outside
 #' the family. Of the lineages below such a node, those holding no node of the
 #' family are dropped. Nothing is dropped below a node none of whose lineages

@@ -13,9 +13,9 @@
 #'   \item{compound_smiles_canonical}{Canonical SMILES representation}
 #'   \item{compound_inchikey}{InChIKey chemical identifier}
 #'   \item{connectivity_layer}{First block of InChIKey (connectivity skeleton)}
-#'   \item{pathway}{NPClassifier pathway classification}
-#'   \item{superclass}{NPClassifier superclass classification}
-#'   \item{class}{NPClassifier class classification}
+#'   \item{pathway}{NPClassifier pathway, `NA` when undetermined}
+#'   \item{superclass}{NPClassifier superclass, `NA` when undetermined}
+#'   \item{class}{NPClassifier class, `NA` when undetermined}
 #'   \item{glycoside}{Logical: whether compound is a glycoside}
 #' }
 #'
@@ -49,18 +49,24 @@
 #' @format A data.frame with 1454 rows and 5 columns, one row per SMILES:
 #' \describe{
 #'   \item{query}{Canonical SMILES string}
-#'   \item{pathway}{NPClassifier pathway classification}
-#'   \item{superclass}{NPClassifier superclass classification}
-#'   \item{class}{NPClassifier class classification}
+#'   \item{pathway}{NPClassifier pathway, `NA` when undetermined}
+#'   \item{superclass}{NPClassifier superclass, `NA` when undetermined}
+#'   \item{class}{NPClassifier class, `NA` when undetermined}
 #'   \item{glycoside}{Logical: whether compound is a glycoside}
 #' }
 #'
 #' @details
 #' This dataset is a lookup table for compound classifications. Use it to
 #' quickly retrieve NPClassifier results for a given SMILES string without
-#' querying the live API. The pathway, superclass and class of a row form one
-#' lineage of the NPClassifier ontology; when the classifier returns several
-#' classes for a structure, the first is kept.
+#' querying the live API.
+#'
+#' NPClassifier returns every class, superclass and pathway it retains for a
+#' structure, without scores. A row holds the lineage of the NPClassifier
+#' ontology on which these results agree. With one class returned, it is the
+#' full lineage of that class. With several classes returned, `class` is `NA`
+#' and `superclass` and `pathway` are those the classes share, `NA` where they
+#' differ. Where a class belongs to two superclasses or pathways and both are
+#' returned, the first one the ontology lists is kept.
 #'
 #' @section EDAM:
 #' - Topic: `http://edamontology.org/topic_2258` (Cheminformatics)

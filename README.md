@@ -131,6 +131,11 @@ result <- ethnobotafever_tree(
 - **Source database bias and incompleteness**: Wikidata and LOTUS record only
   published and digitized occurrences; zero or low counts for a taxon reflect
   lack of curated records rather than true biological absence.
+- **Compound classification**: NPClassifier returns every class, superclass and
+  pathway it retains for a structure, without scores. A compound is assigned the
+  lineage on which these results agree, so a compound with several candidate
+  classes has no class, and no superclass or pathway where the candidates
+  differ.
 - **Topological branch lengths**: Open Tree of Life synthetic subtrees do not
   provide calibrated divergence times. Phylogenetic ancestral state
   reconstruction (`method = "phylo"`) and Blomberg's $K$ use Grafen branch

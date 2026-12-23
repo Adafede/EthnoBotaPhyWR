@@ -155,6 +155,12 @@ head(orchids_compound_classes, 3)
 - **pathway**, **superclass**, **class**: NPClassifier taxonomy
 - **glycoside**: Logical flag
 
+NPClassifier returns every class, superclass and pathway it retains for a
+structure, without scores. Each row holds the lineage of the NPClassifier
+ontology on which these results agree: the full lineage when one class is
+returned, and otherwise the superclass and pathway that the returned classes
+share, with `NA` at the levels where they differ.
+
 ### Lookup Example
 
 ```{r}

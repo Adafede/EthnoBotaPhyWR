@@ -8,9 +8,9 @@
 A data.frame with 1454 rows and 5 columns, one row per SMILES:
 \describe{
 \item{query}{Canonical SMILES string}
-\item{pathway}{NPClassifier pathway classification}
-\item{superclass}{NPClassifier superclass classification}
-\item{class}{NPClassifier class classification}
+\item{pathway}{NPClassifier pathway, \code{NA} when undetermined}
+\item{superclass}{NPClassifier superclass, \code{NA} when undetermined}
+\item{class}{NPClassifier class, \code{NA} when undetermined}
 \item{glycoside}{Logical: whether compound is a glycoside}
 }
 }
@@ -28,9 +28,15 @@ status.
 \details{
 This dataset is a lookup table for compound classifications. Use it to
 quickly retrieve NPClassifier results for a given SMILES string without
-querying the live API. The pathway, superclass and class of a row form one
-lineage of the NPClassifier ontology; when the classifier returns several
-classes for a structure, the first is kept.
+querying the live API.
+
+NPClassifier returns every class, superclass and pathway it retains for a
+structure, without scores. A row holds the lineage of the NPClassifier
+ontology on which these results agree. With one class returned, it is the
+full lineage of that class. With several classes returned, \code{class} is \code{NA}
+and \code{superclass} and \code{pathway} are those the classes share, \code{NA} where they
+differ. Where a class belongs to two superclasses or pathways and both are
+returned, the first one the ontology lists is kept.
 }
 \section{EDAM}{
 

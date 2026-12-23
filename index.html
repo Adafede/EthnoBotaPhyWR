@@ -419,7 +419,7 @@ window.Quarto = {
 <ul>
 <li><strong>Source database bias and incompleteness</strong>: Wikidata and LOTUS record only published and digitized occurrences; zero or low counts for a taxon reflect lack of curated records rather than true biological absence.</li>
 <li><strong>Compound classification</strong>: NPClassifier returns every class, superclass and pathway it retains for a structure, without scores. A compound is assigned the lineage on which these results agree, so a compound with several candidate classes has no class, and no superclass or pathway where the candidates differ.</li>
-<li><strong>Topological branch lengths</strong>: Open Tree of Life synthetic subtrees do not provide calibrated divergence times. Phylogenetic ancestral state reconstruction (<code>method = "phylo"</code>) and Blomberg’s <span class="math inline">\(K\)</span> use Grafen branch lengths as a topological approximation.</li>
+<li><strong>Topological branch lengths</strong>: Open Tree of Life synthetic subtrees do not provide calibrated divergence times. Ancestral state reconstruction and Blomberg’s <span class="math inline">\(K\)</span> use Grafen branch lengths as a topological approximation.</li>
 <li><strong>External service dependency</strong>: Running <code>ethnobotafever_tree()</code> without complete local tables and caches requires live HTTP access to QLever (Wikidata endpoint), the Open Tree of Life v3 API, and GNPS2 NPClassifier.</li>
 </ul>
 </section>

@@ -252,7 +252,12 @@ window.Quarto = {
   <li><a href="#ethnobotaphywr-0.0.0.9001" id="toc-ethnobotaphywr-0.0.0.9001" class="nav-link active" data-scroll-target="#ethnobotaphywr-0.0.0.9001">EthnoBotaPhyWR 0.0.0.9001</a>
   <ul class="collapse">
   <li><a href="#public-api-and-datasets" id="toc-public-api-and-datasets" class="nav-link" data-scroll-target="#public-api-and-datasets">Public API and datasets</a></li>
-  <li><a href="#fixes-and-improvements" id="toc-fixes-and-improvements" class="nav-link" data-scroll-target="#fixes-and-improvements">Fixes and improvements</a></li>
+  <li><a href="#trees" id="toc-trees" class="nav-link" data-scroll-target="#trees">Trees</a></li>
+  <li><a href="#statistics" id="toc-statistics" class="nav-link" data-scroll-target="#statistics">Statistics</a></li>
+  <li><a href="#compounds-and-classification" id="toc-compounds-and-classification" class="nav-link" data-scroll-target="#compounds-and-classification">Compounds and classification</a></li>
+  <li><a href="#species-level-outputs" id="toc-species-level-outputs" class="nav-link" data-scroll-target="#species-level-outputs">Species-level outputs</a></li>
+  <li><a href="#bundled-data" id="toc-bundled-data" class="nav-link" data-scroll-target="#bundled-data">Bundled data</a></li>
+  <li><a href="#logging-and-robustness" id="toc-logging-and-robustness" class="nav-link" data-scroll-target="#logging-and-robustness">Logging and robustness</a></li>
   </ul></li>
   </ul>
 </nav>
@@ -272,50 +277,60 @@ window.Quarto = {
 <li>Bundles curated <em>Orchidaceae</em> datasets (<code>orchids_compounds</code>, <code>orchids_compound_classes</code>, <code>orchids_ethnobotanical</code>) as plain <code>data.frame</code> objects alongside precomputed tree caches (<code>trees_bea1a08977d727d1179d37e3ed617dd4</code>, <code>trees_294e418b45a7abf61a381a7468424af8</code>) and iTOL v6 exports in <code>inst/extdata/itol/</code>.</li>
 </ul>
 </section>
-<section id="fixes-and-improvements" class="level2">
-<h2 class="anchored" data-anchor-id="fixes-and-improvements">Fixes and improvements</h2>
+<section id="trees" class="level2">
+<h2 class="anchored" data-anchor-id="trees">Trees</h2>
 <ul>
-<li>Trees hold only taxa placed within the family. The family’s taxonomy is fetched from Open Tree of Life: a taxon whose Wikidata OTT ID names a taxon outside it (a homonym) is represented by its exemplar species or left out, and taxa that the synthetic tree attaches above the family are left out. Those with records are listed with the taxa not in the tree. The <em>Orchidaceae</em> genus tree goes from 847 to 686 tips and the tree caches are renamed.</li>
-<li>Tips that Open Tree of Life labels with a qualified name of the form “Genus (genus in kingdom …)” were not matched to their taxon and stayed in the tree under that label, without data. Four <em>Orchidaceae</em> genera were affected.</li>
-<li>Blomberg’s <span class="math inline">\(K\)</span> is computed on the logit empirical Bayes ethnobotanical rate of genera with known species instead of <code>log1p</code> of the number of used species, which carried the signal of genus size. For <em>Orchidaceae</em>, <span class="math inline">\(K = 0.009\)</span> (<span class="math inline">\(p = 0.005\)</span>) on the full genus tree, previously <span class="math inline">\(K = 0.006\)</span> (<span class="math inline">\(p = 0.225\)</span>).</li>
-<li>Hot clades are tested once, on the full genus tree and against all known species of the family. Clades of the tree of genera with records and of the collapsed tree take the result of the full-tree clade they span instead of a test against their own tips. Species-level trees, which hold only species with a record, no longer show rates or hot clades. For <em>Orchidaceae</em>, 52 clades are enriched.</li>
-<li>Clade tooltips show the used and known species of the clade instead of a Brownian reconstruction of tip rates labeled as an empirical Bayes rate, and no longer print 0 or <span class="math inline">\(q = 1\)</span> for missing values.</li>
-<li>NPClassifier returns every class, superclass and pathway it retains for a structure, as unordered lists without scores. The first element of each list was kept, which could pair a pathway with a superclass of another pathway and presented one of several candidate classes as the classification. A compound now gets the lineage of the NPClassifier ontology on which the results agree: the full lineage when one class is returned, otherwise the superclass and pathway that the returned classes share, and <code>NA</code> where they differ. <code>orchids_compound_classes</code> is reclassified and holds one row per SMILES (1,454 rows, previously 1,574); 94 compounds with several candidate classes have no class, 38 of them no superclass and 8 no pathway.</li>
-<li>Genus <code>compounds_count</code> includes compounds reported for subspecies and forms, as it did for varieties. No <em>Orchidaceae</em> count changes.</li>
-<li><code>shannon_diversity</code> and <code>hill_q1</code> are <code>NA</code> for genera without a classified compound instead of 0, which is the Shannon entropy of a genus with a single superclass. For <em>Orchidaceae</em>, 1,204 genera change.</li>
-<li><code>orchids_compounds</code> is rebuilt from the current classified table and holds one row per taxon and connectivity layer (2,826 rows); 229 taxon-compound pairs were repeated with a second NPClassifier class.</li>
-<li>The log line “… of which N are not on Wikidata” after merging local compound or ethnobotanical tables counted taxa with at least one local record missing from Wikidata, not taxa absent from Wikidata. The pipeline now logs the number of local taxa absent from Wikidata and, separately, the number of local records not on Wikidata and the taxa they come from.</li>
-<li>Empirical Bayes rates (<code>ethnobotanical_rate_eb</code>, tree <code>eb_rate</code>) treated taxa with <code>species_count = 0</code> as one observed species without use; they now receive the prior mean, and the hot-node species pool no longer adds a species per tip. For <em>Orchidaceae</em>, 455 genera change from 0.00916 to 0.0186.</li>
-<li>Genus <code>compounds_count</code> counts distinct InChIKey connectivity layers, as species-level counts already did, instead of distinct compound QIDs. For <em>Orchidaceae</em>, 6 genera change (<em>Dendrobium</em> 559 to 529); <em>Nervilia</em> (50 to
-<ol start="46" type="1">
-<li>no longer meets <code>n_compounds_count_min = 50</code> and its species leave the species-level outputs.</li>
-</ol></li>
-<li>The Beta-Binomial prior uses the Kleinman (1973) moment estimator, which removes binomial sampling noise from the variance of <code>k / n</code>.</li>
-<li><code>compounds_residual</code> is fitted on genera with known species only; genera with <code>species_count = 0</code> get <code>NA</code>.</li>
-<li>Genus-level and species-level ethnobotanical counts join use records on the OTT ID alike.</li>
-<li><code>taxa_not_in_tree</code> keeps the column name <code>ethnobotanical_count</code>.</li>
-<li>Wikidata queries are retried on HTTP 429, 5xx and timeouts only.</li>
-<li><code>calculate_branches_values()</code> warns when several rows map to one tip.</li>
-<li><em>Orchidaceae</em> tables, figures, iTOL files, log, and tree caches were regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier.</li>
+<li>Trees hold only taxa placed within the family. The family’s taxonomy is fetched from Open Tree of Life: a taxon whose Wikidata OTT ID names a taxon outside it (a homonym) is represented by its exemplar species or left out, and taxa that the synthetic tree attaches above the family are left out. Those with records are listed with the taxa not in the tree. The <em>Orchidaceae</em> genus tree goes from 847 to 686 tips.</li>
+<li>Tips that Open Tree of Life labels with a qualified name of the form “Genus (genus in kingdom …)” are matched to their taxon instead of staying in the tree under that label, without data. Four <em>Orchidaceae</em> genera were affected.</li>
 <li>A failed Open Tree of Life request no longer writes its star-tree fallback to the tree cache.</li>
+<li>Exemplar species per genus no longer depend on SPARQL row order.</li>
+</ul>
+</section>
+<section id="statistics" class="level2">
+<h2 class="anchored" data-anchor-id="statistics">Statistics</h2>
+<ul>
+<li>Blomberg’s <span class="math inline">\(K\)</span> is the exact PIC/GLS statistic on tips with data, with a permutation test that leaves <code>.Random.seed</code> untouched. It is computed on the logit empirical Bayes ethnobotanical rate of genera with known species rather than on the number of used species, which carried the signal of genus size. For <em>Orchidaceae</em>, <span class="math inline">\(K = 0.009\)</span> (<span class="math inline">\(p = 0.005\)</span>) on the full genus tree.</li>
+<li>Hot clades are tested once, on the full genus tree and against all known species of the family. Clades of the tree of genera with records and of the collapsed tree take the result of the full-tree clade they span. Species-level trees, which hold only species with a record, show neither rates nor hot clades. For <em>Orchidaceae</em>, 52 clades are enriched.</li>
+<li>Clade tooltips show the used and known species of the clade, and no value where there is none.</li>
+<li>Empirical Bayes rates (<code>ethnobotanical_rate_eb</code>) use the Kleinman (1973) moment estimator, and taxa with <code>species_count = 0</code> receive the prior mean instead of counting as one species without use. For <em>Orchidaceae</em>, 455 genera change from 0.00916 to 0.0186.</li>
+<li><code>shannon_diversity</code> and <code>hill_q1</code> are <code>NA</code> for genera without a classified compound instead of 0, which is the entropy of a genus with a single superclass. For <em>Orchidaceae</em>, 1,204 genera change.</li>
+<li><code>compounds_residual</code> is fitted on genera with known species only; genera with <code>species_count = 0</code> get <code>NA</code>.</li>
 <li>The family-vs-LOTUS connectivity enrichment counts carriers over all family taxa, matching the family total.</li>
-<li>Representative compounds per connectivity layer and exemplar species per genus no longer depend on SPARQL row order.</li>
-<li>NPClassifier and exemplar-lookup failures are reported as warnings.</li>
+<li>Ancestral states are reconstructed with descendants visited before their ancestors and tip variances scaled consistently.</li>
+</ul>
+</section>
+<section id="compounds-and-classification" class="level2">
+<h2 class="anchored" data-anchor-id="compounds-and-classification">Compounds and classification</h2>
+<ul>
+<li>NPClassifier returns every class, superclass and pathway it retains for a structure, as unordered lists without scores. A compound gets the lineage of the NPClassifier ontology on which these results agree: the full lineage when one class is returned, otherwise the superclass and pathway that the returned classes share, and <code>NA</code> where they differ. Previously the first element of each list was kept.</li>
+<li>SMILES with <code>%10</code>/<code>%11</code> ring closures or formal charges are classified correctly.</li>
+<li>Genus <code>compounds_count</code> counts distinct InChIKey connectivity layers, as species-level counts already did, over the genus and its species, varieties, subspecies and forms. For <em>Orchidaceae</em>, 6 genera change (<em>Dendrobium</em> 559 to 529); <em>Nervilia</em> (50 to 46) no longer meets <code>n_compounds_count_min = 50</code> and its species leave the species-level outputs.</li>
+<li>Representative compounds per connectivity layer no longer depend on SPARQL row order.</li>
+</ul>
+</section>
+<section id="species-level-outputs" class="level2">
+<h2 class="anchored" data-anchor-id="species-level-outputs">Species-level outputs</h2>
+<ul>
+<li>Species carry their own richness (1) and use (0 or 1) instead of the totals of their genus, and species with compounds but no reported use are kept in the compound exports.</li>
+<li>Genus-level and species-level ethnobotanical counts join use records on the OTT ID alike.</li>
+</ul>
+</section>
+<section id="bundled-data" class="level2">
+<h2 class="anchored" data-anchor-id="bundled-data">Bundled data</h2>
+<ul>
+<li><code>orchids_compound_classes</code> is reclassified and holds one row per SMILES (1,454 rows, previously 1,574); 94 compounds with several candidate classes have no class, 38 of them no superclass and 8 no pathway.</li>
+<li><code>orchids_compounds</code> holds one row per taxon and connectivity layer (2,826 rows).</li>
+<li><em>Orchidaceae</em> tables, figures, iTOL files, log, and tree caches are regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier.</li>
+</ul>
+</section>
+<section id="logging-and-robustness" class="level2">
+<h2 class="anchored" data-anchor-id="logging-and-robustness">Logging and robustness</h2>
+<ul>
+<li>After merging local tables, the log reports the number of local taxa absent from Wikidata and, separately, the number of local records not on Wikidata.</li>
+<li>NPClassifier and exemplar-lookup failures are reported as warnings, as are several table rows mapping to one tree tip.</li>
+<li>Wikidata queries are retried on HTTP 429, 5xx and timeouts only.</li>
 <li>iTOL ethnobotany gradients are labeled <code>log10(1 + ethnobotanical species)</code>, matching their values.</li>
-<li>Replaced permutation-MSE Blomberg’s <span class="math inline">\(K\)</span> heuristic and missing-tip zero imputation in internal <code>calculate_branches_values()</code> with exact analytical PIC/GLS Blomberg’s <span class="math inline">\(K\)</span> restricted to finite tips, preserving <code>.Random.seed</code> across permutation tests.</li>
-<li>Fixed internal postorder node ordering (<code>unique(..., fromLast = TRUE)</code>) in <code>calculate_branches_values()</code> and <code>plot_trees()</code>, and scaled Felsenstein pruning tip variance consistently.</li>
-<li>Fixed species-level <code>ethnobotafever_tree()</code> outputs so <code>Orchidaceae_phyto_species_itol_species_richness.txt</code> uses per-species richness (<code>1</code>) rather than parent-genus totals, <code>ethnobotany</code> uses per-species counts (<code>{0, 1}</code>), and non-medicinal phytochemical species are retained in species-level compound exports.</li>
-<li>Restricted <code>hill_by_genus</code> diversity calculations in <code>ethnobotafever_tree()</code> to valid NPClassifier superclasses, excluding blank strings.</li>
-<li>Switched NPClassifier SMILES query encoding in internal <code>get_npclassifier_taxonomy()</code> to <code>curl::curl_escape()</code>, recovering classifications for SMILES containing <code>%10</code>/<code>%11</code> ring closures and formal charges; repaired the 19 affected rows in <code>data-raw/</code> TSVs and updated tree caches and iTOL outputs.</li>
-<li>Hardened input path validation, SPARQL literal escaping in internal <code>taxon_name_to_qid()</code>, strict QID regex validation, edge guards around <code>lm()</code> compound-richness residuals, HTML title escaping in <code>plot_trees()</code>, and guarded <code>log10()</code> of zero ethnobotanical counts.</li>
-<li>Added automated offline test suites, <code>.lintr</code> configuration, <code>jarl</code> and coverage CI workflows, and synced citation/package metadata.</li>
-<li>Decomposed <code>ethnobotafever_tree()</code>, <code>plot_trees()</code>, <code>collapse_unstudied_clades()</code>, and <code>query_wikidata()</code> into focused internal modules and helper functions across <code>pipeline_*</code>, <code>plot_trees_*</code>, <code>phylo_comparative</code>, <code>utils_coercion</code>, and SPARQL transport helpers.</li>
-<li>Hardened SPARQL JSON and Open Tree of Life JSON payload parsing against malformed payloads, non-list JSON bodies, and missing binding fields.</li>
-<li>Fixed <code>plot_trees()</code> so empty <code>df_classes</code> tables render cleanly without failing <code>ggtreeExtra::geom_fruit()</code>.</li>
-<li>Documented internal branch midpoint display rules, nested-clade Benjamini-Hochberg (PRDS) interpretation for <code>is_hot_node</code>, and species-level richness and count semantics.</li>
-<li>Optimized phylogenetic layout estimation via direct <code>ape</code> depth calculations, vectorized Blomberg’s <span class="math inline">\(K\)</span> permutation contrasts in postorder, and reduced SPARQL JSON binding extraction to a single pass per column.</li>
-<li>Preserved caller <code>.Random.seed</code> across the entire <code>compute_blombergs_k()</code> call and fixed <code>get_trees_cache_key()</code> when optional <code>taxon_name</code> is omitted.</li>
-<li>Removed unreachable fallback branches in SPARQL format negotiation and bar axis geometry, and sped up Felsenstein pruning ancestral state reconstruction, clade hot-node enrichment, and postorder subtree indexing.</li>
+<li>Trees render when no compound class is available.</li>
 </ul>
 
 

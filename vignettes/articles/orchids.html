@@ -293,10 +293,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#orchids_ethnobotanical" id="toc-orchids_ethnobotanical" class="nav-link" data-scroll-target="#orchids_ethnobotanical">orchids_ethnobotanical</a>
   <ul class="collapse">
   <li><a href="#structure-2" id="toc-structure-2" class="nav-link" data-scroll-target="#structure-2">Structure</a></li>
-  <li><a href="#integration-with-phylogenetics" id="toc-integration-with-phylogenetics" class="nav-link" data-scroll-target="#integration-with-phylogenetics">Integration with Phylogenetics</a></li>
   </ul></li>
-  <li><a href="#integration-compounds-ethnobotany" id="toc-integration-compounds-ethnobotany" class="nav-link" data-scroll-target="#integration-compounds-ethnobotany">Integration: Compounds × Ethnobotany</a></li>
-  <li><a href="#r-universe-multi-format-export" id="toc-r-universe-multi-format-export" class="nav-link" data-scroll-target="#r-universe-multi-format-export">R-Universe Multi-Format Export</a></li>
+  <li><a href="#combining-compounds-and-uses" id="toc-combining-compounds-and-uses" class="nav-link" data-scroll-target="#combining-compounds-and-uses">Combining compounds and uses</a></li>
+  <li><a href="#other-formats" id="toc-other-formats" class="nav-link" data-scroll-target="#other-formats">Other formats</a></li>
   <li><a href="#data-sources" id="toc-data-sources" class="nav-link" data-scroll-target="#data-sources">Data Sources</a></li>
   <li><a href="#reproducibility" id="toc-reproducibility" class="nav-link" data-scroll-target="#reproducibility">Reproducibility</a></li>
   <li><a href="#further-reading" id="toc-further-reading" class="nav-link" data-scroll-target="#further-reading">Further Reading</a></li>
@@ -347,30 +346,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <section id="working-with-orchids-datasets" class="level1">
 <h1>Working with Orchids Datasets</h1>
-<p>EthnoBotaPhyWR includes three curated datasets for <em>Orchidaceae</em> (<em>Orchids</em>): phytochemical compounds, their classifications, and ethnobotanical uses.</p>
+<p>EthnoBotaPhyWR includes three curated datasets for <em>Orchidaceae</em>: reported compounds, their chemical classification, and ethnobotanical uses.</p>
 <section id="loading-the-datasets" class="level2">
 <h2 class="anchored" data-anchor-id="loading-the-datasets">Loading the Datasets</h2>
-<p>Load the package and available datasets:</p>
+<p>The datasets are lazy-loaded with the package:</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(EthnoBotaPhyWR)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(orchids_compounds)</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(orchids_compound_classes)</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(orchids_ethnobotanical)</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Loaded:</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Loaded:</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"  orchids_compounds:"</span>, <span class="fu">nrow</span>(orchids_compounds), <span class="st">"rows</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   orchids_compounds: 2826 rows</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"  orchids_compound_classes:"</span>, <span class="fu">nrow</span>(orchids_compound_classes), <span class="st">"rows</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   orchids_compound_classes: 1454 rows</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"  orchids_ethnobotanical:"</span>, <span class="fu">nrow</span>(orchids_ethnobotanical), <span class="st">"rows</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   orchids_ethnobotanical: 419 rows</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">orchids_compounds =</span> <span class="fu">nrow</span>(orchids_compounds),</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">orchids_compound_classes =</span> <span class="fu">nrow</span>(orchids_compound_classes),</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">orchids_ethnobotanical =</span> <span class="fu">nrow</span>(orchids_ethnobotanical)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;        orchids_compounds orchids_compound_classes   orchids_ethnobotanical </span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;                     2826                     1454                      419</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 <section id="orchids_compounds" class="level2">
 <h2 class="anchored" data-anchor-id="orchids_compounds">orchids_compounds</h2>
-<p>The <strong>orchids_compounds</strong> dataset links taxa to their reported chemical compounds, with SMILES strings and chemical classifiers.</p>
+<p>The <strong>orchids_compounds</strong> dataset links taxa to their reported compounds, one row per taxon and InChIKey connectivity layer, with the SMILES and NPClassifier classification of a representative compound.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(orchids_compounds, <span class="dv">3</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;       taxon          taxon_name   compound</span></span>
@@ -393,12 +387,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="structure" class="level3">
 <h3 class="anchored" data-anchor-id="structure">Structure</h3>
 <ul>
-<li><strong>taxon</strong>: Wikidata QID for the species</li>
+<li><strong>taxon</strong>: Wikidata QID of the taxon (mostly species)</li>
 <li><strong>taxon_name</strong>: Scientific name</li>
 <li><strong>compound</strong>: Wikidata QID for the compound</li>
 <li><strong>compound_smiles_canonical</strong>: Canonical SMILES representation</li>
 <li><strong>compound_inchikey</strong>: InChIKey identifier</li>
-<li><strong>connectivity_layer</strong>: InChIKey connectivity skeleton</li>
+<li><strong>connectivity_layer</strong>: First block of the InChIKey (structure without stereochemistry)</li>
 <li><strong>pathway</strong>, <strong>superclass</strong>, <strong>class</strong>: NPClassifier taxonomy</li>
 <li><strong>glycoside</strong>: Logical flag for glycoside compounds</li>
 </ul>
@@ -434,8 +428,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">filter</span>(glycoside) <span class="sc">|&gt;</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">distinct</span>(compound, pathway, superclass, class)</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Found"</span>, <span class="fu">nrow</span>(glycosides), <span class="st">"unique glycoside compounds</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Found 259 unique glycoside compounds</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(glycosides)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; [1] 259</span></span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(glycosides)</span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tidytable: 6 × 4</span></span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   compound   pathway                         superclass      class              </span></span>
@@ -502,27 +496,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>terpenoids <span class="ot">&lt;-</span> orchids_compound_classes <span class="sc">|&gt;</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">filter</span>(pathway <span class="sc">==</span> <span class="st">"Terpenoids"</span>)</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Found"</span>, <span class="fu">nrow</span>(terpenoids), <span class="st">"SMILES matching terpenoids</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Found 250 SMILES matching terpenoids</span></span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>terpenoids <span class="sc">|&gt;</span></span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">summarize</span>(</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">n =</span> tidytable<span class="sc">::</span><span class="fu">n</span>(),</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">.by =</span> superclass</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">arrange</span>(<span class="sc">-</span>n)</span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tidytable: 9 × 2</span></span>
-<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   superclass            n</span></span>
-<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;             &lt;int&gt;</span></span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 Sesquiterpenoids     80</span></span>
-<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 Steroids             43</span></span>
-<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 Triterpenoids        42</span></span>
-<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4 Monoterpenoids       38</span></span>
-<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 &lt;NA&gt;                 27</span></span>
-<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6 Diterpenoids         13</span></span>
-<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7 Apocarotenoids        5</span></span>
-<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 8 Carotenoids (C40)     1</span></span>
-<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 9 Meroterpenoids        1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>terpenoids <span class="sc">|&gt;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">summarize</span>(</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">n =</span> tidytable<span class="sc">::</span><span class="fu">n</span>(),</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">.by =</span> superclass</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">arrange</span>(<span class="sc">-</span>n)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tidytable: 9 × 2</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   superclass            n</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;             &lt;int&gt;</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 Sesquiterpenoids     80</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 Steroids             43</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 Triterpenoids        42</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4 Monoterpenoids       38</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 &lt;NA&gt;                 27</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6 Diterpenoids         13</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 7 Apocarotenoids        5</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 8 Carotenoids (C40)     1</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 9 Meroterpenoids        1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 </section>
@@ -543,69 +534,37 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>taxon</strong>: Wikidata QID</li>
 <li><strong>taxon_id_ott</strong>: Open Tree of Life identifier (for phylogenetic integration)</li>
 </ul>
+<p><code>taxon_id_ott</code> is what places a species on the Open Tree of Life. Passed as <code>path_ethnobotanical</code> to <code>ethnobotafever_tree()</code>, the table is merged with the uses recorded in Wikidata.</p>
 </section>
-<section id="integration-with-phylogenetics" class="level3">
-<h3 class="anchored" data-anchor-id="integration-with-phylogenetics">Integration with Phylogenetics</h3>
-<p>Use <code>taxon_id_ott</code> to build phylogenetic trees:</p>
+</section>
+<section id="combining-compounds-and-uses" class="level2">
+<h2 class="anchored" data-anchor-id="combining-compounds-and-uses">Combining compounds and uses</h2>
+<p>Species with both reported compounds and a reported use:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>tree_data <span class="ot">&lt;-</span> orchids_ethnobotanical <span class="sc">|&gt;</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">mutate</span>(</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">compounds_count =</span> <span class="dv">0</span>,</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">ethnobotanical_count =</span> <span class="dv">1</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">distinct</span>(taxon_id_ott, taxon_name, <span class="at">.keep_all =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Ready to use"</span>, <span class="fu">nrow</span>(tree_data), <span class="st">"OTT IDs for phylogenetics</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Ready to use 419 OTT IDs for phylogenetics</span></span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(tree_data)</span>
-<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; # A tidytable: 6 × 5</span></span>
-<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   taxon_name             taxon taxon_id_ott compounds_count ethnobotanical_count</span></span>
-<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;                  &lt;chr&gt; &lt;chr&gt;                  &lt;dbl&gt;                &lt;dbl&gt;</span></span>
-<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 1 Acampe carinata        Q155… 3975442                    0                    1</span></span>
-<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 2 Acampe papillosa       Q248… 649247                     0                    1</span></span>
-<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 3 Acampe praemorsa       Q467… 292057                     0                    1</span></span>
-<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 4 Acampe rigida          Q333… 140605                     0                    1</span></span>
-<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 5 Acampe wightiana       Q109… 292057                     0                    1</span></span>
-<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; 6 Acanthephippium bicol… Q160… 6014409                    0                    1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>spp_compounds <span class="ot">&lt;-</span> orchids_compounds <span class="sc">|&gt;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">distinct</span>(taxon, taxon_name)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>spp_ethnobotany <span class="ot">&lt;-</span> orchids_ethnobotanical <span class="sc">|&gt;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">distinct</span>(taxon, taxon_name)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>both <span class="ot">&lt;-</span> tidytable<span class="sc">::</span><span class="fu">inner_join</span>(</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>  spp_compounds,</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>  spp_ethnobotany,</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"taxon"</span>, <span class="st">"taxon_name"</span>)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">both =</span> <span class="fu">nrow</span>(both), <span class="at">with_use =</span> <span class="fu">nrow</span>(spp_ethnobotany))</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;     both with_use </span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt;      100      419</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
-</section>
-<section id="integration-compounds-ethnobotany" class="level2">
-<h2 class="anchored" data-anchor-id="integration-compounds-ethnobotany">Integration: Compounds × Ethnobotany</h2>
-<p>Combine datasets to analyze which species have both compounds and uses:</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>spp_compounds <span class="ot">&lt;-</span> orchids_compounds <span class="sc">|&gt;</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">distinct</span>(taxon, taxon_name)</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>spp_ethnobotany <span class="ot">&lt;-</span> orchids_ethnobotanical <span class="sc">|&gt;</span></span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  tidytable<span class="sc">::</span><span class="fu">distinct</span>(taxon, taxon_name)</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>both <span class="ot">&lt;-</span> tidytable<span class="sc">::</span><span class="fu">inner_join</span>(</span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>  spp_compounds,</span>
-<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>  spp_ethnobotany,</span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"taxon"</span>, <span class="st">"taxon_name"</span>)</span>
-<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(</span>
-<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Species with both compounds AND ethnobotanical uses:"</span>,</span>
-<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">nrow</span>(both), <span class="st">"/"</span>, <span class="fu">nrow</span>(spp_ethnobotany), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span></span>
-<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="co">#&gt; Species with both compounds AND ethnobotanical uses: 100 / 419</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-</section>
-<section id="r-universe-multi-format-export" class="level2">
-<h2 class="anchored" data-anchor-id="r-universe-multi-format-export">R-Universe Multi-Format Export</h2>
-<p>Because these datasets are flat <code>data.frame</code> objects, they qualify for r-universe multi-format export:</p>
-<ul>
-<li>CSV, XLSX, JSON, NDJSON downloads</li>
-<li>Machine-readable metadata</li>
-<li>API access for downstream tools</li>
-</ul>
-<p>See https://adafede.r-universe.dev/EthnoBotaPhyWR for format options.</p>
+<section id="other-formats" class="level2">
+<h2 class="anchored" data-anchor-id="other-formats">Other formats</h2>
+<p>The datasets are plain <code>data.frame</code> objects, so <a href="https://adafede.r-universe.dev/EthnoBotaPhyWR">r-universe</a> also serves them as CSV, XLSX, JSON and NDJSON.</p>
 </section>
 <section id="data-sources" class="level2">
 <h2 class="anchored" data-anchor-id="data-sources">Data Sources</h2>
-<p>All datasets are curated from:</p>
+<p>The datasets are compiled from:</p>
 <ul>
 <li><strong>Wikidata</strong> (https://www.wikidata.org/) — Taxonomic data and relationships</li>
 <li><strong>LOTUS</strong> (https://lotus.naturalproducts.net/) — Natural products database</li>

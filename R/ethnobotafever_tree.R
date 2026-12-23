@@ -83,16 +83,7 @@ fetch_pipeline_data <- function(
     taxon_name,
     " subtaxa with an Open Tree of Life ID in Wikidata"
   )
-  # OTT IDs of the family and its subtaxa above species rank, which label the
-  # internal nodes of the Open Tree subtree that belong to the family
-  family_ott_ids <- taxa_wd |>
-    tidytable::filter(
-      !taxon_rank %in% c("Q7432", "Q767728", "Q68947", "Q279749")
-    ) |>
-    tidytable::inner_join(taxa_ott_wd, by = "taxon") |>
-    tidytable::pull(taxon_id_ott) |>
-    normalize_ott_ids() |>
-    unique()
+  family_ott_id <- taxa_ott_wd$taxon_id_ott[match(taxon_qid, taxa_ott_wd$taxon)]
   taxa_gen_ott <- join_ott_ids(taxa_gen, taxa_ott_wd, "taxon_name")
   logger::log_info("... ", nrow(taxa_gen_ott), " unique genera")
   taxa_spe_ott <- join_ott_ids(taxa_spe, taxa_ott_wd, "taxon")
@@ -146,7 +137,7 @@ fetch_pipeline_data <- function(
     taxa_gen_ott = taxa_gen_ott,
     taxa_spe_ott = taxa_spe_ott,
     taxa_infra_ott = taxa_infra_ott,
-    family_ott_ids = family_ott_ids,
+    family_ott_id = family_ott_id,
     table_ethnobotanical = table_ethnobotanical,
     taxa_compounds_tot = taxa_compounds_tot,
     example_family_compounds_wd = example_family_compounds_wd
@@ -350,7 +341,7 @@ analyze_and_plot_trees <- function(
   tables,
   taxon_name,
   local_cache,
-  family_ott_ids
+  family_ott_id
 ) {
   logger::log_trace("Retrieving Open Tree of Life subtrees")
   cache_dir <- local_cache %||% file.path("data")
@@ -360,14 +351,14 @@ analyze_and_plot_trees <- function(
     df_counted = tables$taxa_ethno_counted,
     taxon_name = taxon_name,
     cache_dir = cache_dir,
-    family_ott_ids = family_ott_ids
+    family_ott_id = family_ott_id
   )
   trees_sub <- get_trees_cached(
     ott_ids = unique(tables$taxa_known_sub$taxon_id_ott),
     df_counted = tables$taxa_known_sub,
     taxon_name = taxon_name,
     cache_dir = cache_dir,
-    family_ott_ids = family_ott_ids
+    family_ott_id = family_ott_id
   )
 
   analysis_gen <- analyze_tree_traits(
@@ -513,9 +504,11 @@ export_pipeline_outputs <- function(
 #'   and forms, so stereoisomers reported in different species count once.
 #' - Resolves Open Tree of Life synthetic subtrees in a single batch query,
 #'   substituting exemplar species OTT IDs (`exemplar_ott_id`) for paraphyletic
-#'   genera and matching tips by `_ott<ID>` suffix. Taxa that the synthetic
-#'   tree attaches above or outside the family, including homonyms from other
-#'   kingdoms, are left out of the trees.
+#'   genera and matching tips by `ott<ID>` suffix. Trees hold only taxa placed
+#'   within the family: a taxon whose OTT ID lies outside the family's Open
+#'   Tree taxonomy (a homonym) is represented by its exemplar species or left
+#'   out, and taxa that the synthetic tree attaches above the family are left
+#'   out.
 #' - Computes genus-level NPClassifier superclass Shannon entropy
 #'   (`shannon_diversity`) and Hill numbers (`hill_q1`), both `NA` for genera
 #'   without a classified compound, Empirical Bayes
@@ -651,7 +644,7 @@ ethnobotafever_tree <- function(
     tables = tables,
     taxon_name = taxon_name,
     local_cache = local_cache,
-    family_ott_ids = raw_data$family_ott_ids
+    family_ott_id = raw_data$family_ott_id
   )
   exported_tables <- export_pipeline_outputs(
     taxon_name = taxon_name,

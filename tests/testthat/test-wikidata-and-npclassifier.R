@@ -159,6 +159,19 @@ test_that("npclassifier_lineage reports a lineage as deep as the results agree",
     ),
     c("Shikimates and Phenylpropanoids", "Phenanthrenoids", "Phenanthrenes")
   )
+  # No class returned: the superclasses, or else the pathways, are compared
+  expect_identical(
+    lineage("Terpenoids", c("Steroids", "Triterpenoids"), character()),
+    c("Terpenoids", NA, NA)
+  )
+  expect_identical(
+    lineage(c("Alkaloids", "Terpenoids"), character(), character()),
+    rep(NA_character_, 3L)
+  )
+  expect_identical(
+    lineage("Alkaloids", character(), character()),
+    c("Alkaloids", NA, NA)
+  )
   expect_identical(
     lineage(character(), character(), character()),
     rep(NA_character_, 3L)

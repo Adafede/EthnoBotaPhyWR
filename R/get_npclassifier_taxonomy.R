@@ -48,22 +48,22 @@ npclassifier_lineage <- function(pathways, superclasses, classes) {
   if (length(classes) > 0L) {
     candidates <- unique(classes)
     known <- names(idx$class_superclass)
-    lineages <- function(cl) {
-      listed_or_all(idx$class_superclass[[cl]], superclasses) |>
-        lapply(\(s) superclass_lineages(cl, s, idx$class_pathway[[cl]])) |>
+    lineages <- function(x) {
+      listed_or_all(idx$class_superclass[[x]], superclasses) |>
+        lapply(\(s) superclass_lineages(x, s, idx$class_pathway[[x]])) |>
         tidytable::bind_rows()
     }
   } else if (length(superclasses) > 0L) {
     candidates <- unique(superclasses)
     known <- names(idx$superclass_pathway)
-    lineages <- function(s) {
-      superclass_lineages(s, s, idx$superclass_pathway[[s]])
+    lineages <- function(x) {
+      superclass_lineages(x, x, idx$superclass_pathway[[x]])
     }
   } else {
     candidates <- unique(pathways)
     known <- unlist(idx$superclass_pathway)
-    lineages <- function(p) {
-      data.frame(candidate = p, pathway = p, superclass = NA_character_)
+    lineages <- function(x) {
+      data.frame(candidate = x, pathway = x, superclass = NA_character_)
     }
   }
   if (!all(candidates %in% known)) {

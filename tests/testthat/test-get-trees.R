@@ -19,6 +19,7 @@ test_that("get_trees_cache_key normalizes integer/character OTT IDs and ignores 
 
   expect_identical(k1, k2)
   expect_false(identical(k1, k3))
+  expect_false(identical(k1, key_fn(c("200", "100"), df1, "Orchidaceae", "5")))
 
   # Changing any keyed column or ott_ids must alter key; NAs & optional cols handled cleanly
   df_cpd <- df1
@@ -130,7 +131,7 @@ test_that("get_trees_cached uses cache hit and writes missing cache offline", {
   state <- new.env(parent = emptyenv())
   state$call_count <- 0L
   testthat::local_mocked_bindings(
-    get_trees = function(ott_ids, df_counted, taxon_name) {
+    get_trees = function(ott_ids, df_counted, taxon_name, ...) {
       state$call_count <- state$call_count + 1L
       fake_res
     },
@@ -716,4 +717,41 @@ test_that("get_trees collapses unary rotl fallbacks, anchors OTT regex, coalesce
   res_sc <- get_tr(c("10", "20"), df_all_active, "Fam")
   expect_identical(state$calls, 1L)
   expect_identical(res_sc$tree_taxa_phyto, res_sc$tree_taxa_full)
+})
+
+test_that("get_trees drops lineages attached above or outside the family", {
+  get_tr <- pkg_internal("get_trees")
+  df <- data.frame(
+    taxon_name = c("GenA", "GenB", "GenC", "GenD", "GenE", "GenF"),
+    taxon_id_ott = c("1", "2", "3", "4", "5", "6"),
+    compounds_count = 1L,
+    ethnobotanical_count = 0L,
+    stringsAsFactors = FALSE
+  )
+  # Shape of the Open Tree answer for a family that is broken in the synthetic
+  # tree: GenE hangs off a taxon above the family, GenF is a homonym in another
+  # kingdom. GenD is unplaced within the family and stays.
+  newick <- paste0(
+    "(((((GenA_ott1,GenB_ott2)Subtribus_ott50,GenC_ott3)mrcaott1ott3,GenD_ott4)",
+    "mrcaott1ott4,GenE_ott5)'Aboveia (clade in kingdom X) ott90',",
+    "(GenF_ott6)Fungi_ott70)Eukaryota_ott99;"
+  )
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(
+          list(newick = newick),
+          auto_unbox = TRUE
+        ))
+      )
+    },
+    .package = "curl"
+  )
+  res <- get_tr(df$taxon_id_ott, df, "Fam", family_ott_ids = c("50", "1"))
+  expect_setequal(
+    res$tree_taxa_full$tip.label,
+    c("GenA", "GenB", "GenC", "GenD")
+  )
+  expect_identical(res$taxa_not_in_tree$taxon_name, c("GenE", "GenF"))
 })

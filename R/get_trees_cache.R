@@ -1,7 +1,13 @@
-#' Build deterministic cache key from OTT IDs, counts, and taxon name
+#' Build deterministic cache key from OTT IDs, counts, taxon name, and family
+#' OTT IDs
 #' @noRd
-get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
-  cache_version <- "tree-v2"
+get_trees_cache_key <- function(
+  ott_ids,
+  df_counted,
+  taxon_name,
+  family_ott_ids = character()
+) {
+  cache_version <- "tree-v3"
   ott_ids <- normalize_ott_ids(ott_ids)
   ott_ids <- unique(ott_ids[!is.na(ott_ids)])
   ott_ids <- sort(ott_ids)
@@ -57,7 +63,8 @@ get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
     paste(df_frame$ethnobotanical_count, collapse = ","),
     if ("exemplar_ott_id" %in% names(df_frame)) {
       paste(df_frame$exemplar_ott_id, collapse = ",")
-    }
+    },
+    paste(sort(unique(normalize_ott_ids(family_ott_ids))), collapse = ",")
   )
   paste(key_parts, collapse = "::")
 }
@@ -66,9 +73,20 @@ get_trees_cache_key <- function(ott_ids, df_counted, taxon_name) {
 #'
 #' Star-tree fallbacks (`attr(, "otl_failed")`) are returned without caching.
 #' @noRd
-get_trees_cached <- function(ott_ids, df_counted, taxon_name, cache_dir) {
+get_trees_cached <- function(
+  ott_ids,
+  df_counted,
+  taxon_name,
+  cache_dir,
+  family_ott_ids = character()
+) {
   dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-  cache_key <- get_trees_cache_key(ott_ids, df_counted, taxon_name)
+  cache_key <- get_trees_cache_key(
+    ott_ids,
+    df_counted,
+    taxon_name,
+    family_ott_ids
+  )
   cache_hash <- unname(tools::md5sum(bytes = charToRaw(cache_key)))
   cache_object_name <- paste0("trees_", cache_hash)
   cache_file <- file.path(
@@ -91,7 +109,8 @@ get_trees_cached <- function(ott_ids, df_counted, taxon_name, cache_dir) {
   result <- get_trees(
     ott_ids = ott_ids,
     df_counted = df_counted,
-    taxon_name = taxon_name
+    taxon_name = taxon_name,
+    family_ott_ids = family_ott_ids
   )
   if (isTRUE(attr(result, "otl_failed"))) {
     logger::log_warn(

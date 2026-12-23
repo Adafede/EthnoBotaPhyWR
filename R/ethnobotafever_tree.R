@@ -509,6 +509,14 @@ export_pipeline_outputs <- function(
 #'   Tree taxonomy (a homonym) is represented by its exemplar species or left
 #'   out, and taxa that the synthetic tree attaches above the family are left
 #'   out.
+#' - Classifies compounds with NPClassifier, which returns every class,
+#'   superclass and pathway it retains for a structure, without scores. A
+#'   compound gets the lineage of the NPClassifier ontology on which these
+#'   results agree: its full lineage when one class is returned; the superclass
+#'   and pathway, or the pathway only, that several returned classes share; and
+#'   `NA` at the levels where they differ. Where a class belongs to two
+#'   superclasses or pathways and both are returned, the first one the ontology
+#'   lists is kept.
 #' - Computes genus-level NPClassifier superclass Shannon entropy
 #'   (`shannon_diversity`) and Hill numbers (`hill_q1`), both `NA` for genera
 #'   without a classified compound, Empirical Bayes

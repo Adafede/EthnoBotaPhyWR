@@ -112,28 +112,58 @@ test_that("get_npclassifier_taxonomy parses valid payloads and returns NA on fai
   expect_true(is.na(out[[5L]]$pathway))
 })
 
-test_that("get_npclassifier_taxonomy returns one ontology lineage, not the first of each list", {
-  npc <- pkg_internal("get_npclassifier_taxonomy")
-  # Live response for threonic acid: the three lists are unordered sets
-  testthat::local_mocked_bindings(
-    curl_fetch_memory = function(url, handle = NULL) {
-      list(
-        status_code = 200L,
-        content = charToRaw(paste0(
-          '{"class_results": ["Hydroxy fatty acids", "Monosaccharides"], ',
-          '"superclass_results": ["Fatty Acids and Conjugates", "Saccharides"], ',
-          '"pathway_results": ["Carbohydrates", "Fatty acids"], ',
-          '"isglycoside": false}'
-        ))
-      )
-    },
-    .package = "curl"
-  )
-  out <- npc("C(C(C(C(=O)O)O)O)O")[[1L]]
+test_that("npclassifier_lineage reports a lineage as deep as the results agree", {
+  lineage <- pkg_internal("npclassifier_lineage")
+  # Live responses. Two classes of one superclass: the class is undetermined
   expect_identical(
-    c(out$pathway, out$superclass, out$class),
-    c("Fatty acids", "Fatty Acids and Conjugates", "Hydroxy fatty acids")
+    lineage(
+      "Terpenoids",
+      "Steroids",
+      c("Cholestane steroids", "Ergostane steroids")
+    ),
+    c("Terpenoids", "Steroids", NA)
   )
+  # Dendrobine: two classes of different superclasses sharing one pathway
+  expect_identical(
+    lineage(
+      c("Alkaloids", "Terpenoids"),
+      c("Pseudoalkaloids", "Sesquiterpenoids"),
+      c("Picrotoxane sesquiterpenoids", "Terpenoid alkaloids")
+    ),
+    c("Terpenoids", NA, NA)
+  )
+  # Threonic acid: two classes with nothing in common
+  expect_identical(
+    lineage(
+      c("Carbohydrates", "Fatty acids"),
+      c("Fatty Acids and Conjugates", "Saccharides"),
+      c("Hydroxy fatty acids", "Monosaccharides")
+    ),
+    rep(NA_character_, 3L)
+  )
+  # One class of two pathways, both returned: the first the ontology lists
+  expect_identical(
+    lineage(
+      c("Terpenoids", "Alkaloids"),
+      "Pseudoalkaloids",
+      "Terpenoid alkaloids"
+    ),
+    c("Alkaloids", "Pseudoalkaloids", "Terpenoid alkaloids")
+  )
+  # A pathway that is no parent of the class is not its lineage
+  expect_identical(
+    lineage(
+      c("Polyketides", "Shikimates and Phenylpropanoids"),
+      "Phenanthrenoids",
+      "Phenanthrenes"
+    ),
+    c("Shikimates and Phenylpropanoids", "Phenanthrenoids", "Phenanthrenes")
+  )
+  expect_identical(
+    lineage(character(), character(), character()),
+    rep(NA_character_, 3L)
+  )
+  expect_error(lineage("Terpenoids", "Steroids", "Not a class"), "ontology")
 })
 
 test_that("validate_taxon_qid enforces QID format and taxon_name_to_qid escapes literals", {
@@ -574,7 +604,7 @@ test_that("SPARQL transport, ISO-8601 offsets, retry regex, and NPClassifier ded
       payload <- list(
         pathway_results = list("Terpenoids"),
         superclass_results = list("Monoterpenoids"),
-        class_results = list("Iridoids"),
+        class_results = list("Iridoids monoterpenoids"),
         isglycoside = list(FALSE)
       )
       list(

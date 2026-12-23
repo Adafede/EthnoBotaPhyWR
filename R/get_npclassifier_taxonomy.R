@@ -1,37 +1,102 @@
-#' One NPClassifier lineage from the unordered result lists of a response
+#' The NPClassifier lineage on which the results of one response agree
 #'
-#' The API returns classes, superclasses and pathways as three unordered sets.
-#' Takes the first class, then the superclass and pathway that are its parents
-#' in the NPClassifier ontology, preferring parents the response also lists.
-#' Without a class the first superclass is used, without a superclass the first
-#' pathway. Names absent from the bundled ontology fall back to the first
-#' element of each list.
+#' NPClassifier is a multi-label classifier: for one structure the API returns
+#' every class, superclass and pathway it retains, as three unordered lists
+#' without scores. Elements at the same position of the lists are unrelated, so
+#' a lineage has to be rebuilt from the NPClassifier ontology
+#' (`npclassifier_index`), in which a class has one or two superclasses and
+#' pathways.
+#'
+#' The deepest level returned (classes, else superclasses, else pathways)
+#' defines the candidates. Each candidate has the lineages the ontology gives
+#' it, restricted to the superclasses and pathways the response also lists when
+#' it lists any of them. A level is reported only where all candidates agree:
+#' - one class: its full lineage;
+#' - several classes of one superclass: that superclass and its pathway, the
+#'   class is `NA`;
+#' - several classes of different superclasses and one pathway: that pathway;
+#' - nothing in common: all `NA`.
+#'
+#' Where a candidate belongs to two superclasses or pathways and both remain,
+#' the first the ontology lists is kept. A listed pathway or superclass that is
+#' no parent of the candidates is not part of their lineage and is ignored.
 #'
 #' @param pathways,superclasses,classes Character vectors from one response.
-#' @return Character vector `c(pathway, superclass, class)`, `NA` where empty.
+#' @return Character vector `c(pathway, superclass, class)`, `NA` from the
+#' level at which the results disagree. Errors when the deepest level holds a
+#' name that is not in the bundled ontology.
 #' @noRd
 npclassifier_lineage <- function(pathways, superclasses, classes) {
-  pick <- function(listed, parents) {
-    c(listed[listed %in% parents], parents, listed, NA_character_)[[1L]]
+  if (length(c(pathways, superclasses, classes)) == 0L) {
+    return(rep(NA_character_, 3L))
   }
-  class <- c(classes, NA_character_)[[1L]]
-  superclass <- pick(superclasses, npclassifier_index$class_superclass[[class]])
-  pathway_parents <- npclassifier_index$superclass_pathway[[superclass]]
-  if (!is.null(npclassifier_index$class_pathway[[class]])) {
-    pathway_parents <- intersect(
-      npclassifier_index$class_pathway[[class]],
-      pathway_parents
+  idx <- npclassifier_index
+  listed_or_all <- function(parents, listed) {
+    hit <- parents[parents %in% listed]
+    if (length(hit) > 0L) hit else parents
+  }
+  superclass_lineages <- function(candidate, superclass, within) {
+    parents <- intersect(within, idx$superclass_pathway[[superclass]])
+    parents <- listed_or_all(parents, pathways)
+    data.frame(
+      candidate = candidate,
+      pathway = if (length(parents) > 0L) parents else NA_character_,
+      superclass = superclass
     )
   }
-  c(pick(pathways, pathway_parents), superclass, class)
+
+  if (length(classes) > 0L) {
+    candidates <- unique(classes)
+    known <- names(idx$class_superclass)
+    lineages <- function(cl) {
+      listed_or_all(idx$class_superclass[[cl]], superclasses) |>
+        lapply(\(s) superclass_lineages(cl, s, idx$class_pathway[[cl]])) |>
+        tidytable::bind_rows()
+    }
+  } else if (length(superclasses) > 0L) {
+    candidates <- unique(superclasses)
+    known <- names(idx$superclass_pathway)
+    lineages <- function(s) {
+      superclass_lineages(s, s, idx$superclass_pathway[[s]])
+    }
+  } else {
+    candidates <- unique(pathways)
+    known <- unlist(idx$superclass_pathway)
+    lineages <- function(p) {
+      data.frame(candidate = p, pathway = p, superclass = NA_character_)
+    }
+  }
+  if (!all(candidates %in% known)) {
+    stop(
+      "NPClassifier returned names that are not in the bundled ontology: ",
+      toString(setdiff(candidates, known)),
+      call. = FALSE
+    )
+  }
+  rows <- tidytable::bind_rows(lapply(candidates, lineages))
+
+  first_shared <- function(rows, col) {
+    pairs <- unique(data.frame(candidate = rows$candidate, value = rows[[col]]))
+    shared <- names(which(table(pairs$value) == length(candidates)))
+    rows[[col]][rows[[col]] %in% shared][1L]
+  }
+  superclass <- first_shared(rows, "superclass")
+  if (!is.na(superclass)) {
+    rows <- rows[rows$superclass %in% superclass, ]
+  }
+  c(
+    first_shared(rows, "pathway"),
+    superclass,
+    if (length(classes) == 1L) classes else NA_character_
+  )
 }
 
 #' Classify SMILES strings via the NPClassifier API using a pooled curl handle
 #'
 #' Queries unique non-blank SMILES once and preserves input order and length.
-#' Each SMILES gets one pathway, superclass and class that form a lineage of
-#' the NPClassifier ontology (`npclassifier_lineage()`). Failed entries return
-#' `NA` columns with a single summary warning.
+#' Each SMILES gets the pathway, superclass and class on which the results of
+#' the classifier agree (`npclassifier_lineage()`). Failed entries return `NA`
+#' columns with a single summary warning.
 #' @noRd
 get_npclassifier_taxonomy <- function(smiles, timeout = 30) {
   if (!is.character(smiles) && !is.list(smiles)) {

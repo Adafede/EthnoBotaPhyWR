@@ -463,7 +463,11 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
     stringsAsFactors = FALSE
   )
 
-  list(tree = state$tree, df_counted = collapsed_summary)
+  list(
+    tree = state$tree,
+    df_counted = collapsed_summary,
+    tip_members = env_get_lst(state$tip_members, kept_labels)
+  )
 }
 
 #' @noRd
@@ -560,7 +564,7 @@ enrich_tree_data <- function(
         sprintf(
           paste0(
             "<b>%s</b>%s<br/>Known species: %d<br/>",
-            "Ethnobotanical species: %d (EB rate: %.1f%%)%s"
+            "Ethnobotanical species: %d%s%s"
           ),
           escape_html(ifelse(is.na(label), "", label)),
           ifelse(
@@ -570,7 +574,11 @@ enrich_tree_data <- function(
           ),
           as.integer(round(species_count)),
           as.integer(round(ethnobotanical_count)),
-          ifelse(is.finite(eb_rate), 100 * eb_rate, 0),
+          ifelse(
+            is.finite(eb_rate),
+            sprintf(" (EB rate: %.1f%%)", 100 * eb_rate),
+            ""
+          ),
           ifelse(
             !is.na(compound_summary) & nzchar(compound_summary),
             paste0("<br/>", escape_html(compound_summary)),
@@ -579,20 +587,72 @@ enrich_tree_data <- function(
         ),
         sprintf(
           paste0(
-            "<b>Clade %s</b><br/>Felsenstein ML ASR: %.2f<br/>",
-            "Empirical Bayes rate: %.1f%%<br/>Hot-clade FDR q = %.3g"
+            "<b>Clade %s</b><br/>Ethnobotanical species: %s%s<br/>",
+            "Brownian ML ancestral value: %.2f%s"
           ),
           escape_html(ifelse(
             is.na(label) | !nzchar(label),
             paste0("#", node),
             label
           )),
-          ifelse(is.finite(phylo_asr), phylo_asr, 0),
-          ifelse(is.finite(eb_rate), 100 * eb_rate, 0),
-          ifelse(is.finite(hot_node_qval), hot_node_qval, 1)
+          format(clade_count, trim = TRUE),
+          ifelse(
+            is.finite(clade_species),
+            paste0(" of ", format(clade_species, trim = TRUE), " known"),
+            ""
+          ),
+          phylo_asr,
+          ifelse(
+            is.finite(hot_node_qval),
+            sprintf("<br/>Hot-clade FDR q = %.3g", hot_node_qval),
+            ""
+          )
         )
       )
     )
+}
+
+#' Clade totals and enrichment tests of a derived tree, from the full genus tree
+#'
+#' A clade of a tree restricted to taxa with records, or with unstudied clades
+#' collapsed, stands for the clade of the full genus tree spanned by the same
+#' taxa. It takes that clade's species totals and enrichment test, so that
+#' every genus tree is tested against all known species of the family.
+#'
+#' @param tree_df Output of `calculate_branches_values()` for `tree`.
+#' @param tree Derived `phylo`.
+#' @param reference List with the full genus `tree` and its enriched `data`.
+#' @param tip_members List of full-tree tip labels per tip of `tree`; its own
+#' tip labels when `NULL`.
+#'
+#' @return `tree_df` with clade columns taken from `reference`.
+#' @noRd
+transfer_clade_tests <- function(tree_df, tree, reference, tip_members = NULL) {
+  members <- tip_members %||% as.list(tree$tip.label)
+  ref_node <- vapply(
+    postorder_subtrees(tree),
+    function(idx) {
+      ref_tips <- match(unlist(members[idx]), reference$tree$tip.label)
+      ref_tips <- ref_tips[!is.na(ref_tips)]
+      if (length(ref_tips) < 2L) {
+        NA_integer_
+      } else {
+        as.integer(ape::getMRCA(reference$tree, ref_tips))
+      }
+    },
+    integer(1L)
+  )
+  rows <- match(ape::Ntip(tree) + seq_along(ref_node), tree_df$node)
+  ref_rows <- match(ref_node, reference$data$node)
+  for (col in c(
+    "clade_count",
+    "clade_species",
+    "hot_node_pval",
+    "hot_node_qval"
+  )) {
+    tree_df[[col]][rows] <- reference$data[[col]][ref_rows]
+  }
+  tree_df
 }
 
 #' @noRd
@@ -601,7 +661,9 @@ compute_enriched_tree <- function(
   df_cnt,
   compound_summary_by_label,
   genus = TRUE,
-  compute_signal = TRUE
+  compute_signal = TRUE,
+  reference = NULL,
+  tip_members = NULL
 ) {
   raw_bv <- calculate_branches_values(
     tree = tree,
@@ -609,8 +671,23 @@ compute_enriched_tree <- function(
     variable = "ethnobotanical_count",
     name = "ethnobotanical_species_average",
     method = "phylo",
-    compute_signal = compute_signal
+    compute_signal = genus && compute_signal
   )
+  if (!genus) {
+    # A species-level tree holds only species with a record, so the share of
+    # used species among its tips is not a rate and no clade can be tested
+    # against it
+    for (col in c(
+      "eb_rate",
+      "clade_species",
+      "hot_node_pval",
+      "hot_node_qval"
+    )) {
+      raw_bv[[col]] <- NA_real_
+    }
+  } else if (!is.null(reference)) {
+    raw_bv <- transfer_clade_tests(raw_bv, tree, reference, tip_members)
+  }
   list(
     data = enrich_tree_data(
       raw_bv,

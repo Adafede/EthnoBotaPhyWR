@@ -3,6 +3,8 @@
 #' Assigns tip values from `df` and computes internal node states via weighted
 #' descendant means (`count`) and two-pass Felsenstein pruning ML ancestral
 #' state reconstruction (`phylo_asr`) on Grafen-calibrated branch lengths.
+#' `eb_rate` is the empirical Bayes rate of each tip; clades carry their summed
+#' values and species (`clade_count`, `clade_species`) instead.
 #' Internal edges display `(node + parent) / 2` while tips retain unsmoothed
 #' values. `hot_node_qval` applies Benjamini-Hochberg adjustment over nested
 #' clades as an exploratory PRDS approximation. Blomberg's `K` is attached as
@@ -143,9 +145,16 @@ calculate_branches_values <- function(
     numeric(1L)
   )
 
+  clade_sum <- function(x) {
+    vapply(
+      partitions,
+      function(descendants) sum(x[descendants][valid_tips[descendants]]),
+      numeric(1L)
+    )
+  }
+
   hot_res <- compute_hot_nodes(partitions, tip_val_vec, tip_sp_vec, valid_tips)
   asr_vals <- felsenstein_asr(tree, tip_val_vec, tip_w_vec)
-  eb_asr_vals <- felsenstein_asr(tree, tip_eb_vec, tip_w_vec)
   phylo_signal <- if (isTRUE(compute_signal)) {
     signal_trait <- if ("species_count" %in% names(df)) {
       ifelse(tip_sp_vec > 0, stats::qlogis(tip_eb_vec), NA_real_)
@@ -189,7 +198,9 @@ calculate_branches_values <- function(
 
   tree_data$count <- ifelse(is.finite(all_counts), all_counts, NA_real_)
   tree_data$phylo_asr <- ifelse(is.finite(asr_vals), asr_vals, NA_real_)
-  tree_data$eb_rate <- ifelse(is.finite(eb_asr_vals), eb_asr_vals, NA_real_)
+  tree_data$eb_rate <- c(tip_eb_vec, rep(NA_real_, n_nodes))
+  tree_data$clade_count <- c(rep(NA_real_, n_tips), clade_sum(tip_val_vec))
+  tree_data$clade_species <- c(rep(NA_real_, n_tips), clade_sum(tip_sp_vec))
   tree_data$hot_node_pval <- ifelse(is.finite(all_hot_p), all_hot_p, NA_real_)
   tree_data$hot_node_qval <- ifelse(is.finite(all_hot_q), all_hot_q, NA_real_)
   tree_data$is_hot_node <- !is.na(tree_data$hot_node_qval) &
@@ -270,6 +281,7 @@ analyze_tree_traits <- function(
     )
     tree_taxa_full <- collapsed_res$tree
     df_counted_full <- collapsed_res$df_counted
+    tip_members_full <- collapsed_res$tip_members
   }
 
   compound_summary_by_label <- summarize_compounds_by_label(df_classes_plot)
@@ -288,13 +300,18 @@ analyze_tree_traits <- function(
     genus = genus
   )
   tree_data_raw <- uncollapsed_res$data
+  reference <- if (genus) {
+    list(tree = tree_taxa_full_raw, data = tree_data_raw)
+  }
   tree_data <- if (is_collapsed_tree) {
     compute_enriched_tree(
       tree_taxa_full,
       df_counted_full,
       compound_summary_by_label,
       genus = genus,
-      compute_signal = FALSE
+      compute_signal = FALSE,
+      reference = reference,
+      tip_members = tip_members_full
     )$data
   } else {
     tree_data_raw
@@ -304,7 +321,8 @@ analyze_tree_traits <- function(
     tree_taxa_phyto,
     df_counted_plot,
     compound_summary_by_label,
-    genus = genus
+    genus = genus,
+    reference = reference
   )
 
   list(

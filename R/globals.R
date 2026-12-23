@@ -17,6 +17,8 @@ utils::globalVariables(c(
   "c_taxa",
   "cl_id",
   "cl_label",
+  "clade_count",
+  "clade_species",
   "cls_key",
   "collapsed_members",
   "color",

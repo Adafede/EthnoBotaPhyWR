@@ -52,7 +52,13 @@ test_that("calculate_branches_values phylo method and EB shrinkage respect topol
     res_phylo$phylo_asr[res_phylo$node == 5],
     res_mean$count[res_mean$node == 5]
   )
-  expect_true(all(is.finite(res_phylo$eb_rate)))
+  # Tips carry a rate; clades carry their observed totals instead
+  expect_true(all(is.finite(res_phylo$eb_rate[res_phylo$node <= 4])))
+  expect_true(all(is.na(res_phylo$eb_rate[res_phylo$node > 4])))
+  bcd <- res_phylo[res_phylo$node == ape::getMRCA(tree, c("B", "D")), ]
+  expect_identical(c(bcd$clade_count, bcd$clade_species), c(0, 30))
+  root <- res_phylo[res_phylo$node == 5, ]
+  expect_identical(c(root$clade_count, root$clade_species), c(10, 40))
 })
 
 test_that("felsenstein_asr respects postorder leaf-before-clade order and tip weights", {

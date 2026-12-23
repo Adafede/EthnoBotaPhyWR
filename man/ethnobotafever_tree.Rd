@@ -104,8 +104,13 @@ and log-log OLS compound residuals adjusted for species richness
 \code{log2} odds ratio) and ethnobotanical-phytochemical association across
 genera (Fisher's exact test).
 \item Computes Grafen branch lengths, Felsenstein pruning ML ancestral states,
-Blomberg's \code{K} phylogenetic signal, and species-weighted hypergeometric
-clade enrichment (\code{is_hot_node}).
+and Blomberg's \code{K} phylogenetic signal of the logit empirical Bayes
+ethnobotanical rate across genera with known species.
+\item Tests each clade of the full genus tree for enrichment in ethnobotanical
+species against all known species of the family (species-weighted
+hypergeometric test, \code{is_hot_node}). Clades of the other genus trees take
+the test of the full-tree clade they span. Species-level trees hold only
+species with a record and carry neither rates nor clade tests.
 }
 }
 \section{EDAM}{

@@ -25,7 +25,11 @@ lazy-loaded *Orchidaceae* datasets:
    - Queries GNPS2 NPClassifier (`/classify`) using `curl::curl_escape()`,
      deduplicating unique non-blank SMILES before HTTP requests and preserving
      input order and length. Returns a list of 5-column `data.frame` rows
-     (`query`, `pathway`, `superclass`, `class`, `glycoside`).
+     (`query`, `pathway`, `superclass`, `class`, `glycoside`). The API result
+     lists are unordered sets: `npclassifier_lineage()` keeps the first class
+     and its ontology parents from `npclassifier_index` (`R/sysdata.rda`, built
+     by `data-raw/npclassifier_index.R`). Never take the first element of each
+     list independently.
 3. **Tree Building & Caching** (`get_trees.R`, `get_trees_cache.R`):
    - `get_trees()` queries Open Tree of Life `induced_subtree` in batch
      (short-circuiting the phyto query when IDs match the full query), collapses
@@ -35,10 +39,15 @@ lazy-loaded *Orchidaceae* datasets:
      subtree are returned in `taxa_not_in_tree`, not grafted. A failed OTL query
      emits a structured warning and yields a star tree flagged
      `attr(, "otl_failed")`, which `get_trees_cached()` does not write to disk.
-   - `get_trees_cache_key()` computes `"tree-v2"` MD5 over sorted OTT IDs plus
+     `drop_tips_outside_family()` drops lineages hanging off a node labeled
+     with an OTT taxon absent from `family_ott_ids` (the family's Wikidata
+     subtaxa above species rank) when they hold no node of the family; such tips
+     go to `taxa_not_in_tree`.
+   - `get_trees_cache_key()` computes `"tree-v3"` MD5 over sorted OTT IDs plus
      `df_counted` (`taxon_id_ott`, `taxon_name`, `compounds_count`,
-     `ethnobotanical_count`, `exemplar_ott_id`), reading/writing
-     `data/trees_<hash>.rda` atomically via temp file + `file.rename()`.
+     `ethnobotanical_count`, `exemplar_ott_id`) and `family_ott_ids`,
+     reading/writing `data/trees_<hash>.rda` atomically via temp file +
+     `file.rename()`.
    - Changing `df_counted` counts (genus or species) changes the MD5 hash:
      regenerate `data/trees_*.rda`, `git rm` superseded `.rda`/`.Rd` files,
      update `R/data.R`, and run `roxygen2::roxygenise()`.
@@ -49,17 +58,23 @@ lazy-loaded *Orchidaceae* datasets:
    `plot_trees_theme.R`, `plot_trees_data.R`, `plot_trees_export.R`):
    - `calculate_branches_values()` delegates to `phylo_comparative.R` for
      `phylo_asr` (`felsenstein_asr()`, two-pass Felsenstein pruning on Grafen
-     branch lengths), `eb_rate` (`eb_beta_binomial_rate()`, shared with
+     branch lengths), tip-only `eb_rate` (`eb_beta_binomial_rate()`, shared with
      genus-level `ethnobotanical_rate_eb`; `species_count = 0` means no
-     observation and yields the prior mean), `hot_node_pval`/`hot_node_qval`
+     observation and yields the prior mean), clade totals
+     (`clade_count`/`clade_species`), `hot_node_pval`/`hot_node_qval`
      (`compute_hot_nodes()`, clade hypergeometric BH FDR), and exact analytical
-     Blomberg's `K` (`compute_blombergs_k()`, collapsing unary nodes before
-     `ape::multi2di()`, precomputing postorder contrast specs via
+     Blomberg's `K` on the logit `eb_rate` of tips with known species
+     (`compute_blombergs_k()` applies no transform, collapsing unary nodes
+     before `ape::multi2di()`, precomputing postorder contrast specs via
      `prepare_binary_pic()`, and evaluating observed/permuted tip matrices via
      `eval_pic_mse_matrix()`).
    - `analyze_tree_traits()` (`calculate_branches_values.R`) computes enriched
      `tree_data` and `phylo_signal` before plotting; `plot_trees()` accepts the
-     precomputed `analysis` bundle (or computes it when `NULL`).
+     precomputed `analysis` bundle (or computes it when `NULL`). Hot clades are
+     tested once on the full uncollapsed genus tree; `transfer_clade_tests()`
+     copies each derived-tree clade's totals and p/q from the full-tree MRCA of
+     its taxa. Species-level trees (`genus = FALSE`) get no `eb_rate`, hot
+     nodes, or `K`: their tips are selected on having a record.
    - `ethnobotafever_tree()` orchestrates `fetch_pipeline_data()`,
      `compute_pipeline_tables()`, `analyze_and_plot_trees()`, and
      `export_pipeline_outputs()`. Family scaffold enrichment reporting lives in

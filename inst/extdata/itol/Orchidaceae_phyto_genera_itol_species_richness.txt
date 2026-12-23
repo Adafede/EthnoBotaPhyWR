@@ -13,7 +13,6 @@ Changnienia	2
 Geodorum	9
 Otochilus	5
 Pecteilis	10
-Ischnogyne	1
 Oreorchis	18
 Diplomeris	2
 Thelasis	28
@@ -25,7 +24,6 @@ Paphiopedilum	132
 Ornithocephalus	53
 Rhynchostele	19
 Pelatantheria	8
-Rauhiella	3
 Phragmipedium	33
 Laelia	31
 Sobralia	164
@@ -109,7 +107,6 @@ Hemipilia	16
 Monomeria	1
 Panisea	13
 Tropidia	33
-Cleisostoma	96
 Cephalantheropsis	7
 Bulleyia	1
 Galearis	11

@@ -6,12 +6,38 @@
 - Bundles curated *Orchidaceae* datasets (`orchids_compounds`,
   `orchids_compound_classes`, `orchids_ethnobotanical`) as plain `data.frame`
   objects alongside precomputed tree caches
-  (`trees_cbf1dc616d74ddce64fe477ad5643eb8`,
-  `trees_ea286a4c532492ec3f77674a13985b38`) and iTOL v6 exports in
+  (`trees_16791354a32ce490bbe01aae44f370d0`,
+  `trees_3e092754e25bb81efa744169c4fd3cff`) and iTOL v6 exports in
   `inst/extdata/itol/`.
 
 ## Fixes and improvements
 
+- Taxa that the Open Tree of Life synthetic tree attaches above or outside the
+  family, and homonyms from other kingdoms reached through Wikidata OTT IDs, are
+  no longer tips of the trees; those with records are listed with the taxa not
+  in the tree. The *Orchidaceae* genus tree goes from 847 to 686 tips and the
+  tree caches are renamed.
+- Blomberg's $K$ is computed on the logit empirical Bayes ethnobotanical rate of
+  genera with known species instead of `log1p` of the number of used species,
+  which carried the signal of genus size. For *Orchidaceae*, $K = 0.009$
+  ($p = 0.005$) on the full genus tree, previously $K = 0.006$ ($p = 0.225$).
+- Hot clades are tested once, on the full genus tree and against all known
+  species of the family. Clades of the tree of genera with records and of the
+  collapsed tree take the result of the full-tree clade they span instead of a
+  test against their own tips. Species-level trees, which hold only species with
+  a record, no longer show rates or hot clades. For *Orchidaceae*, 52 clades are
+  enriched.
+- Clade tooltips show the used and known species of the clade instead of a
+  Brownian reconstruction of tip rates labeled as an empirical Bayes rate, and
+  no longer print 0 or $q = 1$ for missing values.
+- NPClassifier returns pathways, superclasses and classes as unordered sets; the
+  first of each was kept, which could pair a pathway with a superclass of
+  another pathway. Each compound now gets the superclass and pathway that are
+  the ontology parents of its class. `orchids_compound_classes` is reclassified
+  and holds one row per SMILES (1,454 rows, previously 1,574); 30 superclasses
+  and 17 pathways change.
+- Genus `compounds_count` includes compounds reported for subspecies and forms,
+  as it did for varieties. No *Orchidaceae* count changes.
 - `shannon_diversity` and `hill_q1` are `NA` for genera without a classified
   compound instead of 0, which is the Shannon entropy of a genus with a single
   superclass. For *Orchidaceae*, 1,204 genera change.

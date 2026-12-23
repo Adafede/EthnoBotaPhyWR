@@ -712,3 +712,23 @@ test_that("phylogenetic signal of use is measured on the rate, not the count", {
   rate[df$species_count[match(tr$tip.label, df$taxon_name)] == 0] <- NA
   expect_equal(sig$K, k_fn(tr, stats::qlogis(rate))$K)
 })
+
+test_that("for a presence trait, hot clades are tested on taxa with a use", {
+  calc <- pkg_internal("calculate_branches_values")
+  tree <- ape::read.tree(text = "((A,B),(C,D),(E,F));")
+  df <- data.frame(
+    taxon_name = LETTERS[1:6],
+    value = c(1, 1, 0, 0, 0, 0),
+    stringsAsFactors = FALSE
+  )
+  res <- calc(tree, df, "value", "score", method = "phylo")
+  # Both taxa of (A, B) have a use, against 2 of 6 in the tree
+  expect_equal(
+    res$hot_node_pval[res$node == ape::getMRCA(tree, c("A", "B"))],
+    1 / choose(6, 2)
+  )
+  expect_equal(
+    res$hot_node_pval[res$node == ape::getMRCA(tree, c("C", "D"))],
+    1
+  )
+})

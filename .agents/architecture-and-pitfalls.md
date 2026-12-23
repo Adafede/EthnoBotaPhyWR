@@ -1,166 +1,75 @@
-# Architecture & Verified Pitfalls
+# Architecture & Pitfalls
 
-## Architecture & Module Boundaries
+## Flow
 
-`EthnoBotaPhyWR` exposes one public function (`ethnobotafever_tree()`) and
-lazy-loaded *Orchidaceae* datasets:
+`ethnobotafever_tree()` runs four steps, all in `R/ethnobotafever_tree.R`:
 
-1. **Query, Coercion & ID Resolution** (`utils_coercion.R`,
-   `cascade_query_wikidata.R`, `get_results_wd.R`):
-   - QLever SPARQL queries retrieve family subtaxa, Open Tree of Life (OTT) IDs,
-     Wikidata compounds (`compound_smiles_canonical`, `compound_inchikey`,
-     `connectivity_layer`), ethnobotanical use claims, and LOTUS background
-     frequencies.
-   - `query_wikidata()` delegates transport, handle setup, URL stripping, and
-     CSV/JSON execution to `sparql_*` helpers (`sparql_build_url()`,
-     `sparql_make_handle()`, `sparql_strip_wd_dt()`, `sparql_execute_csv()`,
-     `sparql_execute_json()`, `sparql_execute_with_fallback()`).
-   - `taxon_name_to_qid()` escapes quotes/backslashes cleanly;
-     `validate_taxon_qid()` enforces `^Q[1-9][0-9]*$`.
-   - `parse_numeric_clean()` / `parse_integer_clean()` validate and coerce
-     inputs without `suppressWarnings()`. `escape_html()` escapes HTML text for
-     tooltips and search-bar titles; `restore_log_appender()` restores captured
-     `logger` appenders cleanly.
-2. **Chemical Taxonomy** (`get_npclassifier_taxonomy.R`):
-   - Queries GNPS2 NPClassifier (`/classify`) using `curl::curl_escape()`,
-     deduplicating unique non-blank SMILES before HTTP requests and preserving
-     input order and length. Returns a list of 5-column `data.frame` rows
-     (`query`, `pathway`, `superclass`, `class`, `glycoside`). The API result
-     lists are unordered multi-label sets without scores:
-     `npclassifier_lineage()` rebuilds lineages from `npclassifier_index`
-     (`R/sysdata.rda`, built by `data-raw/npclassifier_index.R`) and reports
-     each level only where all returned candidates agree (`NA` below). Never
-     take the first element of each list, and never pick one of several classes.
-     A deepest-level name missing from the ontology is an error for that SMILES.
-3. **Tree Building & Caching** (`get_trees.R`, `get_trees_cache.R`):
-   - `get_trees()` queries Open Tree of Life `induced_subtree` in batch
-     (short-circuiting the phyto query when IDs match the full query), collapses
-     unary nodes with `ape::collapse.singles()`, substitutes `exemplar_ott_id`
-     for paraphyletic genera (lowest-OTT-ID species per genus), and matches tips
-     by anchored `(?:^|[_ ])ott([0-9]+)$` suffix (disambiguated labels carry a
-     space before `ott`). Taxa absent from the induced subtree are returned in
-     `taxa_not_in_tree`, not grafted. A failed OTL query emits a structured
-     warning and yields a star tree flagged `attr(, "otl_failed")`, which
-     `get_trees_cached()` does not write to disk. With `family_ott_id`,
-     `fetch_otl_taxonomy_ids()` fetches the family's OTT taxonomy
-     (`taxonomy/subtree`): a taxon whose OTT ID is outside it (a homonym) is
-     swapped for its exemplar species, and `drop_tips_outside_family()` drops
-     tips still outside it and lineages hanging off a labeled node above the
-     family that hold no labeled node of the family; such taxa go to
-     `taxa_not_in_tree`.
-   - `get_trees_cache_key()` computes `"tree-v3"` MD5 over sorted OTT IDs plus
-     `df_counted` (`taxon_id_ott`, `taxon_name`, `compounds_count`,
-     `ethnobotanical_count`, `exemplar_ott_id`) and `family_ott_id`,
-     reading/writing `data/trees_<hash>.rda` atomically via temp file +
-     `file.rename()`.
-   - Changing `df_counted` counts (genus or species) changes the MD5 hash:
-     regenerate `data/trees_*.rda`, `git rm` superseded `.rda`/`.Rd` files,
-     update `R/data.R`, and run `roxygen2::roxygenise()`.
-4. **Comparative Methods, Pipeline, Visualization & Exports**
-   (`phylo_comparative.R`, `calculate_branches_values.R`,
-   `cascade_prepare_hierarchy.R`, `cascade_prepare_plot.R`, `pipeline_inputs.R`,
-   `pipeline_metrics.R`, `pipeline_exports.R`, `plot_trees.R`,
-   `plot_trees_theme.R`, `plot_trees_data.R`, `plot_trees_export.R`):
-   - `calculate_branches_values()` delegates to `phylo_comparative.R` for
-     `phylo_asr` (`felsenstein_asr()`, two-pass Felsenstein pruning on Grafen
-     branch lengths), tip-only `eb_rate` (`eb_beta_binomial_rate()`, shared with
-     genus-level `ethnobotanical_rate_eb`; `species_count = 0` means no
-     observation and yields the prior mean), clade totals
-     (`clade_count`/`clade_species`), `hot_node_pval`/`hot_node_qval`
-     (`compute_hot_nodes()`, clade hypergeometric BH FDR), and exact analytical
-     Blomberg's `K` on the logit `eb_rate` of tips with known species
-     (`compute_blombergs_k()` applies no transform, collapsing unary nodes
-     before `ape::multi2di()`, precomputing postorder contrast specs via
-     `prepare_binary_pic()`, and evaluating observed/permuted tip matrices via
-     `eval_pic_mse_matrix()`).
-   - `analyze_tree_traits()` (`calculate_branches_values.R`) computes enriched
-     `tree_data` and `phylo_signal` before plotting; `plot_trees()` accepts the
-     precomputed `analysis` bundle (or computes it when `NULL`). Hot clades are
-     tested once on the full uncollapsed genus tree; `transfer_clade_tests()`
-     copies each derived-tree clade's totals and p/q from the full-tree MRCA of
-     its taxa. Species-level trees (`genus = FALSE`) get no `eb_rate`, hot
-     nodes, or `K`: their tips are selected on having a record.
-   - `ethnobotafever_tree()` orchestrates `fetch_pipeline_data()`,
-     `compute_pipeline_tables()`, `analyze_and_plot_trees()`, and
-     `export_pipeline_outputs()`. Family scaffold enrichment reporting lives in
-     `summarize_family_enrichment()` (`pipeline_metrics.R`), genus-level
-     count/Fisher 2x2 logging in `log_genus_summary_and_fisher()`
-     (`pipeline_exports.R`), bar layer assembly in `add_tree_tip_layers()` /
-     `add_bar_axis_layers()` (`plot_trees.R`), display count attachment in
-     `attach_display_counts()` (`plot_trees_data.R`), and static/interactive
-     exports plus 12 Newick/iTOL v6 files (`*_full_genera`, `*_phyto_genera`,
-     `*_phyto_species`) in `plot_trees_export.R`.
-   - `estimate_tree_layout()` computes tree depth via `compute_tree_span()`
-     (`plot_trees_theme.R`, with hoisted `VISUAL_CHAR_WEIGHTS`), and
-     `plot_trees()` computes compound-bar tick/grid/label coordinates via
-     `compute_bar_axis_geometry()` (`plot_trees_data.R`).
+1. `fetch_pipeline_data()` --- Wikidata via QLever (`get_results_wd.R`,
+   `cascade_query_wikidata.R`), merged with local tables (`pipeline_inputs.R`).
+2. `compute_pipeline_tables()` --- counts, diversity, enrichment
+   (`pipeline_metrics.R`); NPClassifier (`get_npclassifier_taxonomy.R`).
+3. `analyze_and_plot_trees()` --- Open Tree subtrees (`get_trees*.R`),
+   statistics (`calculate_branches_values.R`, `phylo_comparative.R`), figures
+   (`plot_trees*.R`).
+4. `export_pipeline_outputs()` --- tables, figures, iTOL files
+   (`pipeline_exports.R`, `plot_trees_export.R`).
 
-## Ten Verified Pitfalls
+## Semantics that must hold
 
-1. **`tidytable::distinct()` uses `tidyselect`**: Never call helper transforms
-   such as `blank_to_na(pathway)` inside `tidytable::distinct(...)`. Rename
-   plain columns in `distinct()`, then transform inside
-   `tidytable::mutate(...)`.
-2. **`with_fruit_geom` in `R/plot_trees.R`**:
-   `ggtreeExtra:::ggplot_add.fruit_plot` uses NSE and `do.call()` in
-   `namespace:ggtreeExtra` without importing `geom_col` or
-   `geom_col_interactive`. Keep `with_fruit_geom` and its comment intact when
-   editing geom rings.
-3. **`ape::reorder(tree, "postorder")` repeated parents**: Postorder edge
-   matrices list each internal parent once per child edge. Always extract
-   internal nodes via `unique(edges[, 1L], fromLast = TRUE)` so descendants
-   strictly precede ancestors (both `calculate_branches_values.R` and
-   `plot_trees.R`), and scale terminal tip variance in `felsenstein_asr()` by
-   `b_ch / tip_w`.
-4. **Exact Blomberg's `K` & RNG hygiene**: `compute_blombergs_k()` computes
-   closed-form PIC + postorder GLS MSE0/MSE on finite (`!is.na`) tips only and
-   restores `.Random.seed` with `on.exit()` around permutations. Never impute
-   missing trait tips to zero.
-5. **Species-level joins in `R/pipeline_metrics.R` /
-   `R/ethnobotafever_tree.R`**: `taxa_known_sub` must keep per-species
-   `species_count = 1L` and `ethnobotanical_count` in `{0L, 1L}` rather than
-   inheriting parent-genus totals. `taxa_compounds_classes_sub` must join on
-   `taxon = taxon.y` (all species QIDs) because `taxon` comes from
-   ethnobotanical records and is `NA` for non-medicinal phytochemical species
-   (57 of 142 *Orchidaceae* species).
-6. **SMILES URL encoding**: Always use `curl::curl_escape()` in
-   `get_npclassifier_taxonomy()`. `utils::URLencode(..., reserved = TRUE)`
-   leaves `%10`/`%11` ring closures unescaped and corrupts formal charge `+`
-   signs.
-7. **Plain `data.frame` serialization**: Serialize `data/orchids_*.rda` strictly
-   with `class(x) <- "data.frame"` (`compress = "xz"`). Saving
-   `tidytable`/`data.table` classes breaks downstream plain-`data.frame`
-   assumptions and r-universe exports.
-8. **Protect TSVs and iTOL files from `trailing-whitespace`**: `prek.toml`
-   excludes `(\.tsv$|^inst/extdata/)` from `trailing-whitespace` so empty
-   trailing tab columns are never truncated (which previously broke
-   `data.table::fread()` without `fill = TRUE`).
-9. **`normalize_ott_ids()` numeric contract**: `normalize_ott_ids()` parses
-   numeric/integer strings via `as.integer()` and intentionally warns
-   (`NAs introduced by coercion`) on prefixed strings like `"ott12345"`. Do not
-   alter without updating callers and `test-normalize-ott-ids.R`.
-10. **`NA`-safe OTT matching & finite count masking**: Always pass
-    `incomparables = NA_character_` to `match()` when matching OTT IDs or tip
-    labels (`calculate_branches_values.R`, `get_trees.R`) so `NA` rows never
-    cross-match `NA` tip slots; wrap `compounds_count` / `ethnobotanical_count`
-    filters in `is.finite()` in `get_trees.R` so partial `NA` counts never
-    create phantom `NA` rows in `taxa_not_in_tree`.
+- **Compound counts** are distinct InChIKey connectivity layers. Genus counts
+  cover the genus, its species and its infraspecific taxa.
+- **Species-level table** (`taxa_known_sub`): `species_count = 1L`,
+  `ethnobotanical_count` in `{0L, 1L}`, never the parent genus totals. Compound
+  joins use `taxon.y`, because `taxon` is `NA` for species without a use.
+- **Classification**: the API returns unordered multi-label lists without
+  scores. `npclassifier_lineage()` reports each level only where all returned
+  candidates agree, `NA` below. Never take the first element of a list.
+- **Trees**: tips are matched by the `ott<ID>` label suffix, which follows `_`
+  or, in qualified labels, a space. With `family_ott_id`, a taxon outside the
+  family's Open Tree taxonomy is swapped for its exemplar species, and
+  `drop_tips_outside_family()` removes what is still outside or attached above
+  the family. Missing taxa go to `taxa_not_in_tree`; nothing is grafted.
+- **Statistics**: `eb_rate` is tip-only. Blomberg's `K` uses the logit `eb_rate`
+  of tips with known species; `compute_blombergs_k()` applies no transform. Hot
+  clades are tested once, on the full uncollapsed genus tree;
+  `transfer_clade_tests()` copies results to the derived genus trees.
+  Species-level trees get no rate, no `K`, no hot clades.
+- **Tree cache**: the key hashes OTT IDs, `df_counted` counts and
+  `family_ott_id`. A failed Open Tree call yields a star tree flagged
+  `otl_failed`, which is never cached.
 
-## Do Not Touch Without Verification
+## Pitfalls
 
-- `R/cascade_prepare_hierarchy.R` mass-conservation rollup logic
-  (`test-cascade-hierarchy.R` pins exact counts across `"Other"` and multi-label
-  compounds).
-- `tests/testthat/test-package-invariants.R` source/installed invariants and
-  `.lintr` linter suppressions owned by `air`/`jarl`.
-- `inst/scripts/ethnobotafever_tree.R`: note it calls `library(EthnoBotaPhyWR)`,
-  which loads the *installed* library; during development run
-  `pkgload::load_all()` in an interactive session or `R CMD INSTALL` into a temp
-  library first.
+1. `tidytable::distinct()` is tidyselect: no function calls inside it.
+2. Keep `with_fruit_geom` in `R/plot_trees.R` and its comment: `ggtreeExtra`
+   resolves geoms by name in its own namespace.
+3. Postorder edge matrices repeat parents. Take internal nodes with
+   `unique(edges[, 1L], fromLast = TRUE)`.
+4. `compute_blombergs_k()` uses finite tips only and restores `.Random.seed`.
+   Never impute missing tips.
+5. Encode SMILES with `curl::curl_escape()`. `utils::URLencode()` breaks `%10`
+   ring closures and `+` charges.
+6. `match()` on OTT IDs or tip labels needs `incomparables = NA_character_`.
+   Count filters in `get_trees.R` need `is.finite()`.
+7. `normalize_ott_ids()` warns on prefixed strings such as `"ott123"` by design.
+8. `prek.toml` exempts `.tsv` and `inst/extdata/` from `trailing-whitespace`:
+   empty trailing columns must survive.
+9. `R/cascade_prepare_hierarchy.R` conserves counts across `"Other"` and
+   multi-label compounds; `test-cascade-hierarchy.R` pins the totals.
+10. `roxygen2::roxygenise()` may rewrite `Config/roxygen2/version` in
+    `DESCRIPTION`; restore it.
 
-## Cheap Verification Loop
+## Regenerating the *Orchidaceae* outputs
 
-1. After R edits:
-   `air format . && jarl check . && Rscript -e "testthat::test_local(filter = '<relevant>')"`
-2. Before commit:
-   `Rscript -e "stopifnot(length(lintr::lint_package()) == 0L, nrow(spelling::spell_check_package()) == 0L); testthat::test_local()"`
+Needs `qlever.dev`, `api.opentreeoflife.org` and `npclassifier.gnps2.org`.
+
+1. `R CMD INSTALL` into a temporary library and run
+   `inst/scripts/ethnobotafever_tree.R` with `R_LIBS` set to it: the script
+   loads the installed package. QLever allows 600 s of query time per hour and
+   IP; on HTTP 429, wait and rerun.
+2. Run `data-raw/orchids_compounds.R` (and the other `data-raw/orchids_*.R`
+   after editing their TSVs).
+3. New cache names: `git rm` the old `data/trees_*.rda` and `man/trees_*.Rd`,
+   update the names and tip counts in `R/data.R`, `README.qmd`, `NEWS.md`,
+   `altdoc/quarto_website.yml` and the tests, then `roxygenise()`.
+4. `README.md` is rendered from `README.qmd` with Quarto.

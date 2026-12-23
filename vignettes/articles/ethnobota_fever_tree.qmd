@@ -67,7 +67,7 @@ vignette: >
 ---
 
 **EthnoBotaPhyWR** stands for *ethnobotany*, *phytochemistry*, *Wikidata* and
-*R* [(maybe you can also find the *bot* of *robot*)]{.smallcaps} It should be
+*R* [(maybe you can also find the *bot* of *robot*)]{.smallcaps}. It should be
 pronounced "Ethnobota Fever".
 
 ```{r}
@@ -101,19 +101,20 @@ taxon_name <- "Orchidaceae"
 
 # The scientific name(s) of family(ies) to compare against
 example_family_names <- c(
-  "Poaceae" = "Poaceae",
-  "Fabaceae" = "Fabaceae",
-  "Asteraceae" = "Asteraceae",
-  "Rosaceae" = "Rosaceae",
-  "Solanaceae" = "Solanaceae"
+  "Poaceae",
+  "Fabaceae",
+  "Asteraceae",
+  "Rosaceae",
+  "Solanaceae"
 )
 
 ## Thresholds
-# Minimal number of genera where a compound is found to consider it widespread
+# Minimal number of genera a compound is found in to call it widespread
 n_multiple_genera <- 10L
-# Minimal species per genus with reported ethnobotanical use
+# Minimal number of species with a reported use for a genus to enter the
+# species-level tree
 n_ethnobotanical_count_min <- 10L
-# Minimal compounds reported in a taxon to consider it widely investigated
+# Minimal number of compounds for a genus to enter the species-level tree
 n_compounds_count_min <- 50L
 ```
 
@@ -184,8 +185,8 @@ First, tables containing different information:
   entropy (`shannon_diversity`), Hill diversity ($^1D = \exp(H')$, `hill_q1`),
   Empirical Bayes shrunken ethnobotanical proportion (`ethnobotanical_rate_eb`),
   and log-log species-richness-adjusted compound residual (`compounds_residual`)
-- An overview of the species within the family for which a decent number of
-  compounds or uses have been reported in @tbl-3
+- The species of the most investigated genera, with their reported compounds and
+  uses, in @tbl-3
 
 ```{r}
 #| echo: false
@@ -213,8 +214,8 @@ results$df_taxa_ethno_counted |>
 #| echo: false
 #| label: tbl-3
 #| tbl-cap: >-
-#|   Overview of the species within the family for which a decent number of
-#|   compounds or uses have been reported
+#|   Species of the most investigated genera, with their reported compounds and
+#|   uses
 
 results$df_taxa_known_sub |>
   gt::gt() |>
@@ -242,13 +243,13 @@ In all trees:
 
 - **Phylogenetic ancestral state reconstruction & hot clades**: internal
   branches are colored using Felsenstein pruning ML ancestral state
-  reconstruction on Grafen-calibrated branch lengths (`method = "phylo"`). On
-  the rectangular genus trees, clades significantly enriched in ethnobotanical
-  uses (species-weighted hypergeometric test against all known species of the
-  family on the full genus tree, Benjamini-Hochberg $\text{FDR } q < 0.05$) are
-  marked with red diamonds (`♦`); the circular supplementary tree displays
-  branch and tip summaries without diamonds. Species-level trees hold only
-  species with a record, so their clades are not tested.
+  reconstruction on Grafen-calibrated branch lengths. On the rectangular genus
+  trees, clades significantly enriched in ethnobotanical uses (species-weighted
+  hypergeometric test against all known species of the family on the full genus
+  tree, Benjamini-Hochberg $\text{FDR } q < 0.05$) are marked with red diamonds
+  (`♦`); the circular supplementary tree displays branch and tip summaries
+  without diamonds. Species-level trees hold only species with a record, so
+  their clades are not tested.
 - **Compound bar scale & counts**: total bar length scales with
   $\log(1 + \text{compounds})$ (with a reference log-scale axis at the top of
   the bar column and the exact integer compound count printed at the right tip

@@ -21,7 +21,7 @@ results <- ethnobotafever_tree(
   n_multiple_genera = 10L,
   n_ethnobotanical_count_min = 10L,
   n_compounds_count_min = 50L,
-  example_family_names = stats::setNames(example_families, example_families),
+  example_family_names = example_families,
   path_molecules = EthnoBotaPhyWR::orchids_compounds,
   path_classes = EthnoBotaPhyWR::orchids_compound_classes,
   path_ethnobotanical = EthnoBotaPhyWR::orchids_ethnobotanical,

@@ -24,17 +24,19 @@ ethnobotafever_tree(
 )
 }
 \arguments{
-\item{taxon_name}{Character. Name of the taxon of interest.}
+\item{taxon_name}{Character. Scientific name of the family.}
 
-\item{n_multiple_genera}{Integer. Minimum number of genera for filtering.}
+\item{n_multiple_genera}{Integer. Number of genera a compound must be
+reported in to count as widespread in the family.}
 
-\item{n_ethnobotanical_count_min}{Integer. Minimum ethnobotanical count for
-filtering.}
+\item{n_ethnobotanical_count_min}{Integer. Number of species with a reported
+use from which a genus enters the species-level outputs.}
 
-\item{n_compounds_count_min}{Integer. Minimum compound count for filtering.}
+\item{n_compounds_count_min}{Integer. Number of compounds from which a genus
+enters the species-level outputs.}
 
-\item{example_family_names}{Character vector. Example family names for
-comparison.}
+\item{example_family_names}{Character vector. Families whose taxon and
+compound totals are logged for comparison.}
 
 \item{path_molecules}{Character, data.frame, or NULL. Local molecules file or
 table.}
@@ -78,9 +80,9 @@ layout settings, and phylogenetic summaries), exported tables
 log-file path (\code{log_file}).
 }
 \description{
-Collects and plots ethnobotanical and phytochemical data for a given taxon.
-This function performs data retrieval, merging, and logging, and produces
-summary statistics and outputs for downstream analysis and visualization.
+Collects the ethnobotanical uses and reported compounds of a plant family
+from Wikidata and local tables, summarizes them per genus and species, and
+draws them on Open Tree of Life phylogenies.
 }
 \details{
 Executes the full analysis pipeline:
@@ -172,10 +174,7 @@ ethnobotafever_tree(
   n_multiple_genera = 10L,
   n_ethnobotanical_count_min = 10L,
   n_compounds_count_min = 50L,
-  example_family_names = stats::setNames(
-    c("Poaceae", "Fabaceae"),
-    c("Poaceae", "Fabaceae")
-  ),
+  example_family_names = c("Poaceae", "Fabaceae"),
   path_molecules = EthnoBotaPhyWR::orchids_compounds,
   path_classes = EthnoBotaPhyWR::orchids_compound_classes,
   path_ethnobotanical = EthnoBotaPhyWR::orchids_ethnobotanical,

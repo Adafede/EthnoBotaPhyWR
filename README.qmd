@@ -143,9 +143,8 @@ result <- ethnobotafever_tree(
   classes has no class, and no superclass or pathway where the candidates
   differ.
 - **Topological branch lengths**: Open Tree of Life synthetic subtrees do not
-  provide calibrated divergence times. Phylogenetic ancestral state
-  reconstruction (`method = "phylo"`) and Blomberg's $K$ use Grafen branch
-  lengths as a topological approximation.
+  provide calibrated divergence times. Ancestral state reconstruction and
+  Blomberg's $K$ use Grafen branch lengths as a topological approximation.
 - **External service dependency**: Running `ethnobotafever_tree()` without
   complete local tables and caches requires live HTTP access to QLever (Wikidata
   endpoint), the Open Tree of Life v3 API, and GNPS2 NPClassifier.

@@ -159,6 +159,11 @@ test_that("npclassifier_lineage reports a lineage as deep as the results agree",
     ),
     c("Shikimates and Phenylpropanoids", "Phenanthrenoids", "Phenanthrenes")
   )
+  # One of the two pathways of the class returned: that one
+  expect_identical(
+    lineage("Terpenoids", "Pseudoalkaloids", "Terpenoid alkaloids"),
+    c("Terpenoids", "Pseudoalkaloids", "Terpenoid alkaloids")
+  )
   # No class returned: the superclasses, or else the pathways, are compared
   expect_identical(
     lineage("Terpenoids", c("Steroids", "Triterpenoids"), character()),
@@ -177,6 +182,26 @@ test_that("npclassifier_lineage reports a lineage as deep as the results agree",
     rep(NA_character_, 3L)
   )
   expect_error(lineage("Terpenoids", "Steroids", "Not a class"), "ontology")
+})
+
+test_that("npclassifier_lineage takes the pathway of the shared superclass", {
+  # Both classes belong to S1 (pathway PA) and to another superclass of PB
+  testthat::local_mocked_bindings(
+    npclassifier_index = list(
+      class_superclass = list(C1 = c("S2", "S1"), C2 = c("S3", "S1")),
+      class_pathway = list(C1 = c("PB", "PA"), C2 = c("PB", "PA")),
+      superclass_pathway = list(S1 = "PA", S2 = "PB", S3 = "PB")
+    ),
+    .package = "EthnoBotaPhyWR"
+  )
+  expect_identical(
+    pkg_internal("npclassifier_lineage")(
+      character(),
+      character(),
+      c("C1", "C2")
+    ),
+    c("PA", "S1", NA)
+  )
 })
 
 test_that("validate_taxon_qid enforces QID format and taxon_name_to_qid escapes literals", {

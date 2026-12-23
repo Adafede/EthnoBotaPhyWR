@@ -82,7 +82,9 @@ npclassifier_lineage <- function(pathways, superclasses, classes) {
   }
   superclass <- first_shared(rows, "superclass")
   if (!is.na(superclass)) {
-    rows <- rows[rows$superclass %in% superclass, ]
+    # Computed outside `[`: there, `superclass` would be the column of `rows`
+    through_superclass <- rows$superclass %in% superclass
+    rows <- rows[through_superclass, ]
   }
   c(
     first_shared(rows, "pathway"),

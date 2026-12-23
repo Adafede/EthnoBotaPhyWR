@@ -800,3 +800,14 @@ test_that("get_trees keeps only taxa of the family's Open Tree taxonomy", {
   expect_setequal(res_all$tree_taxa_full$tip.label, df$taxon_name)
   expect_true(attr(res_all, "otl_failed"))
 })
+
+test_that("of two names sharing an OTT ID, the one with more records labels the tip", {
+  lookup <- pkg_internal("build_taxon_lookup")(data.frame(
+    taxon_name = c("Synonym", "Accepted", "Other"),
+    taxon_id_ott = c("5", "5", "6"),
+    compounds_count = c(1L, 0L, 0L),
+    ethnobotanical_count = c(0L, 5L, 0L),
+    stringsAsFactors = FALSE
+  ))
+  expect_identical(lookup$taxon_name, c("Accepted", "Other"))
+})

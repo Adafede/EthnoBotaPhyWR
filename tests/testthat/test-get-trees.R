@@ -781,4 +781,35 @@ test_that("get_trees keeps only taxa of the family's Open Tree taxonomy", {
     tree$edge[tree$edge[, 2L] == which(tree$tip.label == "GenG"), 1L]
   )
   expect_identical(res$taxa_not_in_tree$taxon_name, c("GenE", "GenF"))
+
+  # Without the family taxonomy nothing can be told apart: the result keeps
+  # every tip and is flagged so that it is not cached
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      if (grepl("taxonomy/subtree", url, fixed = TRUE)) {
+        return(list(status_code = 500L, content = charToRaw("{}")))
+      }
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(
+          list(
+            newick = paste0(
+              "(((GenG_ott7,",
+              crown("GenC_ott3"),
+              ")mrcaott7ott1",
+              outside
+            )
+          ),
+          auto_unbox = TRUE
+        ))
+      )
+    },
+    .package = "curl"
+  )
+  expect_warning(
+    res_all <- get_tr(df$taxon_id_ott, df, "Fam", family_ott_id = "60"),
+    "taxonomy"
+  )
+  expect_setequal(res_all$tree_taxa_full$tip.label, df$taxon_name)
+  expect_true(attr(res_all, "otl_failed"))
 })

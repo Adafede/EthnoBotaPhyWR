@@ -138,8 +138,12 @@ query_otl_induced <- function(ids_int) {
 #' @noRd
 extract_tip_ott <- function(labels) {
   labels <- gsub("^'+|'+$", "", as.character(labels))
-  has_ott <- grepl("(?:^|_)ott([0-9]+)$", labels)
-  ifelse(has_ott, sub(".*(?:^|_)ott([0-9]+)$", "\\1", labels), NA_character_)
+  has_ott <- grepl("(?:^|[_ ])ott([0-9]+)$", labels)
+  ifelse(
+    has_ott,
+    sub(".*(?:^|[_ ])ott([0-9]+)$", "\\1", labels),
+    NA_character_
+  )
 }
 
 #' @noRd
@@ -215,7 +219,8 @@ resolve_otl_subtree <- function(
   df_lookup,
   df_counted,
   taxon_name,
-  otl_state
+  otl_state,
+  family_ott_ids = character()
 ) {
   ott_ids_subset <- normalize_ott_ids(ott_ids_subset)
   ott_ids_subset <- unique(ott_ids_subset[!is.na(ott_ids_subset)])
@@ -257,7 +262,8 @@ resolve_otl_subtree <- function(
     }
     tip_otts1 <- extract_tip_ott(res1$tree$tip.label)
     missing_in_tr <- !(sub_map$query_ott %in% tip_otts1) |
-      (sub_map$query_ott %in% res1$broken)
+      (sub_map$query_ott %in% res1$broken) |
+      (length(family_ott_ids) > 0L & !(sub_map$query_ott %in% family_ott_ids))
     can_swap <- missing_in_tr &
       !is.na(sub_map$exemplar_ott_id) &
       sub_map$exemplar_ott_id != sub_map$query_ott
@@ -295,7 +301,7 @@ resolve_otl_subtree <- function(
     return(build_placeholder_tree(ott_ids_subset, df_counted))
   }
 
-  tree_result <- res1$tree
+  tree_result <- drop_tips_outside_family(res1$tree, family_ott_ids)
   tip_otts <- extract_tip_ott(tree_result$tip.label)
   idx_match <- match(
     tip_otts,
@@ -311,7 +317,7 @@ resolve_otl_subtree <- function(
     clean_lbl <- gsub(
       "_",
       " ",
-      sub("_ott[0-9]+$", "", raw_lbl),
+      sub("[_ ]ott[0-9]+$", "", raw_lbl),
       fixed = TRUE
     )
     idx_lbl <- match(
@@ -336,26 +342,67 @@ resolve_otl_subtree <- function(
   tree_result
 }
 
-#' Drop lineages attached above or outside the family
+#' OTT IDs of a taxon and all its subtaxa in the Open Tree of Life taxonomy
 #'
-#' The synthetic tree places some taxa far from their family, and Wikidata
-#' carries OTT IDs of homonyms in other kingdoms. An internal node labeled
-#' with an OTT taxon that is not in `family_ott_ids` is a taxon above or outside
-#' the family. Of the lineages below such a node, those holding no node of the
-#' family are dropped. Nothing is dropped below a node none of whose lineages
-#' holds one.
+#' @param ott_id OTT ID of the taxon.
+#' @return Character vector of OTT IDs.
+#' @noRd
+fetch_otl_taxonomy_ids <- function(ott_id, timeout = 60L) {
+  h <- curl::new_handle(timeout = as.integer(timeout), followlocation = 1L)
+  curl::handle_setheaders(h, "Content-Type" = "application/json")
+  curl::handle_setopt(
+    h,
+    postfields = jsonlite::toJSON(
+      list(ott_id = as.integer(ott_id), label_format = "id"),
+      auto_unbox = TRUE
+    )
+  )
+  resp <- curl::curl_fetch_memory(
+    "https://api.opentreeoflife.org/v3/taxonomy/subtree",
+    handle = h
+  )
+  newick <- jsonlite::fromJSON(rawToChar(resp$content))$newick
+  if (resp$status_code >= 400L || is.null(newick)) {
+    stop(
+      "Open Tree of Life returned no taxonomy for OTT ID ",
+      ott_id,
+      " (HTTP ",
+      resp$status_code,
+      ")",
+      call. = FALSE
+    )
+  }
+  unique(regmatches(newick, gregexpr("(?<=ott)[0-9]+", newick, perl = TRUE))[[
+    1L
+  ]])
+}
+
+#' Drop tips that are not placed within the family
 #'
-#' @param tree `phylo` with Open Tree node labels (`<name>_ott<ID>`,
+#' Two kinds of tips of an induced subtree do not belong to the family clade.
+#' A tip whose OTT taxon is not in the family's Open Tree taxonomy is another
+#' taxon, typically a homonym reached through a wrong OTT ID in Wikidata. A tip
+#' that the synthetic tree attaches above the family hangs off an internal node
+#' labeled with a taxon that is not in the family's taxonomy: of the lineages
+#' below such a node, those holding no labeled node of the family are dropped,
+#' and nothing is dropped below a node none of whose lineages holds one.
+#'
+#' @param tree `phylo` with Open Tree labels (`<name>_ott<ID>`,
 #' `mrcaott<ID>ott<ID>`).
-#' @param family_ott_ids Character. OTT IDs of the family and its subtaxa.
+#' @param family_ott_ids Character. OTT IDs of the family and its subtaxa in
+#' the Open Tree taxonomy; nothing is dropped when empty.
 #'
 #' @return `tree` without the dropped tips.
 #' @noRd
 drop_tips_outside_family <- function(tree, family_ott_ids) {
+  if (length(family_ott_ids) == 0L) {
+    return(tree)
+  }
   n_tips <- ape::Ntip(tree)
-  labels <- gsub("^'+|'+$", "", as.character(tree$node.label))
-  is_taxon <- grepl("[_ ]ott[0-9]+$", labels)
-  in_family <- is_taxon & sub(".*[_ ]ott", "", labels) %in% family_ott_ids
+  other_taxon <- which(!extract_tip_ott(tree$tip.label) %in% family_ott_ids)
+  node_ott <- extract_tip_ott(tree$node.label %||% rep("", tree$Nnode))
+  is_taxon <- !is.na(node_ott)
+  in_family <- is_taxon & node_ott %in% family_ott_ids
   holds_family <- c(rep(FALSE, n_tips), in_family)
   edges <- ape::reorder.phylo(tree, "postorder")$edge
   for (i in seq_len(nrow(edges))) {
@@ -363,32 +410,31 @@ drop_tips_outside_family <- function(tree, family_ott_ids) {
       holds_family[edges[i, 1L]] <- TRUE
     }
   }
-  outside <- n_tips + which(is_taxon & !in_family)
+  above <- n_tips + which(is_taxon & !in_family)
   cut <- edges[, 1L] %in%
-    outside &
+    above &
     holds_family[edges[, 1L]] &
     !holds_family[edges[, 2L]]
-  if (!any(cut)) {
-    return(tree)
-  }
   tips_below <- c(as.list(seq_len(n_tips)), unclass(ape::prop.part(tree)))
-  drop_tree_tips(tree, unlist(tips_below[edges[cut, 2L]]))
+  drop_tree_tips(tree, c(other_taxon, unlist(tips_below[edges[cut, 2L]])))
 }
 
 #' Build full and phytochemical trees from Open Tree of Life OTT IDs
 #'
 #' Resolves paraphyletic/broken genus nodes via exemplar species OTT IDs when
 #' available and matches returned Newick tips by their exact `_ott<ID>` suffix.
-#' Lineages attached above or outside the family are dropped
-#' (`drop_tips_outside_family()`). On query failure, returns a star-tree
-#' fallback flagged with `attr(, "otl_failed") = TRUE`.
+#' With `family_ott_id`, taxa outside the family's Open Tree taxonomy are
+#' replaced by their exemplar species when it lies within it, and tips not
+#' placed within the family are dropped (`drop_tips_outside_family()`). On
+#' query failure, returns a star-tree fallback flagged with
+#' `attr(, "otl_failed") = TRUE`.
 #'
 #' @noRd
 get_trees <- function(
   ott_ids,
   df_counted,
   taxon_name,
-  family_ott_ids = character()
+  family_ott_id = NA_character_
 ) {
   if (!(is.numeric(ott_ids) || is.character(ott_ids))) {
     stop("ott_ids must be numeric or character (integer vector of OTT IDs)")
@@ -429,6 +475,26 @@ get_trees <- function(
     ))
   }
 
+  family_ott_ids <- if (is.na(family_ott_id)) {
+    character()
+  } else {
+    tryCatch(
+      fetch_otl_taxonomy_ids(family_ott_id),
+      error = function(e) {
+        warning(
+          sprintf(
+            "Failed to fetch the Open Tree of Life taxonomy of '%s' (%s); tips outside the family are kept.",
+            taxon_name,
+            conditionMessage(e)
+          ),
+          call. = FALSE
+        )
+        otl_state$failed <- TRUE
+        character()
+      }
+    )
+  }
+
   df_lookup <- build_taxon_lookup(df_counted)
   tree_query_ids <- unique(ott_ids_normalized)
   phyto_mask <- (is.finite(df_counted$compounds_count) &
@@ -451,9 +517,9 @@ get_trees <- function(
       df_lookup = df_lookup,
       df_counted = df_counted,
       taxon_name = taxon_name,
-      otl_state = otl_state
-    ) |>
-      drop_tips_outside_family(normalize_ott_ids(family_ott_ids))
+      otl_state = otl_state,
+      family_ott_ids = family_ott_ids
+    )
   }
   tree_taxa_full <- resolve_family_subtree(tree_query_ids)
 

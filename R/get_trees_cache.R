@@ -1,11 +1,11 @@
 #' Build deterministic cache key from OTT IDs, counts, taxon name, and family
-#' OTT IDs
+#' OTT ID
 #' @noRd
 get_trees_cache_key <- function(
   ott_ids,
   df_counted,
   taxon_name,
-  family_ott_ids = character()
+  family_ott_id = NA_character_
 ) {
   cache_version <- "tree-v3"
   ott_ids <- normalize_ott_ids(ott_ids)
@@ -64,7 +64,7 @@ get_trees_cache_key <- function(
     if ("exemplar_ott_id" %in% names(df_frame)) {
       paste(df_frame$exemplar_ott_id, collapse = ",")
     },
-    paste(sort(unique(normalize_ott_ids(family_ott_ids))), collapse = ",")
+    normalize_ott_ids(family_ott_id)
   )
   paste(key_parts, collapse = "::")
 }
@@ -78,14 +78,14 @@ get_trees_cached <- function(
   df_counted,
   taxon_name,
   cache_dir,
-  family_ott_ids = character()
+  family_ott_id = NA_character_
 ) {
   dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
   cache_key <- get_trees_cache_key(
     ott_ids,
     df_counted,
     taxon_name,
-    family_ott_ids
+    family_ott_id
   )
   cache_hash <- unname(tools::md5sum(bytes = charToRaw(cache_key)))
   cache_object_name <- paste0("trees_", cache_hash)
@@ -110,7 +110,7 @@ get_trees_cached <- function(
     ott_ids = ott_ids,
     df_counted = df_counted,
     taxon_name = taxon_name,
-    family_ott_ids = family_ott_ids
+    family_ott_id = family_ott_id
   )
   if (isTRUE(attr(result, "otl_failed"))) {
     logger::log_warn(

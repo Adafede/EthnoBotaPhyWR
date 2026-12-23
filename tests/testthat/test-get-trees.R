@@ -719,25 +719,46 @@ test_that("get_trees collapses unary rotl fallbacks, anchors OTT regex, coalesce
   expect_identical(res_sc$tree_taxa_phyto, res_sc$tree_taxa_full)
 })
 
-test_that("get_trees drops lineages attached above or outside the family", {
+test_that("get_trees keeps only taxa of the family's Open Tree taxonomy", {
   get_tr <- pkg_internal("get_trees")
   df <- data.frame(
-    taxon_name = c("GenA", "GenB", "GenC", "GenD", "GenE", "GenF"),
-    taxon_id_ott = c("1", "2", "3", "4", "5", "6"),
+    taxon_name = paste0("Gen", LETTERS[1:8]),
+    taxon_id_ott = as.character(1:8),
+    exemplar_ott_id = c(rep(NA, 6L), "31", NA),
     compounds_count = 1L,
     ethnobotanical_count = 0L,
     stringsAsFactors = FALSE
   )
-  # Shape of the Open Tree answer for a family that is broken in the synthetic
-  # tree: GenE hangs off a taxon above the family, GenF is a homonym in another
-  # kingdom. GenD is unplaced within the family and stays.
-  newick <- paste0(
-    "(((((GenA_ott1,GenB_ott2)Subtribus_ott50,GenC_ott3)mrcaott1ott3,GenD_ott4)",
-    "mrcaott1ott4,GenE_ott5)'Aboveia (clade in kingdom X) ott90',",
-    "(GenF_ott6)Fungi_ott70)Eukaryota_ott99;"
-  )
+  # Shape of the Open Tree answers for a family that is broken in the synthetic
+  # tree. GenE hangs off a taxon above the family. The OTT IDs of GenF and GenG
+  # are homonyms outside the family taxonomy; GenG has a species within it.
+  # GenH carries a disambiguated label. GenD is unplaced within the family.
+  crown <- function(genc) {
+    paste0(
+      "(((GenA_ott1,GenB_ott2)Subtribus_ott50,",
+      genc,
+      ")mrcaott1ott3,GenD_ott4,'GenH (genus in kingdom X) ott8')mrcaott1ott4"
+    )
+  }
+  outside <- ",GenE_ott5)'Aboveia (clade in kingdom X) ott90',(GenF_ott6)Fungi_ott70)Eukaryota_ott99;"
+  state <- new.env(parent = emptyenv())
+  state$induced <- 0L
   testthat::local_mocked_bindings(
     curl_fetch_memory = function(url, handle = NULL) {
+      newick <- if (grepl("taxonomy/subtree", url, fixed = TRUE)) {
+        "((ott1,ott2)ott50,ott3,ott4,ott5,ott8,ott31)ott60;"
+      } else {
+        state$induced <- state$induced + 1L
+        if (state$induced == 1L) {
+          paste0("(((GenG_ott7,", crown("GenC_ott3"), ")mrcaott7ott1", outside)
+        } else {
+          paste0(
+            "((",
+            crown("(GenC_ott3,GenG_one_ott31)mrcaott3ott31"),
+            outside
+          )
+        }
+      }
       list(
         status_code = 200L,
         content = charToRaw(jsonlite::toJSON(
@@ -748,10 +769,16 @@ test_that("get_trees drops lineages attached above or outside the family", {
     },
     .package = "curl"
   )
-  res <- get_tr(df$taxon_id_ott, df, "Fam", family_ott_ids = c("50", "1"))
+  res <- get_tr(df$taxon_id_ott, df, "Fam", family_ott_id = "60")
+  tree <- res$tree_taxa_full
   expect_setequal(
-    res$tree_taxa_full$tip.label,
-    c("GenA", "GenB", "GenC", "GenD")
+    tree$tip.label,
+    paste0("Gen", c("A", "B", "C", "D", "G", "H"))
+  )
+  expect_identical(tree$tip_id_ott[tree$tip.label == "GenH"], "8")
+  expect_identical(
+    ape::getMRCA(tree, c("GenC", "GenG")),
+    tree$edge[tree$edge[, 2L] == which(tree$tip.label == "GenG"), 1L]
   )
   expect_identical(res$taxa_not_in_tree$taxon_name, c("GenE", "GenF"))
 })

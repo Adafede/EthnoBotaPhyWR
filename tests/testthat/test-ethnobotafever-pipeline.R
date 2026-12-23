@@ -246,9 +246,10 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     data.table::fread(tie_out)$taxon_name,
     c("GenA alpha", "GenA middle", "GenA zeta")
   )
-  # GenBeta had only blank/unclassified compound ("") -> diversity must be 0
-  expect_equal(cnt_df$shannon_diversity[cnt_df$taxon_name == "GenBeta"], 0)
-  expect_equal(cnt_df$hill_q1[cnt_df$taxon_name == "GenBeta"], 0)
+  # GenBeta had only a blank/unclassified compound (""): no class distribution,
+  # so diversity is undefined rather than the one-superclass value H = 0
+  expect_true(is.na(cnt_df$shannon_diversity[cnt_df$taxon_name == "GenBeta"]))
+  expect_true(is.na(cnt_df$hill_q1[cnt_df$taxon_name == "GenBeta"]))
   # GenGamma had 1:1 Monoterpenoids + Sesquiterpenoids -> log(2), Hill q1 = 2
   expect_equal(
     cnt_df$shannon_diversity[cnt_df$taxon_name == "GenGamma"],

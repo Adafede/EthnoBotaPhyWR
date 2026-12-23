@@ -92,7 +92,8 @@ stereoisomers reported in different species count once.
 substituting exemplar species OTT IDs (\code{exemplar_ott_id}) for paraphyletic
 genera and matching tips by \verb{_ott<ID>} suffix.
 \item Computes genus-level NPClassifier superclass Shannon entropy
-(\code{shannon_diversity}) and Hill numbers (\code{hill_q1}), Empirical Bayes
+(\code{shannon_diversity}) and Hill numbers (\code{hill_q1}), both \code{NA} for genera
+without a classified compound, Empirical Bayes
 Beta-Binomial shrunken ethnobotanical rates (\code{ethnobotanical_rate_eb}),
 and log-log OLS compound residuals adjusted for species richness
 (\code{compounds_residual}).

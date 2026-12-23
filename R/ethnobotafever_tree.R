@@ -313,9 +313,7 @@ compute_pipeline_tables <- function(
         eb_beta_binomial_rate(ethnobotanical_count, species_count),
         5L
       ),
-      compounds_residual = compounds_residual(compounds_count, species_count),
-      shannon_diversity = tidytable::replace_na(shannon_diversity, 0),
-      hill_q1 = tidytable::replace_na(hill_q1, 0)
+      compounds_residual = compounds_residual(compounds_count, species_count)
     )
 
   list(
@@ -493,7 +491,8 @@ export_pipeline_outputs <- function(
 #'   substituting exemplar species OTT IDs (`exemplar_ott_id`) for paraphyletic
 #'   genera and matching tips by `_ott<ID>` suffix.
 #' - Computes genus-level NPClassifier superclass Shannon entropy
-#'   (`shannon_diversity`) and Hill numbers (`hill_q1`), Empirical Bayes
+#'   (`shannon_diversity`) and Hill numbers (`hill_q1`), both `NA` for genera
+#'   without a classified compound, Empirical Bayes
 #'   Beta-Binomial shrunken ethnobotanical rates (`ethnobotanical_rate_eb`),
 #'   and log-log OLS compound residuals adjusted for species richness
 #'   (`compounds_residual`).

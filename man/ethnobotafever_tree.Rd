@@ -86,8 +86,8 @@ summary statistics and outputs for downstream analysis and visualization.
 Executes the full analysis pipeline:
 \itemize{
 \item Counts compounds (\code{compounds_count}) as distinct InChIKey connectivity
-layers, for genera over the genus and its species and varieties, so
-stereoisomers reported in different species count once.
+layers, for genera over the genus and its species, varieties, subspecies
+and forms, so stereoisomers reported in different species count once.
 \item Resolves Open Tree of Life synthetic subtrees in a single batch query,
 substituting exemplar species OTT IDs (\code{exemplar_ott_id}) for paraphyletic
 genera and matching tips by \verb{_ott<ID>} suffix.

@@ -95,6 +95,35 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     )
   )
 
+  # A compound reported for a subspecies and one for a form count for the genus
+  mock_subtaxa <- rbind(
+    mock_subtaxa,
+    data.frame(
+      taxon = c("Q23", "Q24"),
+      taxon_name = c("GenBeta one subsp. minor", "GenBeta two f. alba"),
+      taxon_rank = c("Q68947", "Q279749"),
+      stringsAsFactors = FALSE
+    )
+  )
+  mock_otts <- rbind(
+    mock_otts,
+    data.frame(
+      taxon = c("Q23", "Q24"),
+      taxon_id_ott = c("23", "24"),
+      stringsAsFactors = FALSE
+    )
+  )
+  mock_compounds <- rbind(
+    mock_compounds,
+    data.frame(
+      compound = c("QC7", "QC8"),
+      compound_smiles_canonical = "CCN",
+      compound_inchikey = c("IKSEV-0000-01", "IKEIG-0000-01"),
+      taxon = c("Q23", "Q24"),
+      stringsAsFactors = FALSE
+    )
+  )
+
   # The Q99 record carries GenBeta two's OTT ID under a different QID; use
   # records join on OTT ID at genus and species level alike
   mock_uses <- data.frame(
@@ -194,6 +223,10 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   expect_identical(
     cnt_df$compounds_count[cnt_df$taxon_name == "GenAlpha"],
     2L
+  )
+  expect_identical(
+    cnt_df$compounds_count[cnt_df$taxon_name == "GenBeta"],
+    3L
   )
   # Genus multibar sums must match connectivity-deduplicated compounds_count
   gen_mb <- readLines(

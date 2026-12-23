@@ -163,30 +163,11 @@ scale_fruit_values_by_taxon <- function(df_cls, df_cnt) {
 
 #' @noRd
 rescale_fruit_for_tree <- function(df_cls, tip_labels) {
-  if (nrow(df_cls) == 0L || length(tip_labels) == 0L) {
-    return(list(
-      df_cls = df_cls[0L, , drop = FALSE],
-      max_display_compounds = 0,
-      tip_bar_frac = stats::setNames(numeric(0L), character(0L))
-    ))
-  }
   sub <- df_cls[df_cls$label %in% tip_labels, , drop = FALSE]
   if (nrow(sub) == 0L) {
     return(list(
       df_cls = sub,
       max_display_compounds = 0,
-      tip_bar_frac = stats::setNames(numeric(0L), character(0L))
-    ))
-  }
-  if (!"values" %in% names(sub)) {
-    dc_max <- if ("display_count" %in% names(sub)) {
-      max(as.numeric(sub$display_count), 0, na.rm = TRUE)
-    } else {
-      0
-    }
-    return(list(
-      df_cls = sub,
-      max_display_compounds = if (is.finite(dc_max)) dc_max else 0,
       tip_bar_frac = stats::setNames(numeric(0L), character(0L))
     ))
   }
@@ -197,11 +178,7 @@ rescale_fruit_for_tree <- function(df_cls, tip_labels) {
     warn_context = "rescale_fruit_for_tree(values)"
   )
   totals <- stats::ave(vals, sub$label, FUN = sum)
-  dc <- if ("display_count" %in% names(sub)) {
-    as.numeric(sub$display_count)
-  } else {
-    totals
-  }
+  dc <- as.numeric(sub$display_count)
   dc_pos <- ifelse(is.finite(dc) & dc > 0, dc, 0)
   max_dc <- max(dc_pos, na.rm = TRUE)
   sub <- compute_fruit_bar_scaling(sub, vals, totals, dc_pos)

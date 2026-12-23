@@ -598,6 +598,8 @@ test_that("additional plot_trees data, theme, export, and circular label-size br
       taxon_name = "G001",
       label = "G001",
       ids = "Terpenoids-Mono",
+      values = 1,
+      display_count = 1,
       values_plot = 0.5,
       color = "#112233",
       bar_tooltip = "tip",

@@ -5,7 +5,7 @@
 \alias{orchids_compound_classes}
 \title{Orchids Compound Classifications}
 \format{
-A data.frame with 1574 rows and 5 columns:
+A data.frame with 1454 rows and 5 columns, one row per SMILES:
 \describe{
 \item{query}{Canonical SMILES string}
 \item{pathway}{NPClassifier pathway classification}
@@ -26,9 +26,11 @@ Maps each unique SMILES to its pathway, superclass, class, and glycoside
 status.
 }
 \details{
-This dataset is a deduplicated lookup table for compound classifications.
-Use it to quickly retrieve NPClassifier results for a given SMILES string
-without querying the live API.
+This dataset is a lookup table for compound classifications. Use it to
+quickly retrieve NPClassifier results for a given SMILES string without
+querying the live API. The pathway, superclass and class of a row form one
+lineage of the NPClassifier ontology; when the classifier returns several
+classes for a structure, the first is kept.
 }
 \section{EDAM}{
 

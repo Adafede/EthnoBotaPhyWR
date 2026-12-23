@@ -1,7 +1,37 @@
+#' One NPClassifier lineage from the unordered result lists of a response
+#'
+#' The API returns classes, superclasses and pathways as three unordered sets.
+#' Takes the first class, then the superclass and pathway that are its parents
+#' in the NPClassifier ontology, preferring parents the response also lists.
+#' Without a class the first superclass is used, without a superclass the first
+#' pathway. Names absent from the bundled ontology fall back to the first
+#' element of each list.
+#'
+#' @param pathways,superclasses,classes Character vectors from one response.
+#' @return Character vector `c(pathway, superclass, class)`, `NA` where empty.
+#' @noRd
+npclassifier_lineage <- function(pathways, superclasses, classes) {
+  pick <- function(listed, parents) {
+    c(listed[listed %in% parents], parents, listed, NA_character_)[[1L]]
+  }
+  class <- c(classes, NA_character_)[[1L]]
+  superclass <- pick(superclasses, npclassifier_index$class_superclass[[class]])
+  pathway_parents <- npclassifier_index$superclass_pathway[[superclass]]
+  if (!is.null(npclassifier_index$class_pathway[[class]])) {
+    pathway_parents <- intersect(
+      npclassifier_index$class_pathway[[class]],
+      pathway_parents
+    )
+  }
+  c(pick(pathways, pathway_parents), superclass, class)
+}
+
 #' Classify SMILES strings via the NPClassifier API using a pooled curl handle
 #'
 #' Queries unique non-blank SMILES once and preserves input order and length.
-#' Failed entries return `NA` columns with a single summary warning.
+#' Each SMILES gets one pathway, superclass and class that form a lineage of
+#' the NPClassifier ontology (`npclassifier_lineage()`). Failed entries return
+#' `NA` columns with a single summary warning.
 #' @noRd
 get_npclassifier_taxonomy <- function(smiles, timeout = 30) {
   if (!is.character(smiles) && !is.list(smiles)) {
@@ -13,10 +43,6 @@ get_npclassifier_taxonomy <- function(smiles, timeout = 30) {
     followlocation = 1L
   )
   base_url <- "https://npclassifier.gnps2.org/classify?smiles="
-
-  extract_first <- function(x) {
-    if (length(x) > 0L) x[[1L]] else NA
-  }
 
   na_row <- function(q) {
     data.frame(
@@ -52,14 +78,19 @@ get_npclassifier_taxonomy <- function(smiles, timeout = 30) {
           stop("HTTP error ", resp$status_code)
         }
         result <- jsonlite::fromJSON(rawToChar(resp$content))
+        lineage <- npclassifier_lineage(
+          pathways = as.character(unlist(result$pathway_results)),
+          superclasses = as.character(unlist(result$superclass_results)),
+          classes = as.character(unlist(result$class_results))
+        )
         list(
           ok = TRUE,
           row = data.frame(
             query = s,
-            pathway = as.character(extract_first(result$pathway_results)),
-            superclass = as.character(extract_first(result$superclass_results)),
-            class = as.character(extract_first(result$class_results)),
-            glycoside = as.logical(extract_first(result$isglycoside)),
+            pathway = lineage[[1L]],
+            superclass = lineage[[2L]],
+            class = lineage[[3L]],
+            glycoside = as.logical(c(unlist(result$isglycoside), NA)[[1L]]),
             stringsAsFactors = FALSE
           )
         )

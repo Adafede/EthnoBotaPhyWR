@@ -7,11 +7,10 @@ get_trees_cache_key <- function(
   taxon_name,
   family_ott_id = NA_character_
 ) {
-  cache_version <- "tree-v3"
   ott_ids <- normalize_ott_ids(ott_ids)
-  ott_ids <- unique(ott_ids[!is.na(ott_ids)])
-  ott_ids <- sort(ott_ids)
+  ott_ids <- sort(unique(ott_ids[!is.na(ott_ids)]))
 
+  id_cols <- intersect(c("taxon_id_ott", "exemplar_ott_id"), names(df_counted))
   cols <- intersect(
     c(
       "taxon_id_ott",
@@ -22,39 +21,18 @@ get_trees_cache_key <- function(
     ),
     names(df_counted)
   )
-  df_frame <- as.data.frame(df_counted, stringsAsFactors = FALSE)[,
-    cols,
+  df_frame <- as.data.frame(df_counted)[, cols, drop = FALSE]
+  df_frame[id_cols] <- lapply(df_frame[id_cols], normalize_ott_ids)
+  df_frame[] <- lapply(df_frame, as.character)
+  df_frame <- unique(df_frame[
+    rowSums(!is.na(df_frame[id_cols])) > 0L,
+    ,
     drop = FALSE
-  ]
-  if ("taxon_id_ott" %in% names(df_frame)) {
-    df_frame$taxon_id_ott <- normalize_ott_ids(df_frame$taxon_id_ott)
-  }
-  if ("exemplar_ott_id" %in% names(df_frame)) {
-    df_frame$exemplar_ott_id <- normalize_ott_ids(df_frame$exemplar_ott_id)
-  }
-  if ("taxon_name" %in% names(df_frame)) {
-    df_frame$taxon_name <- as.character(df_frame$taxon_name)
-  }
-  if ("compounds_count" %in% names(df_frame)) {
-    df_frame$compounds_count <- as.character(df_frame$compounds_count)
-  }
-  if ("ethnobotanical_count" %in% names(df_frame)) {
-    df_frame$ethnobotanical_count <- as.character(df_frame$ethnobotanical_count)
-  }
-
-  keep_rows <- !is.na(df_frame$taxon_id_ott)
-  if ("exemplar_ott_id" %in% names(df_frame)) {
-    keep_rows <- keep_rows | !is.na(df_frame$exemplar_ott_id)
-  }
-  df_frame <- df_frame[keep_rows, , drop = FALSE]
-  if (nrow(df_frame) > 0L) {
-    df_frame <- unique(df_frame)
-    ord <- do.call(order, unname(df_frame))
-    df_frame <- df_frame[ord, , drop = FALSE]
-  }
+  ])
+  df_frame <- df_frame[do.call(order, unname(df_frame)), , drop = FALSE]
 
   key_parts <- c(
-    cache_version,
+    "tree-v3",
     as.character(taxon_name),
     paste(ott_ids, collapse = ","),
     paste(df_frame$taxon_id_ott, collapse = ","),
@@ -97,13 +75,7 @@ get_trees_cached <- function(
   if (file.exists(cache_file)) {
     cache_env <- new.env(parent = emptyenv())
     load(cache_file, envir = cache_env)
-    if (exists(cache_object_name, envir = cache_env, inherits = FALSE)) {
-      return(get(cache_object_name, envir = cache_env, inherits = FALSE))
-    }
-    if (exists("result", envir = cache_env, inherits = FALSE)) {
-      return(get("result", envir = cache_env, inherits = FALSE))
-    }
-    stop("Cached tree file does not contain an expected object name")
+    return(get(cache_object_name, envir = cache_env, inherits = FALSE))
   }
 
   result <- get_trees(

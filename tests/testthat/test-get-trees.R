@@ -407,11 +407,11 @@ test_that("fetch_otl_induced_subtree prunes unknown OTT IDs and query_otl_induce
   ))
 })
 
-test_that("get_trees_cached handles legacy 'result' object and rejects corrupt cache files", {
+test_that("get_trees_cached rejects a cache file without its tree object", {
   cached_fn <- pkg_internal("get_trees_cached")
   key_fn <- pkg_internal("get_trees_cache_key")
 
-  cache_dir <- tempfile("tree_cache_legacy_")
+  cache_dir <- tempfile("tree_cache_corrupt_")
   dir.create(cache_dir, recursive = TRUE)
   on.exit(unlink(cache_dir, recursive = TRUE), add = TRUE)
 
@@ -422,25 +422,12 @@ test_that("get_trees_cached handles legacy 'result' object and rejects corrupt c
     ethnobotanical_count = c(0L, 1L),
     stringsAsFactors = FALSE
   )
-  cache_key <- key_fn(c("10", "20"), df, "LegacyFam")
-  cache_hash <- unname(tools::md5sum(bytes = charToRaw(cache_key)))
-  cache_file <- file.path(cache_dir, paste0("trees_", cache_hash, ".rda"))
-
-  result <- list(
-    taxa_not_in_tree = df[0, , drop = FALSE],
-    tree_taxa_full = ape::read.tree(text = "(GenusA:1,GenusB:1);"),
-    tree_taxa_phyto = ape::read.tree(text = "(GenusA:1,GenusB:1);")
-  )
-  save(result, file = cache_file)
-  loaded <- cached_fn(c("10", "20"), df, "LegacyFam", cache_dir)
-  expect_identical(loaded$tree_taxa_full$tip.label, c("GenusA", "GenusB"))
-
+  cache_hash <- unname(tools::md5sum(
+    bytes = charToRaw(key_fn(c("10", "20"), df, "Fam"))
+  ))
   bogus <- 123L
-  save(bogus, file = cache_file)
-  expect_error(
-    cached_fn(c("10", "20"), df, "LegacyFam", cache_dir),
-    "expected object name"
-  )
+  save(bogus, file = file.path(cache_dir, paste0("trees_", cache_hash, ".rda")))
+  expect_error(cached_fn(c("10", "20"), df, "Fam", cache_dir), "not found")
 })
 
 test_that("query_otl_induced and resolve_otl_subtree cover invalid Newick, non-phylo rotl, empty subsets, and failed swap", {

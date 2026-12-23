@@ -26,26 +26,31 @@ lazy-loaded *Orchidaceae* datasets:
      deduplicating unique non-blank SMILES before HTTP requests and preserving
      input order and length. Returns a list of 5-column `data.frame` rows
      (`query`, `pathway`, `superclass`, `class`, `glycoside`). The API result
-     lists are unordered sets: `npclassifier_lineage()` keeps the first class
-     and its ontology parents from `npclassifier_index` (`R/sysdata.rda`, built
-     by `data-raw/npclassifier_index.R`). Never take the first element of each
-     list independently.
+     lists are unordered multi-label sets without scores:
+     `npclassifier_lineage()` rebuilds lineages from `npclassifier_index`
+     (`R/sysdata.rda`, built by `data-raw/npclassifier_index.R`) and reports
+     each level only where all returned candidates agree (`NA` below). Never
+     take the first element of each list, and never pick one of several classes.
+     A deepest-level name missing from the ontology is an error for that SMILES.
 3. **Tree Building & Caching** (`get_trees.R`, `get_trees_cache.R`):
    - `get_trees()` queries Open Tree of Life `induced_subtree` in batch
      (short-circuiting the phyto query when IDs match the full query), collapses
      unary nodes with `ape::collapse.singles()`, substitutes `exemplar_ott_id`
      for paraphyletic genera (lowest-OTT-ID species per genus), and matches tips
-     by anchored `(?:^|_)ott([0-9]+)$` suffix. Taxa absent from the induced
-     subtree are returned in `taxa_not_in_tree`, not grafted. A failed OTL query
-     emits a structured warning and yields a star tree flagged
-     `attr(, "otl_failed")`, which `get_trees_cached()` does not write to disk.
-     `drop_tips_outside_family()` drops lineages hanging off a node labeled
-     with an OTT taxon absent from `family_ott_ids` (the family's Wikidata
-     subtaxa above species rank) when they hold no node of the family; such tips
-     go to `taxa_not_in_tree`.
+     by anchored `(?:^|[_ ])ott([0-9]+)$` suffix (disambiguated labels carry a
+     space before `ott`). Taxa absent from the induced subtree are returned in
+     `taxa_not_in_tree`, not grafted. A failed OTL query emits a structured
+     warning and yields a star tree flagged `attr(, "otl_failed")`, which
+     `get_trees_cached()` does not write to disk. With `family_ott_id`,
+     `fetch_otl_taxonomy_ids()` fetches the family's OTT taxonomy
+     (`taxonomy/subtree`): a taxon whose OTT ID is outside it (a homonym) is
+     swapped for its exemplar species, and `drop_tips_outside_family()` drops
+     tips still outside it and lineages hanging off a labeled node above the
+     family that hold no labeled node of the family; such taxa go to
+     `taxa_not_in_tree`.
    - `get_trees_cache_key()` computes `"tree-v3"` MD5 over sorted OTT IDs plus
      `df_counted` (`taxon_id_ott`, `taxon_name`, `compounds_count`,
-     `ethnobotanical_count`, `exemplar_ott_id`) and `family_ott_ids`,
+     `ethnobotanical_count`, `exemplar_ott_id`) and `family_ott_id`,
      reading/writing `data/trees_<hash>.rda` atomically via temp file +
      `file.rename()`.
    - Changing `df_counted` counts (genus or species) changes the MD5 hash:

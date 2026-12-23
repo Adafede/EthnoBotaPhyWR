@@ -90,7 +90,9 @@ layers, for genera over the genus and its species, varieties, subspecies
 and forms, so stereoisomers reported in different species count once.
 \item Resolves Open Tree of Life synthetic subtrees in a single batch query,
 substituting exemplar species OTT IDs (\code{exemplar_ott_id}) for paraphyletic
-genera and matching tips by \verb{_ott<ID>} suffix.
+genera and matching tips by \verb{_ott<ID>} suffix. Taxa that the synthetic
+tree attaches above or outside the family, including homonyms from other
+kingdoms, are left out of the trees.
 \item Computes genus-level NPClassifier superclass Shannon entropy
 (\code{shannon_diversity}) and Hill numbers (\code{hill_q1}), both \code{NA} for genera
 without a classified compound, Empirical Bayes

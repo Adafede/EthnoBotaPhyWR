@@ -325,10 +325,11 @@ eval_pic_mse_matrix <- function(pic_spec, x_mat) {
   )
 }
 
-#' Analytical Blomberg's K and permutation test on log1p tip values
+#' Analytical Blomberg's K and permutation test on tip values
 #'
 #' @param tree `phylo` object.
-#' @param tip_val_vec Numeric vector of tip values.
+#' @param tip_val_vec Numeric vector of tip values on the scale analyzed; tips
+#' with a non-finite value are left out.
 #' @param n_perm Integer number of tip-shuffle permutations.
 #' @param seed Integer RNG seed (caller `.Random.seed` is restored on exit).
 #' @return List with `K`, `p_val`, and `n_contrasts`.
@@ -339,7 +340,7 @@ compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
   if (
     n_tips < 4L ||
       length(fin_idx) < 4L ||
-      stats::sd(log1p(pmax(0, tip_val_vec[fin_idx]))) == 0
+      stats::sd(tip_val_vec[fin_idx]) == 0
   ) {
     return(list(K = NA_real_, p_val = NA_real_, n_contrasts = 0L))
   }
@@ -380,7 +381,7 @@ compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
   tr_sig <- ape::collapse.singles(tr_sig)
   tr_bin <- ape::multi2di(tr_sig, random = FALSE)
   tip_idx_orig <- as.integer(tr_bin$tip.label)
-  x_sig <- log1p(pmax(0, tip_val_vec[tip_idx_orig]))
+  x_sig <- tip_val_vec[tip_idx_orig]
   n_s <- length(x_sig)
   pic_spec <- prepare_binary_pic(tr_bin)
 

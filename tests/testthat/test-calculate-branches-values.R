@@ -296,7 +296,7 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
     tr_sig$edge.length <- pmax(1e-8, as.numeric(tr_sig$edge.length))
     tr_bin <- ape::multi2di(tr_sig, random = FALSE)
     x_sig <- stats::setNames(
-      log1p(pmax(0, vals[match(tr_bin$tip.label, tr_in$tip.label)])),
+      vals[match(tr_bin$tip.label, tr_in$tip.label)],
       tr_bin$tip.label
     )
     mse_obs <- mean(ape::pic(x_sig, tr_bin)^2)
@@ -685,4 +685,24 @@ test_that("comparative helpers guard unary nodes and non-finite tip weights", {
   asr_inf <- asr_fn(tr_star, c(9, 0, 0), c(Inf, -Inf, NaN))
   expect_true(all(is.finite(asr_inf)))
   expect_equal(asr_inf[4L], 3, tolerance = 1e-12)
+})
+
+test_that("phylogenetic signal of use is measured on the rate, not the count", {
+  calc <- pkg_internal("calculate_branches_values")
+  k_fn <- pkg_internal("compute_blombergs_k")
+  set.seed(3)
+  tr <- ape::rcoal(12)
+  df <- data.frame(
+    taxon_name = tr$tip.label,
+    species_count = c(0, 400, 300, 200, 100, 50, 40, 30, 20, 10, 5, 2),
+    ethnobotanical_count = c(0, 40, 3, 20, 1, 5, 0, 3, 0, 1, 0, 1),
+    stringsAsFactors = FALSE
+  )
+  res <- calc(tr, df, "ethnobotanical_count", "score", method = "phylo")
+  sig <- attr(res, "phylo_signal")
+  # The tip without known species has no rate and is left out
+  expect_identical(sig$n_contrasts, 10L)
+  rate <- res$eb_rate[match(tr$tip.label, res$label)]
+  rate[df$species_count[match(tr$tip.label, df$taxon_name)] == 0] <- NA
+  expect_equal(sig$K, k_fn(tr, stats::qlogis(rate))$K)
 })

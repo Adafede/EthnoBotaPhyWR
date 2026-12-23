@@ -6,7 +6,10 @@
 #' Internal edges display `(node + parent) / 2` while tips retain unsmoothed
 #' values. `hot_node_qval` applies Benjamini-Hochberg adjustment over nested
 #' clades as an exploratory PRDS approximation. Blomberg's `K` is attached as
-#' `attr(result, "phylo_signal")` when `compute_signal = TRUE`.
+#' `attr(result, "phylo_signal")` when `compute_signal = TRUE`. When `df` has
+#' `species_count`, `K` is that of the logit empirical Bayes rate over tips with
+#' known species, so that it does not measure the signal of taxon size;
+#' otherwise it is that of `log1p(value)`.
 #'
 #' @noRd
 calculate_branches_values <- function(
@@ -144,7 +147,12 @@ calculate_branches_values <- function(
   asr_vals <- felsenstein_asr(tree, tip_val_vec, tip_w_vec)
   eb_asr_vals <- felsenstein_asr(tree, tip_eb_vec, tip_w_vec)
   phylo_signal <- if (isTRUE(compute_signal)) {
-    compute_blombergs_k(tree, tip_val_vec)
+    signal_trait <- if ("species_count" %in% names(df)) {
+      ifelse(tip_sp_vec > 0, stats::qlogis(tip_eb_vec), NA_real_)
+    } else {
+      log1p(pmax(0, tip_val_vec))
+    }
+    compute_blombergs_k(tree, signal_trait)
   } else {
     NULL
   }

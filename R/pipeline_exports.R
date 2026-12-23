@@ -82,7 +82,8 @@ log_phylo_signal <- function(sig, label) {
     logger::log_info(
       sprintf(
         paste0(
-          "Phylogenetic signal across %s (Blomberg's K): ",
+          "Phylogenetic signal of the empirical Bayes ethnobotanical rate ",
+          "across %s (Blomberg's K): ",
           "K = %.3f (permutation p = %.3f across %d contrasts)"
         ),
         label,

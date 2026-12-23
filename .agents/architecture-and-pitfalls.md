@@ -41,8 +41,8 @@
 ## Pitfalls
 
 1. `tidytable::distinct()` is tidyselect: no function calls inside it.
-2. Keep `with_fruit_geom` in `R/plot_trees.R` and its comment: `ggtreeExtra`
-   resolves geoms by name in its own namespace.
+2. Keep `with_fruit_geom` in `R/plot_trees_theme.R` and its comment:
+   `ggtreeExtra` resolves geoms by name in its own namespace.
 3. Postorder edge matrices repeat parents. Take internal nodes with
    `unique(edges[, 1L], fromLast = TRUE)`.
 4. `compute_blombergs_k()` uses finite tips only and restores `.Random.seed`.

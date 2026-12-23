@@ -12,6 +12,12 @@
 
 ## Fixes and improvements
 
+- `shannon_diversity` and `hill_q1` are `NA` for genera without a classified
+  compound instead of 0, which is the Shannon entropy of a genus with a single
+  superclass. For *Orchidaceae*, 1,204 genera change.
+- `orchids_compounds` is rebuilt from the current classified table and holds one
+  row per taxon and connectivity layer (2,826 rows); 229 taxon-compound pairs
+  were repeated with a second NPClassifier class.
 - The log line "... of which N are not on Wikidata" after merging local compound
   or ethnobotanical tables counted taxa with at least one local record missing
   from Wikidata, not taxa absent from Wikidata. The pipeline now logs the number

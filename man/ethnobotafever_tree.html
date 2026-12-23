@@ -234,14 +234,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../man/trees_cbf1dc616d74ddce64fe477ad5643eb8.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_cbf1dc616d74ddce64fe477ad5643eb8</span></a>
+  <a href="../man/trees_bea1a08977d727d1179d37e3ed617dd4.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_bea1a08977d727d1179d37e3ed617dd4</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../man/trees_ea286a4c532492ec3f77674a13985b38.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_ea286a4c532492ec3f77674a13985b38</span></a>
+  <a href="../man/trees_294e418b45a7abf61a381a7468424af8.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_294e418b45a7abf61a381a7468424af8</span></a>
   </div>
 </li>
       </ul>
@@ -441,19 +441,25 @@ Character. Directory for log files.
 <p>Executes the full analysis pipeline:</p>
 <ul>
 <li>
-<p>Counts compounds (<code>compounds_count</code>) as distinct InChIKey connectivity layers, for genera over the genus and its species and varieties, so stereoisomers reported in different species count once.</p>
+<p>Counts compounds (<code>compounds_count</code>) as distinct InChIKey connectivity layers, for genera over the genus and its species, varieties, subspecies and forms, so stereoisomers reported in different species count once.</p>
 </li>
 <li>
-<p>Resolves Open Tree of Life synthetic subtrees in a single batch query, substituting exemplar species OTT IDs (<code>exemplar_ott_id</code>) for paraphyletic genera and matching tips by <code style="white-space: pre;">_ott&lt;ID&gt;</code> suffix.</p>
+<p>Resolves Open Tree of Life synthetic subtrees in a single batch query, substituting exemplar species OTT IDs (<code>exemplar_ott_id</code>) for paraphyletic genera and matching tips by <code style="white-space: pre;">ott&lt;ID&gt;</code> suffix. Trees hold only taxa placed within the family: a taxon whose OTT ID lies outside the family’s Open Tree taxonomy (a homonym) is represented by its exemplar species or left out, and taxa that the synthetic tree attaches above the family are left out.</p>
 </li>
 <li>
-<p>Computes genus-level NPClassifier superclass Shannon entropy (<code>shannon_diversity</code>) and Hill numbers (<code>hill_q1</code>), Empirical Bayes Beta-Binomial shrunken ethnobotanical rates (<code>ethnobotanical_rate_eb</code>), and log-log OLS compound residuals adjusted for species richness (<code>compounds_residual</code>).</p>
+<p>Classifies compounds with NPClassifier, which returns every class, superclass and pathway it retains for a structure, without scores. A compound gets the lineage of the NPClassifier ontology on which these results agree: its full lineage when one class is returned; the superclass and pathway, or the pathway only, that several returned classes share; and <code>NA</code> at the levels where they differ. Where a class belongs to two superclasses or pathways and both are returned, the first one the ontology lists is kept.</p>
+</li>
+<li>
+<p>Computes genus-level NPClassifier superclass Shannon entropy (<code>shannon_diversity</code>) and Hill numbers (<code>hill_q1</code>), both <code>NA</code> for genera without a classified compound, Empirical Bayes Beta-Binomial shrunken ethnobotanical rates (<code>ethnobotanical_rate_eb</code>), and log-log OLS compound residuals adjusted for species richness (<code>compounds_residual</code>).</p>
 </li>
 <li>
 <p>Tests family-wide chemotaxonomic scaffold enrichment against LOTUS (hypergeometric test with Benjamini-Hochberg FDR and Haldane-Anscombe <code>log2</code> odds ratio) and ethnobotanical-phytochemical association across genera (Fisher’s exact test).</p>
 </li>
 <li>
-<p>Computes Grafen branch lengths, Felsenstein pruning ML ancestral states, Blomberg’s <code>K</code> phylogenetic signal, and species-weighted hypergeometric clade enrichment (<code>is_hot_node</code>).</p>
+<p>Computes Grafen branch lengths, Felsenstein pruning ML ancestral states, and Blomberg’s <code>K</code> phylogenetic signal of the logit empirical Bayes ethnobotanical rate across genera with known species.</p>
+</li>
+<li>
+<p>Tests each clade of the full genus tree for enrichment in ethnobotanical species against all known species of the family (species-weighted hypergeometric test, <code>is_hot_node</code>). Clades of the other genus trees take the test of the full-tree clade they span. Species-level trees hold only species with a record and carry neither rates nor clade tests.</p>
 </li>
 </ul>
 </section>

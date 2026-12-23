@@ -235,14 +235,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../man/trees_cbf1dc616d74ddce64fe477ad5643eb8.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_cbf1dc616d74ddce64fe477ad5643eb8</span></a>
+  <a href="../man/trees_bea1a08977d727d1179d37e3ed617dd4.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_bea1a08977d727d1179d37e3ed617dd4</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../man/trees_ea286a4c532492ec3f77674a13985b38.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_ea286a4c532492ec3f77674a13985b38</span></a>
+  <a href="../man/trees_294e418b45a7abf61a381a7468424af8.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_294e418b45a7abf61a381a7468424af8</span></a>
   </div>
 </li>
       </ul>
@@ -289,7 +289,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="format" class="level3">
 <h3 class="anchored" data-anchor-id="format">Format</h3>
-<p>A data.frame with 1574 rows and 5 columns:</p>
+<p>A data.frame with 1454 rows and 5 columns, one row per SMILES:</p>
 <dl>
 <dt>
 query
@@ -301,19 +301,19 @@ Canonical SMILES string
 pathway
 </dt>
 <dd>
-NPClassifier pathway classification
+NPClassifier pathway, <code>NA</code> when undetermined
 </dd>
 <dt>
 superclass
 </dt>
 <dd>
-NPClassifier superclass classification
+NPClassifier superclass, <code>NA</code> when undetermined
 </dd>
 <dt>
 class
 </dt>
 <dd>
-NPClassifier class classification
+NPClassifier class, <code>NA</code> when undetermined
 </dd>
 <dt>
 glycoside
@@ -325,7 +325,8 @@ Logical: whether compound is a glycoside
 </section>
 <section id="details" class="level3">
 <h3 class="anchored" data-anchor-id="details">Details</h3>
-<p>This dataset is a deduplicated lookup table for compound classifications. Use it to quickly retrieve NPClassifier results for a given SMILES string without querying the live API.</p>
+<p>This dataset is a lookup table for compound classifications. Use it to quickly retrieve NPClassifier results for a given SMILES string without querying the live API.</p>
+<p>NPClassifier returns every class, superclass and pathway it retains for a structure, without scores. A row holds the lineage of the NPClassifier ontology on which these results agree. With one class returned, it is the full lineage of that class. With several classes returned, <code>class</code> is <code>NA</code> and <code>superclass</code> and <code>pathway</code> are those the classes share, <code>NA</code> where they differ. Where a class belongs to two superclasses or pathways and both are returned, the first one the ontology lists is kept.</p>
 </section>
 <section id="edam" class="level3">
 <h3 class="anchored" data-anchor-id="edam">EDAM</h3>
@@ -355,18 +356,18 @@ Logical: whether compound is a glycoside
 <div class="cell-output cell-output-stdout">
 <pre><code>                                                           query
 1           OC1CC2=CCC3C(CCC4(C)C(CCC34)C(C)CCC(C)C(C)C)C2(C)CC1
-2           OC1CC2=CCC3C(CCC4(C)C(CCC34)C(C)CCC(C)C(C)C)C2(C)CC1
-3                                         C(C(C(C(C(=O)O)O)O)O)O
-4                   O(C=1C=C2OCC=3C(OC)=C(OC)C=C4C3C2=C(C1)CC4)C
-5                              OCC=C(C)CCC=C(C)CCC=C(C)CCC=C(C)C
-6 O1C2CCC13C(CCC4C3(C)CCC5(C)C(CCC45C)C(C)CCC(C(=C)C)(C)C)C2(C)C
-                          pathway      superclass                     class
-1                      Terpenoids        Steroids       Cholestane steroids
-2                      Terpenoids        Steroids        Ergostane steroids
-3                   Carbohydrates     Saccharides           Monosaccharides
-4 Shikimates and Phenylpropanoids Phenanthrenoids             Phenanthrenes
-5                      Terpenoids  Monoterpenoids    Acyclic monoterpenoids
-6                      Terpenoids   Triterpenoids Cycloartane triterpenoids
+2                                         C(C(C(C(C(=O)O)O)O)O)O
+3                   O(C=1C=C2OCC=3C(OC)=C(OC)C=C4C3C2=C(C1)CC4)C
+4                              OCC=C(C)CCC=C(C)CCC=C(C)CCC=C(C)C
+5 O1C2CCC13C(CCC4C3(C)CCC5(C)C(CCC45C)C(C)CCC(C(=C)C)(C)C)C2(C)C
+6   OC1CCC23CC43CCC5(C)C(CCC5(C)C4CCC2C1(C)C)C(C)CCC(C(=C)C)(C)C
+                          pathway      superclass                  class
+1                      Terpenoids        Steroids                   &lt;NA&gt;
+2                   Carbohydrates     Saccharides        Monosaccharides
+3 Shikimates and Phenylpropanoids Phenanthrenoids          Phenanthrenes
+4                      Terpenoids  Monoterpenoids Acyclic monoterpenoids
+5                      Terpenoids   Triterpenoids                   &lt;NA&gt;
+6                      Terpenoids   Triterpenoids                   &lt;NA&gt;
   glycoside
 1     FALSE
 2     FALSE
@@ -377,7 +378,7 @@ Logical: whether compound is a glycoside
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(orchids_compound_classes)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] 1574</code></pre>
+<pre><code>[1] 1454</code></pre>
 </div>
 </div>
 

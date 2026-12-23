@@ -235,14 +235,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../man/trees_cbf1dc616d74ddce64fe477ad5643eb8.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_cbf1dc616d74ddce64fe477ad5643eb8</span></a>
+  <a href="../man/trees_bea1a08977d727d1179d37e3ed617dd4.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_bea1a08977d727d1179d37e3ed617dd4</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../man/trees_ea286a4c532492ec3f77674a13985b38.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_ea286a4c532492ec3f77674a13985b38</span></a>
+  <a href="../man/trees_294e418b45a7abf61a381a7468424af8.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_294e418b45a7abf61a381a7468424af8</span></a>
   </div>
 </li>
       </ul>
@@ -288,7 +288,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="format" class="level3">
 <h3 class="anchored" data-anchor-id="format">Format</h3>
-<p>A data.frame with 3055 rows and 10 columns:</p>
+<p>A data.frame with 2826 rows and 10 columns, one row per taxon and connectivity layer:</p>
 <dl>
 <dt>
 taxon
@@ -330,19 +330,19 @@ First block of InChIKey (connectivity skeleton)
 pathway
 </dt>
 <dd>
-NPClassifier pathway classification
+NPClassifier pathway, <code>NA</code> when undetermined
 </dd>
 <dt>
 superclass
 </dt>
 <dd>
-NPClassifier superclass classification
+NPClassifier superclass, <code>NA</code> when undetermined
 </dd>
 <dt>
 class
 </dt>
 <dd>
-NPClassifier class classification
+NPClassifier class, <code>NA</code> when undetermined
 </dd>
 <dt>
 glycoside
@@ -389,41 +389,41 @@ Logical: whether compound is a glycoside
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(orchids_compounds)</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(orchids_compounds)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>      taxon                taxon_name   compound
-1  Q3055749        Epidendrum fulgens Q100145898
-2  Q3055749        Epidendrum fulgens Q100145898
-3  Q4987884 Bulbophyllum echinolabium Q100276118
-4 Q15488603   Agrostophyllum brevipes Q102165948
-5  Q8191726   Agrostophyllum callosum Q102165948
-6  Q1037607        Neofinetia falcata Q103785439
-                             compound_smiles_canonical
-1 OC1CC2=CCC3C(CCC4(C)C(CCC34)C(C)CCC(C)C(C)C)C2(C)CC1
-2 OC1CC2=CCC3C(CCC4(C)C(CCC34)C(C)CCC(C)C(C)C)C2(C)CC1
-3                               C(C(C(C(C(=O)O)O)O)O)O
-4         O(C=1C=C2OCC=3C(OC)=C(OC)C=C4C3C2=C(C1)CC4)C
-5         O(C=1C=C2OCC=3C(OC)=C(OC)C=C4C3C2=C(C1)CC4)C
-6                    OCC=C(C)CCC=C(C)CCC=C(C)CCC=C(C)C
+<pre><code>      taxon          taxon_name   compound
+1 Q10373759 Spiranthes vernalis  Q27251899
+2 Q10373759 Spiranthes vernalis Q104915358
+3 Q10373759 Spiranthes vernalis  Q27107607
+4 Q10373759 Spiranthes vernalis Q104920973
+5 Q10373759 Spiranthes vernalis Q104921962
+6 Q10373759 Spiranthes vernalis  Q23069184
+                                                                                             compound_smiles_canonical
+1                                                                                                    COCC1=CC=C(C=C1)O
+2                                                            OC1CCC2(C3=CCC4(C)C(CCC4(C)C3CCC2C1(C)C)C(C)CCC5CC5(C)C)C
+3                                                                        CC(=O)C1=C(C=C(C=C1)OC)OC2C(C(C(C(O2)CO)O)O)O
+4                                 OC1=CC=C(C=C1)CC=2C(O)=C(C(O)=C3C=4C(O)=CC(OC)=C(C4CCC32)CC5=CC=C(O)C=C5)C=6C=CC=CC6
+5 O=C(OC1C(O)C(O)COC1OC2C(O)C(O)C(OC2OC=3C(=O)C4=C(O)C=C(O)C(=C4OC3C=5C=CC(O)=CC5)CC=6C=CC=C(O)C6)CO)C=CC7=CC=C(O)C=C7
+6                                                C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)OC4C(C(C(C(O4)CO)O)O)O)O)O)O)O
             compound_inchikey connectivity_layer
-1 SGNBVLSWZMBQTH-SSKRYHHQSA-N     SGNBVLSWZMBQTH
-2 SGNBVLSWZMBQTH-SSKRYHHQSA-N     SGNBVLSWZMBQTH
-3 QXKAIJAYHKCRRA-UHFFFAOYSA-N     QXKAIJAYHKCRRA
-4 WPALDSILAYYDIL-UHFFFAOYSA-N     WPALDSILAYYDIL
-5 WPALDSILAYYDIL-UHFFFAOYSA-N     WPALDSILAYYDIL
-6 OJISWRZIEWCUBN-DYCNYEKWSA-N     OJISWRZIEWCUBN
-                          pathway      superclass                  class
-1                      Terpenoids        Steroids    Cholestane steroids
-2                      Terpenoids        Steroids     Ergostane steroids
-3                   Carbohydrates     Saccharides        Monosaccharides
-4 Shikimates and Phenylpropanoids Phenanthrenoids          Phenanthrenes
-5 Shikimates and Phenylpropanoids Phenanthrenoids          Phenanthrenes
-6                      Terpenoids  Monoterpenoids Acyclic monoterpenoids
-  glycoside
-1     FALSE
-2     FALSE
-3     FALSE
-4     FALSE
-5     FALSE
-6     FALSE</code></pre>
+1 AHXXIALEMINDAW-UHFFFAOYSA-N     AHXXIALEMINDAW
+2 ANQORNJPGYPQIP-LTQGAMPHSA-N     ANQORNJPGYPQIP
+3 AVIUTYMRHHBXPB-UXXRCYHCSA-N     AVIUTYMRHHBXPB
+4 AYCMOFRTAVBQIM-UHFFFAOYSA-N     AYCMOFRTAVBQIM
+5 AZVRERPYTCCIJB-NVZFXTPJSA-N     AZVRERPYTCCIJB
+6 BBFYUPYFXSSMNV-HMGRVEAOSA-N     BBFYUPYFXSSMNV
+                          pathway      superclass
+1                            &lt;NA&gt;            &lt;NA&gt;
+2                      Terpenoids   Triterpenoids
+3                     Polyketides Phloroglucinols
+4 Shikimates and Phenylpropanoids Phenanthrenoids
+5 Shikimates and Phenylpropanoids      Flavonoids
+6 Shikimates and Phenylpropanoids      Flavonoids
+                                             class glycoside
+1                                             &lt;NA&gt;     FALSE
+2 Lanostane, Tirucallane and Euphane triterpenoids     FALSE
+3                             Acyl phloroglucinols      TRUE
+4                                    Phenanthrenes     FALSE
+5                                        Flavonols      TRUE
+6                                        Flavonols      TRUE</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(orchids_compounds<span class="sc">$</span>superclass)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -431,53 +431,51 @@ Logical: whether compound is a glycoside
 Aminosugars and aminoglycosides      Anthranilic acid alkaloids 
                               1                              13 
                  Apocarotenoids               Carotenoids (C40) 
-                              9                               3 
+                              8                               3 
                       Chromanes                       Coumarins 
-                              5                              21 
+                              4                              21 
              Cyclic polyketides                Diarylheptanoids 
                              16                               4 
          Diphenyl ethers (DPEs)                    Diterpenoids 
                               1                              17 
      Fatty Acids and Conjugates           Fatty acyl glycosides 
-                             40                               6 
+                             26                               6 
                     Fatty acyls                    Fatty esters 
-                            217                              31 
+                            216                              30 
                      Flavonoids                   Glycerolipids 
-                            198                               1 
+                            188                               1 
             Histidine alkaloids                   Isoflavonoids 
-                              1                               5 
+                              1                               4 
                         Lignans              Linear polyketides 
-                             53                               2 
+                             42                               2 
                Lysine alkaloids                      Macrolides 
-                              3                               1 
+                              1                               1 
                  Meroterpenoids                  Monoterpenoids 
-                              3                              57 
+                              2                              49 
                    Naphthalenes        Nicotinic acid alkaloids 
-                             23                               1 
+                             22                               1 
                     Nucleosides             Ornithine alkaloids 
                              11                              14 
               Peptide alkaloids                 Phenanthrenoids 
-                             12                             711 
+                              3                             700 
          Phenolic acids (C6-C1)         Phenylethanoids (C6-C2) 
-                            131                               9 
+                             79                               8 
        Phenylpropanoids (C6-C3)                 Phloroglucinols 
-                             71                               5 
+                             48                               5 
 Polycyclic aromatic polyketides                         Polyols 
                              27                               2 
                 Pseudoalkaloids                     Saccharides 
-                             32                              29 
+                              9                              24 
                Sesquiterpenoids                  Small peptides 
-                            116                              60 
+                             93                              44 
                   Sphingolipids                        Steroids 
-                              3                             192 
+                              3                             139 
                     Stilbenoids                   Styrylpyrones 
-                            443                               3 
-                     Terphenyls             Tetramate alkaloids 
-                              4                               5 
-                  Triterpenoids            Tryptophan alkaloids 
-                             64                              10 
-             Tyrosine alkaloids 
-                              5 </code></pre>
+                            435                               3 
+            Tetramate alkaloids                   Triterpenoids 
+                              5                              55 
+           Tryptophan alkaloids              Tyrosine alkaloids 
+                             10                               5 </code></pre>
 </div>
 </div>
 

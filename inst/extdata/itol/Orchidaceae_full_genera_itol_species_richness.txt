@@ -13,7 +13,6 @@ Pleurothallopsis	19
 Specklinia	123
 Crossoliparis	0
 Haraella	1
-Moliniopsis	1
 Seidenfadenia	1
 Myrmecophila	12
 Pristiglottis	0
@@ -379,6 +378,7 @@ Brachycorythis	36
 Glomera	167
 Isabelia	4
 Trichocentrum	95
+Trigonidium	0
 Epiblastus	23
 Xylobium	38
 Hemipilia	16
@@ -438,6 +438,7 @@ Bonatea	14
 Odontochilus	42
 Eulophia	200
 Ancistrorhynchus	18
+Acostaea	0
 Amoana	2
 Vanda	84
 Pteroglossa	11
@@ -505,6 +506,7 @@ Nephelaphyllum	11
 Microtis	22
 Solenangis	7
 Spiculaea	1
+Schizochilus	20
 Campanulorchis	5
 Pinalia	112
 Bryobium	8
@@ -587,6 +589,7 @@ Listrostachys	1
 Entomophobia	0
 Galeoglossum	3
 Ponera	2
+Ophidion	0
 Conchidium	17
 Oestlundia	5
 Danxiaorchis	2
@@ -627,6 +630,7 @@ Lepidogyne	1
 Polycycnis	18
 Satyrium	92
 Ascidieria	8
+Quechua	0
 Peristeranthus	1
 Smitinandia	3
 Trizeuxis	1

@@ -6,17 +6,21 @@
 - Bundles curated *Orchidaceae* datasets (`orchids_compounds`,
   `orchids_compound_classes`, `orchids_ethnobotanical`) as plain `data.frame`
   objects alongside precomputed tree caches
-  (`trees_16791354a32ce490bbe01aae44f370d0`,
-  `trees_3e092754e25bb81efa744169c4fd3cff`) and iTOL v6 exports in
+  (`trees_bea1a08977d727d1179d37e3ed617dd4`,
+  `trees_294e418b45a7abf61a381a7468424af8`) and iTOL v6 exports in
   `inst/extdata/itol/`.
 
 ## Fixes and improvements
 
-- Taxa that the Open Tree of Life synthetic tree attaches above or outside the
-  family, and homonyms from other kingdoms reached through Wikidata OTT IDs, are
-  no longer tips of the trees; those with records are listed with the taxa not
-  in the tree. The *Orchidaceae* genus tree goes from 847 to 686 tips and the
-  tree caches are renamed.
+- Trees hold only taxa placed within the family. The family's taxonomy is
+  fetched from Open Tree of Life: a taxon whose Wikidata OTT ID names a taxon
+  outside it (a homonym) is represented by its exemplar species or left out, and
+  taxa that the synthetic tree attaches above the family are left out. Those
+  with records are listed with the taxa not in the tree. The *Orchidaceae* genus
+  tree goes from 847 to 686 tips and the tree caches are renamed.
+- Tips that Open Tree of Life labels with a qualified name of the form "Genus
+  (genus in kingdom ...)" were not matched to their taxon and stayed in the tree
+  under that label, without data. Four *Orchidaceae* genera were affected.
 - Blomberg's $K$ is computed on the logit empirical Bayes ethnobotanical rate of
   genera with known species instead of `log1p` of the number of used species,
   which carried the signal of genus size. For *Orchidaceae*, $K = 0.009$
@@ -30,12 +34,16 @@
 - Clade tooltips show the used and known species of the clade instead of a
   Brownian reconstruction of tip rates labeled as an empirical Bayes rate, and
   no longer print 0 or $q = 1$ for missing values.
-- NPClassifier returns pathways, superclasses and classes as unordered sets; the
-  first of each was kept, which could pair a pathway with a superclass of
-  another pathway. Each compound now gets the superclass and pathway that are
-  the ontology parents of its class. `orchids_compound_classes` is reclassified
-  and holds one row per SMILES (1,454 rows, previously 1,574); 30 superclasses
-  and 17 pathways change.
+- NPClassifier returns every class, superclass and pathway it retains for a
+  structure, as unordered lists without scores. The first element of each list
+  was kept, which could pair a pathway with a superclass of another pathway and
+  presented one of several candidate classes as the classification. A compound
+  now gets the lineage of the NPClassifier ontology on which the results agree:
+  the full lineage when one class is returned, otherwise the superclass and
+  pathway that the returned classes share, and `NA` where they differ.
+  `orchids_compound_classes` is reclassified and holds one row per SMILES (1,454
+  rows, previously 1,574); 94 compounds with several candidate classes have no
+  class, 38 of them no superclass and 8 no pathway.
 - Genus `compounds_count` includes compounds reported for subspecies and forms,
   as it did for varieties. No *Orchidaceae* count changes.
 - `shannon_diversity` and `hill_q1` are `NA` for genera without a classified

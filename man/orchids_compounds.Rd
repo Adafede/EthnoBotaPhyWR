@@ -14,9 +14,9 @@ connectivity layer:
 \item{compound_smiles_canonical}{Canonical SMILES representation}
 \item{compound_inchikey}{InChIKey chemical identifier}
 \item{connectivity_layer}{First block of InChIKey (connectivity skeleton)}
-\item{pathway}{NPClassifier pathway classification}
-\item{superclass}{NPClassifier superclass classification}
-\item{class}{NPClassifier class classification}
+\item{pathway}{NPClassifier pathway, \code{NA} when undetermined}
+\item{superclass}{NPClassifier superclass, \code{NA} when undetermined}
+\item{class}{NPClassifier class, \code{NA} when undetermined}
 \item{glycoside}{Logical: whether compound is a glycoside}
 }
 }

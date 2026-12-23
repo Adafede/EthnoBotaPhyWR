@@ -15,7 +15,6 @@ Pleurothallopsis	0.0000
 Specklinia	0.0000
 Crossoliparis	0.0000
 Haraella	0.0000
-Moliniopsis	0.0000
 Seidenfadenia	0.0000
 Myrmecophila	0.4771
 Pristiglottis	0.0000
@@ -381,6 +380,7 @@ Brachycorythis	0.6021
 Glomera	0.0000
 Isabelia	0.0000
 Trichocentrum	0.6990
+Trigonidium	0.0000
 Epiblastus	0.0000
 Xylobium	0.0000
 Hemipilia	0.6021
@@ -440,6 +440,7 @@ Bonatea	0.0000
 Odontochilus	0.0000
 Eulophia	1.1461
 Ancistrorhynchus	0.0000
+Acostaea	0.0000
 Amoana	0.0000
 Vanda	0.9031
 Pteroglossa	0.0000
@@ -507,6 +508,7 @@ Nephelaphyllum	0.0000
 Microtis	0.3010
 Solenangis	0.0000
 Spiculaea	0.0000
+Schizochilus	0.0000
 Campanulorchis	0.0000
 Pinalia	0.6021
 Bryobium	0.0000
@@ -589,6 +591,7 @@ Listrostachys	0.0000
 Entomophobia	0.0000
 Galeoglossum	0.0000
 Ponera	0.0000
+Ophidion	0.0000
 Conchidium	0.3010
 Oestlundia	0.3010
 Danxiaorchis	0.0000
@@ -629,6 +632,7 @@ Lepidogyne	0.0000
 Polycycnis	0.0000
 Satyrium	0.4771
 Ascidieria	0.0000
+Quechua	0.0000
 Peristeranthus	0.0000
 Smitinandia	0.3010
 Trizeuxis	0.0000

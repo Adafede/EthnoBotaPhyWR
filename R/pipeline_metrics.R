@@ -193,7 +193,7 @@ compute_hill_diversity <- function(taxa_compounds_classes) {
 aggregate_genus_counts <- function(
   taxa_gen_ott,
   taxa_spe_ott,
-  taxa_var_ott,
+  taxa_infra_ott,
   taxa_compounds,
   table_ethnobotanical
 ) {
@@ -203,7 +203,7 @@ aggregate_genus_counts <- function(
   taxa_spe_ott_cpd <- taxa_spe_ott |>
     tidytable::left_join(taxa_compounds, by = "taxon")
 
-  taxa_var_ott_cpd <- taxa_var_ott |>
+  taxa_infra_ott_cpd <- taxa_infra_ott |>
     tidytable::inner_join(taxa_compounds, by = "taxon")
 
   gen_base <- tidytable::distinct(
@@ -217,7 +217,8 @@ aggregate_genus_counts <- function(
       species_count = sum(!is.na(unique(taxon))),
       .by = generic_epithet
     )
-  # compounds_count: distinct InChIKey connectivity layers across genus, species, and varieties
+  # compounds_count: distinct InChIKey connectivity layers across the genus, its
+  # species and its infraspecific taxa
   cpd_counts_by_genus <- tidytable::bind_rows(
     tidytable::select(
       taxa_gen_ott_cpd,
@@ -238,7 +239,7 @@ aggregate_genus_counts <- function(
     tidytable::inner_join(
       gen_base,
       tidytable::select(
-        taxa_var_ott_cpd,
+        taxa_infra_ott_cpd,
         taxon_name = generic_epithet,
         connectivity_layer
       ),
@@ -289,7 +290,7 @@ aggregate_genus_counts <- function(
   list(
     taxa_gen_ott_cpd = taxa_gen_ott_cpd,
     taxa_spe_ott_cpd = taxa_spe_ott_cpd,
-    taxa_var_ott_cpd = taxa_var_ott_cpd,
+    taxa_infra_ott_cpd = taxa_infra_ott_cpd,
     taxa_ethno_counted = taxa_ethno_counted
   )
 }

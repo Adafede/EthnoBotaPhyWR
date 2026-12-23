@@ -87,8 +87,16 @@ fetch_pipeline_data <- function(
   logger::log_info("... ", nrow(taxa_gen_ott), " unique genera")
   taxa_spe_ott <- join_ott_ids(taxa_spe, taxa_ott_wd, "taxon")
   logger::log_info("... ", nrow(taxa_spe_ott), " unique species")
-  taxa_var_ott <- join_ott_ids(taxa_var, taxa_ott_wd, "taxon")
-  logger::log_info("... ", nrow(taxa_var_ott), " unique varieties")
+  taxa_infra_ott <- join_ott_ids(
+    tidytable::bind_rows(taxa_var, taxa_subsp, taxa_form),
+    taxa_ott_wd,
+    "taxon"
+  )
+  logger::log_info(
+    "... ",
+    nrow(taxa_infra_ott),
+    " unique varieties, subspecies and forms"
+  )
 
   example_family_compounds_wd <- lapply(example_family_qids, get_compounds_wd)
   taxa_compounds_wd <- get_compounds_wd(taxon_qid)
@@ -127,7 +135,7 @@ fetch_pipeline_data <- function(
     taxa_form = taxa_form,
     taxa_gen_ott = taxa_gen_ott,
     taxa_spe_ott = taxa_spe_ott,
-    taxa_var_ott = taxa_var_ott,
+    taxa_infra_ott = taxa_infra_ott,
     table_ethnobotanical = table_ethnobotanical,
     taxa_compounds_tot = taxa_compounds_tot,
     example_family_compounds_wd = example_family_compounds_wd
@@ -199,13 +207,13 @@ compute_pipeline_tables <- function(
   genus_agg <- aggregate_genus_counts(
     raw_data$taxa_gen_ott,
     raw_data$taxa_spe_ott,
-    raw_data$taxa_var_ott,
+    raw_data$taxa_infra_ott,
     taxa_compounds,
     raw_data$table_ethnobotanical
   )
   taxa_gen_ott_cpd <- genus_agg$taxa_gen_ott_cpd
   taxa_spe_ott_cpd <- genus_agg$taxa_spe_ott_cpd
-  taxa_var_ott_cpd <- genus_agg$taxa_var_ott_cpd
+  taxa_infra_ott_cpd <- genus_agg$taxa_infra_ott_cpd
   taxa_ethno_counted <- genus_agg$taxa_ethno_counted
 
   log_genus_summary_and_fisher(taxa_ethno_counted, taxon_name)
@@ -265,7 +273,7 @@ compute_pipeline_tables <- function(
     ),
     tidytable::left_join(
       gen_names,
-      taxa_var_ott_cpd,
+      taxa_infra_ott_cpd,
       by = c("taxon_name" = "generic_epithet")
     )
   ) |>
@@ -485,8 +493,8 @@ export_pipeline_outputs <- function(
 #' @details
 #' Executes the full analysis pipeline:
 #' - Counts compounds (`compounds_count`) as distinct InChIKey connectivity
-#'   layers, for genera over the genus and its species and varieties, so
-#'   stereoisomers reported in different species count once.
+#'   layers, for genera over the genus and its species, varieties, subspecies
+#'   and forms, so stereoisomers reported in different species count once.
 #' - Resolves Open Tree of Life synthetic subtrees in a single batch query,
 #'   substituting exemplar species OTT IDs (`exemplar_ott_id`) for paraphyletic
 #'   genera and matching tips by `_ott<ID>` suffix.

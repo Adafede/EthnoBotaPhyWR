@@ -95,6 +95,14 @@ within the family: a taxon whose OTT ID lies outside the family's Open
 Tree taxonomy (a homonym) is represented by its exemplar species or left
 out, and taxa that the synthetic tree attaches above the family are left
 out.
+\item Classifies compounds with NPClassifier, which returns every class,
+superclass and pathway it retains for a structure, without scores. A
+compound gets the lineage of the NPClassifier ontology on which these
+results agree: its full lineage when one class is returned; the superclass
+and pathway, or the pathway only, that several returned classes share; and
+\code{NA} at the levels where they differ. Where a class belongs to two
+superclasses or pathways and both are returned, the first one the ontology
+lists is kept.
 \item Computes genus-level NPClassifier superclass Shannon entropy
 (\code{shannon_diversity}) and Hill numbers (\code{hill_q1}), both \code{NA} for genera
 without a classified compound, Empirical Bayes

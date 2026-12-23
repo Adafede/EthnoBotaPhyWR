@@ -50,32 +50,30 @@ vignette: >
 
 # Working with Orchids Datasets
 
-EthnoBotaPhyWR includes three curated datasets for *Orchidaceae* (*Orchids*):
-phytochemical compounds, their classifications, and ethnobotanical uses.
+EthnoBotaPhyWR includes three curated datasets for *Orchidaceae*: reported
+compounds, their chemical classification, and ethnobotanical uses.
 
 ## Loading the Datasets
 
-Load the package and available datasets:
+The datasets are lazy-loaded with the package:
 
 ```{r}
 #| label: datasets_all
 
 library(EthnoBotaPhyWR)
 
-data(orchids_compounds)
-data(orchids_compound_classes)
-data(orchids_ethnobotanical)
-
-cat("Loaded:\n")
-cat("  orchids_compounds:", nrow(orchids_compounds), "rows\n")
-cat("  orchids_compound_classes:", nrow(orchids_compound_classes), "rows\n")
-cat("  orchids_ethnobotanical:", nrow(orchids_ethnobotanical), "rows\n")
+c(
+  orchids_compounds = nrow(orchids_compounds),
+  orchids_compound_classes = nrow(orchids_compound_classes),
+  orchids_ethnobotanical = nrow(orchids_ethnobotanical)
+)
 ```
 
 ## orchids_compounds
 
-The **orchids_compounds** dataset links taxa to their reported chemical
-compounds, with SMILES strings and chemical classifiers.
+The **orchids_compounds** dataset links taxa to their reported compounds, one
+row per taxon and InChIKey connectivity layer, with the SMILES and NPClassifier
+classification of a representative compound.
 
 ```{r}
 #| label: datasets_compounds
@@ -85,12 +83,13 @@ head(orchids_compounds, 3)
 
 ### Structure
 
-- **taxon**: Wikidata QID for the species
+- **taxon**: Wikidata QID of the taxon (mostly species)
 - **taxon_name**: Scientific name
 - **compound**: Wikidata QID for the compound
 - **compound_smiles_canonical**: Canonical SMILES representation
 - **compound_inchikey**: InChIKey identifier
-- **connectivity_layer**: InChIKey connectivity skeleton
+- **connectivity_layer**: First block of the InChIKey (structure without
+  stereochemistry)
 - **pathway**, **superclass**, **class**: NPClassifier taxonomy
 - **glycoside**: Logical flag for glycoside compounds
 
@@ -119,7 +118,7 @@ glycosides <- orchids_compounds |>
   tidytable::filter(glycoside) |>
   tidytable::distinct(compound, pathway, superclass, class)
 
-cat("Found", nrow(glycosides), "unique glycoside compounds\n")
+nrow(glycosides)
 head(glycosides)
 ```
 
@@ -169,8 +168,6 @@ share, with `NA` at the levels where they differ.
 terpenoids <- orchids_compound_classes |>
   tidytable::filter(pathway == "Terpenoids")
 
-cat("Found", nrow(terpenoids), "SMILES matching terpenoids\n")
-
 terpenoids |>
   tidytable::summarize(
     n = tidytable::n(),
@@ -196,27 +193,13 @@ head(orchids_ethnobotanical, 3)
 - **taxon**: Wikidata QID
 - **taxon_id_ott**: Open Tree of Life identifier (for phylogenetic integration)
 
-### Integration with Phylogenetics
+`taxon_id_ott` is what places a species on the Open Tree of Life. Passed as
+`path_ethnobotanical` to `ethnobotafever_tree()`, the table is merged with the
+uses recorded in Wikidata.
 
-Use `taxon_id_ott` to build phylogenetic trees:
+## Combining compounds and uses
 
-```{r}
-#| label: datasets_tree
-
-tree_data <- orchids_ethnobotanical |>
-  tidytable::mutate(
-    compounds_count = 0,
-    ethnobotanical_count = 1
-  ) |>
-  tidytable::distinct(taxon_id_ott, taxon_name, .keep_all = TRUE)
-
-cat("Ready to use", nrow(tree_data), "OTT IDs for phylogenetics\n")
-head(tree_data)
-```
-
-## Integration: Compounds × Ethnobotany
-
-Combine datasets to analyze which species have both compounds and uses:
+Species with both reported compounds and a reported use:
 
 ```{r}
 #| label: datasets_both
@@ -233,26 +216,18 @@ both <- tidytable::inner_join(
   by = c("taxon", "taxon_name")
 )
 
-cat(
-  "Species with both compounds AND ethnobotanical uses:",
-  nrow(both), "/", nrow(spp_ethnobotany), "\n"
-)
+c(both = nrow(both), with_use = nrow(spp_ethnobotany))
 ```
 
-## R-Universe Multi-Format Export
+## Other formats
 
-Because these datasets are flat `data.frame` objects, they qualify for
-r-universe multi-format export:
-
-- CSV, XLSX, JSON, NDJSON downloads
-- Machine-readable metadata
-- API access for downstream tools
-
-See https://adafede.r-universe.dev/EthnoBotaPhyWR for format options.
+The datasets are plain `data.frame` objects, so
+[r-universe](https://adafede.r-universe.dev/EthnoBotaPhyWR) also serves them as
+CSV, XLSX, JSON and NDJSON.
 
 ## Data Sources
 
-All datasets are curated from:
+The datasets are compiled from:
 
 - **Wikidata** (https://www.wikidata.org/) --- Taxonomic data and relationships
 - **LOTUS** (https://lotus.naturalproducts.net/) --- Natural products database

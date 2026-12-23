@@ -10,7 +10,8 @@ and pull requests.
   `ggtree`, `ggtreeExtra`, `jsonlite`, `khroma`, `logger`, `rotl`, `tidytable`)
 - Development packages: `roxygen2`, `testthat`, `pkgload`, `lintr`, `spelling`,
   `covr`, `grateful`, `knitr`, `cffr`, `codemetar`
-- CLI tools: `quarto`, `air`, `jarl`, and `prek` (optional pre-commit runner)
+- CLI tools: `quarto`, `air`, `jarl`, `tombi`, `panache`, and `prek` (optional
+  pre-commit runner)
 
 ## Local verification commands
 
@@ -19,6 +20,8 @@ Run these checks from the repository root before opening a pull request:
 ```bash
 air format .
 jarl check .
+tombi lint .
+panache format --check . && panache lint .
 Rscript -e 'stopifnot(length(lintr::lint_package()) == 0L)'
 Rscript -e 'stopifnot(nrow(spelling::spell_check_package()) == 0L)'
 Rscript -e 'testthat::test_local()'

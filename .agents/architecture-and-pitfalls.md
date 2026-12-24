@@ -30,10 +30,13 @@
   `drop_tips_outside_family()` removes what is still outside or attached above
   the family. Missing taxa go to `taxa_not_in_tree`; nothing is grafted.
 - **Statistics**: `eb_rate` is tip-only. Blomberg's `K` uses the logit `eb_rate`
-  of tips with known species; `compute_blombergs_k()` applies no transform. Hot
-  clades are tested once, on the full uncollapsed genus tree;
-  `transfer_clade_tests()` copies results to the derived genus trees.
-  Species-level trees get no rate, no `K`, no hot clades.
+  of tips with known species, on the full genus tree only; its null draws use
+  from the Beta-Binomial prior given species counts, not by shuffling tips,
+  because the rate varies with species count. `compute_blombergs_k()` applies no
+  transform. All genus trees and the table share one `eb_prior`. Hot clades are
+  tested once, on the full uncollapsed genus tree; `transfer_clade_tests()`
+  copies results to the derived genus trees. Species-level trees get no rate, no
+  `K`, no hot clades.
 - **Tree cache**: the key hashes OTT IDs, `df_counted` counts and
   `family_ott_id`. A failed Open Tree call yields a star tree flagged
   `otl_failed`, which is never cached.

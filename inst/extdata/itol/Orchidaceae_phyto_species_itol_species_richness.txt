@@ -121,7 +121,6 @@ Habenaria_tibetica	1
 Peristylus_tentaculatus	1
 Peristylus_densus	1
 Bletilla_foliosa	1
-Coelogyne_candoonensis	1
 Coelogyne_odoratissima	1
 Pleione_humilis	1
 Calanthe_ceciliae	1
@@ -130,6 +129,7 @@ Eulophia_epidendraea	1
 Eulophia_cucullata	1
 Eulophia_ochreata	1
 Eulophia_dabia	1
+Eulophia_hians	1
 Eulophia_ovalis	1
 Eulophia_pratensis	1
 Eulophia_tenella	1
@@ -257,6 +257,7 @@ Bulbophyllum_japonicum	1
 Orchis_palustris	1
 Dendrobium_pendulum	1
 Dendrobium_polyanthum	1
+Dendrobium_transparens	1
 Dendrobium_trigonopus	1
 Dendrobium_hercoglossum	1
 Dendrobium_parishii	1

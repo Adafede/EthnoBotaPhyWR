@@ -174,7 +174,7 @@ Barkeria	0.0000
 Broughtonia	0.3010
 Calanthe	1.3979
 Cypripedium	1.2304
-Dendrobium	1.8261
+Dendrobium	1.8325
 Arachnis	0.0000
 Bifrenaria	0.0000
 Encyclia	0.0000
@@ -241,7 +241,7 @@ Rhinerrhizopsis	0.0000
 Sirindhornia	0.0000
 Microchilus	0.0000
 Vitekorchis	0.0000
-Ophrys	0.7782
+Ophrys	0.8451
 Stenia	0.0000
 Traunsteinera	0.0000
 Limodorum	0.0000
@@ -340,7 +340,7 @@ Lankesteriana	0.0000
 Didymoplexis	0.0000
 Corycium	0.0000
 Eria	0.6021
-Coelogyne	1.3424
+Coelogyne	1.3222
 Tsaiorchis	0.0000
 Horichia	0.0000
 Sarcostoma	0.0000
@@ -438,7 +438,7 @@ Aa	0.0000
 Anacamptis	0.7782
 Bonatea	0.0000
 Odontochilus	0.0000
-Eulophia	1.1461
+Eulophia	1.1761
 Ancistrorhynchus	0.0000
 Acostaea	0.0000
 Amoana	0.0000

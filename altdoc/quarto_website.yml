@@ -63,10 +63,10 @@ website:
            file: man/orchids_compound_classes.qmd
          - text: orchids_ethnobotanical
            file: man/orchids_ethnobotanical.qmd
-         - text: trees_bea1a08977d727d1179d37e3ed617dd4
-           file: man/trees_bea1a08977d727d1179d37e3ed617dd4.qmd
-         - text: trees_294e418b45a7abf61a381a7468424af8
-           file: man/trees_294e418b45a7abf61a381a7468424af8.qmd
+         - text: trees_39cf1e4e3aac0dd89b86899eae0fce5d
+           file: man/trees_39cf1e4e3aac0dd89b86899eae0fce5d.qmd
+         - text: trees_32bf15e95b87443cf5ba34f70deb44c0
+           file: man/trees_32bf15e95b87443cf5ba34f70deb44c0.qmd
 format:
   html:
     grid:

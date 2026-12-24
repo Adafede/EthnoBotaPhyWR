@@ -124,6 +124,28 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     )
   )
 
+  # A species without an OTT ID cannot be placed, but its compound counts for
+  # the genus
+  mock_subtaxa <- rbind(
+    mock_subtaxa,
+    data.frame(
+      taxon = "Q14",
+      taxon_name = "GenAlpha four",
+      taxon_rank = "Q7432",
+      stringsAsFactors = FALSE
+    )
+  )
+  mock_compounds <- rbind(
+    mock_compounds,
+    data.frame(
+      compound = "QC9",
+      compound_smiles_canonical = "CC=O",
+      compound_inchikey = "IKNIN-0000-01",
+      taxon = "Q14",
+      stringsAsFactors = FALSE
+    )
+  )
+
   # The Q99 record carries GenBeta two's OTT ID under a different QID; use
   # records join on OTT ID at genus and species level alike
   mock_uses <- data.frame(
@@ -225,10 +247,11 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     cnt_df$ethnobotanical_count[cnt_df$taxon_name == "GenBeta"],
     2L
   )
-  # GenAlpha: QC1, QC2, QC6 are three compounds but two connectivity layers
+  # GenAlpha: QC1, QC2, QC6, QC9 are four compounds but three connectivity
+  # layers
   expect_identical(
     cnt_df$compounds_count[cnt_df$taxon_name == "GenAlpha"],
-    2L
+    3L
   )
   expect_identical(
     cnt_df$compounds_count[cnt_df$taxon_name == "GenBeta"],
@@ -240,7 +263,7 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   )
   alpha_mb <- gen_mb[startsWith(gen_mb, "GenAlpha\t")]
   alpha_vals <- as.numeric(strsplit(alpha_mb, "\t")[[1L]][-1L])
-  expect_equal(sum(alpha_vals), 2)
+  expect_equal(sum(alpha_vals), 3)
   # counts_sub.tsv orders by genus, -compounds_count, then taxon_name
   sub_tsv <- data.table::fread(file.path(out_dir, "counts_sub.tsv"))
   alpha_sub <- sub_tsv[startsWith(sub_tsv$taxon_name, "GenAlpha "), ]

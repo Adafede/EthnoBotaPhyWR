@@ -123,7 +123,6 @@ Habenaria_tibetica	0.3010
 Peristylus_tentaculatus	0.3010
 Peristylus_densus	0.3010
 Bletilla_foliosa	0.3010
-Coelogyne_candoonensis	0.3010
 Coelogyne_odoratissima	0.0000
 Pleione_humilis	0.3010
 Calanthe_ceciliae	0.3010
@@ -132,6 +131,7 @@ Eulophia_epidendraea	0.3010
 Eulophia_cucullata	0.3010
 Eulophia_ochreata	0.3010
 Eulophia_dabia	0.3010
+Eulophia_hians	0.3010
 Eulophia_ovalis	0.3010
 Eulophia_pratensis	0.3010
 Eulophia_tenella	0.3010
@@ -259,6 +259,7 @@ Bulbophyllum_japonicum	0.3010
 Orchis_palustris	0.3010
 Dendrobium_pendulum	0.3010
 Dendrobium_polyanthum	0.3010
+Dendrobium_transparens	0.3010
 Dendrobium_trigonopus	0.3010
 Dendrobium_hercoglossum	0.3010
 Dendrobium_parishii	0.3010

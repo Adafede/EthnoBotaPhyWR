@@ -732,6 +732,25 @@ test_that("phylogenetic signal of use is measured on the rate, not the count", {
   expect_equal(sig$K, k_fn(tr, stats::qlogis(rate))$K)
 })
 
+test_that("richness clustered on the tree is not taken for a signal of use", {
+  calc <- pkg_internal("calculate_branches_values")
+  k_fn <- pkg_internal("compute_blombergs_k")
+  tree <- ape::compute.brlen(ape::stree(64, "balanced"), "Grafen")
+  # Clades of 16 tips differ in richness; use is drawn independently of the tree
+  n <- rep(c(1, 10, 100, 1000), each = 16)
+  set.seed(1)
+  df <- data.frame(
+    taxon_name = tree$tip.label,
+    species_count = n,
+    ethnobotanical_count = stats::rbinom(64, n, stats::rbeta(64, 0.2, 10))
+  )
+  res <- calc(tree, df, "ethnobotanical_count", "score", method = "phylo")
+  shuffled <- k_fn(tree, stats::qlogis(res$eb_rate[seq_len(64)]))
+  expect_lt(shuffled$p_val, 0.05)
+  expect_gt(attr(res, "phylo_signal")$p_val, 0.05)
+  expect_equal(attr(res, "phylo_signal")$K, shuffled$K)
+})
+
 test_that("for a presence trait, hot clades are tested on taxa with a use", {
   calc <- pkg_internal("calculate_branches_values")
   tree <- ape::read.tree(text = "((A,B),(C,D),(E,F));")

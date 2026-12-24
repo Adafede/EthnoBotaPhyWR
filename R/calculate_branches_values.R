@@ -3,8 +3,9 @@
 #' Assigns tip values from `df` and computes internal node states via weighted
 #' descendant means (`count`) and two-pass Felsenstein pruning ML ancestral
 #' state reconstruction (`phylo_asr`) on Grafen-calibrated branch lengths.
-#' `eb_rate` is the empirical Bayes rate of each tip; clades carry their summed
-#' values and species (`clade_count`, `clade_species`) instead.
+#' `eb_rate` is the empirical Bayes rate of each tip under `eb_prior`, by
+#' default the prior fitted to the tips; clades carry their summed values and
+#' species (`clade_count`, `clade_species`) instead.
 #' Internal edges display `(node + parent) / 2` while tips retain unsmoothed
 #' values. `hot_node_qval` applies Benjamini-Hochberg adjustment over nested
 #' clades as an exploratory PRDS approximation. Blomberg's `K` is attached as
@@ -20,7 +21,8 @@ calculate_branches_values <- function(
   variable,
   name,
   method = c("mean", "phylo"),
-  compute_signal = TRUE
+  compute_signal = TRUE,
+  eb_prior = NULL
 ) {
   if (!inherits(tree, "phylo")) {
     stop("tree must be a phylo object")
@@ -126,7 +128,9 @@ calculate_branches_values <- function(
   tip_eb_vec <- rep(NA_real_, n_tips)
   tip_eb_vec[valid_tips] <- eb_beta_binomial_rate(
     k = tip_val_vec[valid_tips],
-    n = tip_sp_vec[valid_tips]
+    n = tip_sp_vec[valid_tips],
+    prior = eb_prior %||%
+      eb_beta_prior(tip_val_vec[valid_tips], tip_sp_vec[valid_tips])
   )
 
   partitions <- if (n_nodes > 0L) ape::prop.part(tree) else list()
@@ -289,6 +293,13 @@ analyze_tree_traits <- function(
   logger::log_trace(
     "Calculating ethnobotanical use at different levels of the tree..."
   )
+  # One prior for the family, so that a genus has the same rate on every tree
+  eb_prior <- if (genus) {
+    eb_beta_prior(
+      df_counted_plot$ethnobotanical_count,
+      df_counted_plot$species_count
+    )
+  }
   is_collapsed_tree <- !identical(
     tree_taxa_full$tip.label,
     tree_taxa_full_raw$tip.label
@@ -297,7 +308,8 @@ analyze_tree_traits <- function(
     tree_taxa_full_raw,
     df_counted_plot,
     compound_summary_by_label,
-    genus = genus
+    genus = genus,
+    eb_prior = eb_prior
   )
   tree_data_raw <- uncollapsed_res$data
   reference <- if (genus) {
@@ -311,7 +323,8 @@ analyze_tree_traits <- function(
       genus = genus,
       compute_signal = FALSE,
       reference = reference,
-      tip_members = tip_members_full
+      tip_members = tip_members_full,
+      eb_prior = eb_prior
     )$data
   } else {
     tree_data_raw
@@ -322,7 +335,8 @@ analyze_tree_traits <- function(
     df_counted_plot,
     compound_summary_by_label,
     genus = genus,
-    reference = reference
+    reference = reference,
+    eb_prior = eb_prior
   )
 
   list(

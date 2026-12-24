@@ -640,7 +640,8 @@ compute_enriched_tree <- function(
   genus = TRUE,
   compute_signal = TRUE,
   reference = NULL,
-  tip_members = NULL
+  tip_members = NULL,
+  eb_prior = NULL
 ) {
   raw_bv <- calculate_branches_values(
     tree = tree,
@@ -648,7 +649,8 @@ compute_enriched_tree <- function(
     variable = "ethnobotanical_count",
     name = "ethnobotanical_species_average",
     method = "phylo",
-    compute_signal = genus && compute_signal
+    compute_signal = genus && compute_signal,
+    eb_prior = eb_prior
   )
   if (!genus) {
     # A species-level tree holds only species with a record, so the share of

@@ -930,6 +930,35 @@ test_that("hot clades are tested against the whole family on every genus tree", 
   expect_match(root$tooltip_text, "Ethnobotanical species: 16 of 300 known")
 })
 
+test_that("a genus has the same empirical Bayes rate on every tree and in the table", {
+  analyze_fn <- pkg_internal("analyze_tree_traits")
+  eb <- pkg_internal("eb_beta_binomial_rate")
+  full <- ape::read.tree(text = "(((A,B),(C,D)),((E,F),(G,H)));")
+  phyto <- ape::keep.tip(full, c("A", "B", "E"))
+  # I has a use and species but no place in the tree
+  df_cnt <- data.frame(
+    taxon_name = LETTERS[1:9],
+    taxon_id_ott = as.character(1:9),
+    compounds_count = c(1L, 1L, 0L, 0L, 1L, 0L, 0L, 0L, 0L),
+    species_count = c(10, 10, 40, 40, 50, 50, 50, 50, 30),
+    ethnobotanical_count = c(8, 7, 0, 0, 1, 0, 0, 0, 9),
+    stringsAsFactors = FALSE
+  )
+  df_cls <- data.frame(
+    taxon_name = character(0),
+    ids = character(0),
+    values = numeric(0),
+    color = character(0),
+    stringsAsFactors = FALSE
+  )
+  res <- analyze_fn(full, phyto, df_cnt, df_cls)
+  rate <- eb(df_cnt$ethnobotanical_count, df_cnt$species_count)
+  for (tree_data in list(res$tree_data_raw, res$tree_data_phyto)) {
+    tips <- tree_data[tree_data$is_tip, ]
+    expect_equal(tips$eb_rate, rate[match(tips$label, df_cnt$taxon_name)])
+  }
+})
+
 test_that("species-level trees report no rate and test no clade", {
   analyze_fn <- pkg_internal("analyze_tree_traits")
   tr <- ape::read.tree(text = "((Gen_a,Gen_b),(Gen_c,Gen_d));")

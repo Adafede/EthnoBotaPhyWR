@@ -419,6 +419,17 @@ drop_tips_outside_family <- function(tree, family_ott_ids) {
   drop_tree_tips(tree, c(other_taxon, unlist(tips_below[edges[cut, 2L]])))
 }
 
+#' Taxa with a compound or a use that are not tips of the tree
+#' @noRd
+taxa_missing_from_tree <- function(df_counted, tree) {
+  has_record <- (is.finite(df_counted$compounds_count) &
+    df_counted$compounds_count > 0) |
+    (is.finite(df_counted$ethnobotanical_count) &
+      df_counted$ethnobotanical_count > 0)
+  in_tree <- as.character(df_counted$taxon_name) %in% tree$tip.label
+  df_counted[has_record & !in_tree, , drop = FALSE]
+}
+
 #' Build full and phytochemical trees from Open Tree of Life OTT IDs
 #'
 #' Resolves paraphyletic/broken genus nodes via exemplar species OTT IDs when
@@ -460,16 +471,8 @@ get_trees <- function(
   if (all(is.na(ott_ids_normalized))) {
     tree_taxa_full <- build_placeholder_tree(character(), df_counted)
     tree_taxa_phyto <- build_placeholder_tree(character(), df_counted)
-    taxa_not_in_tree <- df_counted[
-      (is.finite(df_counted$compounds_count) &
-        df_counted$compounds_count > 0L) |
-        (is.finite(df_counted$ethnobotanical_count) &
-          df_counted$ethnobotanical_count > 0L),
-      ,
-      drop = FALSE
-    ]
     return(list(
-      taxa_not_in_tree = taxa_not_in_tree,
+      taxa_not_in_tree = taxa_missing_from_tree(df_counted, tree_taxa_full),
       tree_taxa_full = tree_taxa_full,
       tree_taxa_phyto = tree_taxa_phyto
     ))
@@ -532,18 +535,8 @@ get_trees <- function(
     resolve_family_subtree(phyto_query_ids)
   }
 
-  tree_tip_labels_full <- unique(as.character(
-    tree_taxa_full$tip.label[
-      !is.na(tree_taxa_full$tip.label) & nzchar(tree_taxa_full$tip.label)
-    ]
-  ))
-
-  in_tree_tips <- as.character(df_counted$taxon_name) %in%
-    tree_tip_labels_full
-  taxa_not_in_tree <- df_counted[!in_tree_tips & phyto_mask, , drop = FALSE]
-
   result <- list(
-    taxa_not_in_tree = taxa_not_in_tree,
+    taxa_not_in_tree = taxa_missing_from_tree(df_counted, tree_taxa_full),
     tree_taxa_full = tree_taxa_full,
     tree_taxa_phyto = tree_taxa_phyto
   )

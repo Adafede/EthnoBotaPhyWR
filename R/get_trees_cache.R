@@ -50,6 +50,8 @@ get_trees_cache_key <- function(
 #' Return cached tree result or build and atomically persist to `.rda`
 #'
 #' Star-tree fallbacks (`attr(, "otl_failed")`) are returned without caching.
+#' The taxa not in a cached tree are taken from `df_counted`, whose columns the
+#' key covers only in part.
 #' @noRd
 get_trees_cached <- function(
   ott_ids,
@@ -75,7 +77,12 @@ get_trees_cached <- function(
   if (file.exists(cache_file)) {
     cache_env <- new.env(parent = emptyenv())
     load(cache_file, envir = cache_env)
-    return(get(cache_object_name, envir = cache_env, inherits = FALSE))
+    result <- get(cache_object_name, envir = cache_env, inherits = FALSE)
+    result$taxa_not_in_tree <- taxa_missing_from_tree(
+      df_counted,
+      result$tree_taxa_full
+    )
+    return(result)
   }
 
   result <- get_trees(

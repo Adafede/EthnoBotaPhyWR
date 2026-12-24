@@ -125,15 +125,19 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   )
 
   # A species without an OTT ID cannot be placed, but its compound counts for
-  # the genus
+  # the genus; a synonym sharing the OTT ID of a species is not a second species
   mock_subtaxa <- rbind(
     mock_subtaxa,
     data.frame(
-      taxon = "Q14",
-      taxon_name = "GenAlpha four",
+      taxon = c("Q14", "Q25"),
+      taxon_name = c("GenAlpha four", "GenBeta synonym"),
       taxon_rank = "Q7432",
       stringsAsFactors = FALSE
     )
+  )
+  mock_otts <- rbind(
+    mock_otts,
+    data.frame(taxon = "Q25", taxon_id_ott = "22", stringsAsFactors = FALSE)
   )
   mock_compounds <- rbind(
     mock_compounds,
@@ -245,6 +249,10 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   cnt_df <- res$df_taxa_ethno_counted
   expect_identical(
     cnt_df$ethnobotanical_count[cnt_df$taxon_name == "GenBeta"],
+    2L
+  )
+  expect_identical(
+    cnt_df$species_count[cnt_df$taxon_name == "GenBeta"],
     2L
   )
   # GenAlpha: QC1, QC2, QC6, QC9 are four compounds but three connectivity

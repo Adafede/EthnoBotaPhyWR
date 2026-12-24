@@ -6,8 +6,8 @@
 - Bundles curated *Orchidaceae* datasets (`orchids_compounds`,
   `orchids_compound_classes`, `orchids_ethnobotanical`) as plain `data.frame`
   objects alongside precomputed tree caches
-  (`trees_bea1a08977d727d1179d37e3ed617dd4`,
-  `trees_294e418b45a7abf61a381a7468424af8`) and iTOL v6 exports in
+  (`trees_39cf1e4e3aac0dd89b86899eae0fce5d`,
+  `trees_32bf15e95b87443cf5ba34f70deb44c0`) and iTOL v6 exports in
   `inst/extdata/itol/`.
 
 ## Trees
@@ -21,17 +21,21 @@
 - Tips that Open Tree of Life labels with a qualified name of the form "Genus
   (genus in kingdom ...)" are matched to their taxon instead of staying in the
   tree under that label, without data. Four *Orchidaceae* genera were affected.
+- Taxa not in a cached tree are listed with the counts of the current run.
 - A failed Open Tree of Life request no longer writes its star-tree fallback to
   the tree cache.
 - Exemplar species per genus no longer depend on SPARQL row order.
 
 ## Statistics
 
-- Blomberg's $K$ is the exact PIC/GLS statistic on tips with data, with a
-  permutation test that leaves `.Random.seed` untouched. It is computed on the
-  logit empirical Bayes ethnobotanical rate of genera with known species rather
-  than on the number of used species, which carried the signal of genus size.
-  For *Orchidaceae*, $K = 0.009$ ($p = 0.005$) on the full genus tree.
+- Blomberg's $K$ is the exact PIC/GLS statistic on tips with data, and its test
+  leaves `.Random.seed` untouched. It is computed on the logit empirical Bayes
+  ethnobotanical rate of genera with known species rather than on the number of
+  used species, which carried the signal of genus size. As the rate still varies
+  with species count, the null distribution draws uses from the prior given the
+  species count of each genus instead of permuting genera. For *Orchidaceae*,
+  $K = 0.008$ ($p = 0.001$) on the full genus tree. $K$ is no longer reported
+  for the tree of genera with records, which are selected for their use.
 - Hot clades are tested once, on the full genus tree and against all known
   species of the family. Clades of the tree of genera with records and of the
   collapsed tree take the result of the full-tree clade they span. Species-level
@@ -40,16 +44,26 @@
 - Clade tooltips show the used and known species of the clade, and no value
   where there is none.
 - Empirical Bayes rates (`ethnobotanical_rate_eb`) use the Kleinman (1973)
-  moment estimator, and taxa with `species_count = 0` receive the prior mean
+  moment estimator, with the mean and the dispersion of the prior both weighted
+  by species count, and taxa with `species_count = 0` receive the prior mean
   instead of counting as one species without use. For *Orchidaceae*, 455 genera
-  change from 0.00916 to 0.0186.
+  change from 0.00916 to 0.0197, and genera with few species are shrunk more:
+  *Ischnogyne*, whose only species is used, has a rate of 0.092. All genus trees
+  show the rates of the table.
+- `species_count` counts species by Open Tree ID, as `ethnobotanical_count`
+  does, instead of by Wikidata ID. For *Orchidaceae*, 60 genera change.
+- The association of uses and compounds across genera is also tested among
+  genera of similar species count, as species-rich genera are more likely to
+  have both. For *Orchidaceae*, the odds ratio is 16.1 instead of 27.6 across
+  all genera with known species. Neither accounts for research effort.
 - `shannon_diversity` and `hill_q1` are `NA` for genera without a classified
   compound instead of 0, which is the entropy of a genus with a single
   superclass. For *Orchidaceae*, 1,204 genera change.
 - `compounds_residual` is fitted on genera with known species only; genera with
   `species_count = 0` get `NA`.
-- The family-vs-LOTUS connectivity enrichment counts carriers over all family
-  taxa, matching the family total.
+- The connectivity enrichment of the family against all other taxa in Wikidata,
+  previously described as LOTUS, counts carriers over all family taxa, matching
+  the family total.
 - Ancestral states are reconstructed with descendants visited before their
   ancestors and tip variances scaled consistently.
 
@@ -68,6 +82,9 @@
   subspecies and forms. For *Orchidaceae*, 6 genera change (*Dendrobium* 559 to
   529); *Nervilia* (50 to 46) no longer meets `n_compounds_count_min = 50` and
   its species leave the species-level outputs.
+- Compounds of species without an Open Tree ID count towards their genus. For
+  *Orchidaceae*, 4 genera change (*Eulophia* 6 to 20, *Vanda* 16 to 19,
+  *Calanthe* 41 to 43, *Cryptochilus* 0 to 1).
 - Representative compounds per connectivity layer no longer depend on SPARQL row
   order.
 
@@ -86,6 +103,9 @@
   class, 38 of them no superclass and 8 no pathway.
 - `orchids_compounds` holds one row per taxon and connectivity layer (2,826
   rows).
+- `orchids_ethnobotanical` has corrected identifiers for six species (*Coelogyne
+  cantonensis*, *Dendrobium transparens*, *Eulophia hians*, *Hetaeria obliqua*,
+  *Luisia trichorrhiza* and *Ophrys holosericea*).
 - *Orchidaceae* tables, figures, iTOL files, log, and tree caches are
   regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier.
 

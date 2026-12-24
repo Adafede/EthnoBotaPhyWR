@@ -122,7 +122,7 @@ log_phylo_signal <- function(sig, label) {
         paste0(
           "Phylogenetic signal of the empirical Bayes ethnobotanical rate ",
           "across %s (Blomberg's K): ",
-          "K = %.3f (permutation p = %.3f across %d contrasts)"
+          "K = %.3f (p = %.3f given species counts, %d contrasts)"
         ),
         label,
         sig$K,

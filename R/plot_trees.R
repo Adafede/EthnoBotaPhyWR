@@ -721,7 +721,6 @@ plot_trees <- function(
   tree_data_raw <- analysis$tree_data_raw
   tree_data_phyto <- analysis$tree_data_phyto
   phylo_signal_full <- analysis$phylo_signal_full
-  phylo_signal_phyto <- analysis$phylo_signal_phyto
 
   layout_full <- estimate_tree_layout(
     tree_taxa_full,
@@ -800,7 +799,6 @@ plot_trees <- function(
     layout_circular = layout_circular,
     layout_phyto = layout_phyto,
     phylo_signal_full = phylo_signal_full,
-    phylo_signal_phyto = phylo_signal_phyto,
     tree_data_phyto = tree_data_phyto
   )
 }

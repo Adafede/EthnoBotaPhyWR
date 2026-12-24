@@ -11,8 +11,9 @@
 #' clades as an exploratory PRDS approximation. Blomberg's `K` is attached as
 #' `attr(result, "phylo_signal")` when `compute_signal = TRUE`. When `df` has
 #' `species_count`, `K` is that of the logit empirical Bayes rate over tips with
-#' known species, so that it does not measure the signal of taxon size;
-#' otherwise it is that of `log1p(value)`.
+#' known species, tested against uses drawn from `eb_prior` given the species
+#' count of each tip, as the rate itself varies with that count; otherwise it is
+#' that of `log1p(value)`, tested by shuffling tips.
 #'
 #' @noRd
 calculate_branches_values <- function(
@@ -125,12 +126,13 @@ calculate_branches_values <- function(
   )
 
   valid_tips <- is.finite(tip_val_vec) & tip_val_vec >= 0
+  eb_prior <- eb_prior %||%
+    eb_beta_prior(tip_val_vec[valid_tips], tip_sp_vec[valid_tips])
   tip_eb_vec <- rep(NA_real_, n_tips)
   tip_eb_vec[valid_tips] <- eb_beta_binomial_rate(
     k = tip_val_vec[valid_tips],
     n = tip_sp_vec[valid_tips],
-    prior = eb_prior %||%
-      eb_beta_prior(tip_val_vec[valid_tips], tip_sp_vec[valid_tips])
+    prior = eb_prior
   )
 
   partitions <- if (n_nodes > 0L) ape::prop.part(tree) else list()
@@ -160,12 +162,21 @@ calculate_branches_values <- function(
   hot_res <- compute_hot_nodes(partitions, tip_val_vec, tip_sp_vec, valid_tips)
   asr_vals <- felsenstein_asr(tree, tip_val_vec, tip_w_vec)
   phylo_signal <- if (isTRUE(compute_signal)) {
-    signal_trait <- if ("species_count" %in% names(df)) {
-      ifelse(tip_sp_vec > 0, stats::qlogis(tip_eb_vec), NA_real_)
+    if ("species_count" %in% names(df)) {
+      draw_unstructured_use <- function() {
+        n <- round(tip_sp_vec)
+        p <- stats::rbeta(n_tips, eb_prior[1L], eb_prior[2L])
+        k <- stats::rbinom(n_tips, n, p)
+        stats::qlogis(eb_beta_binomial_rate(k, n, eb_prior))
+      }
+      compute_blombergs_k(
+        tree,
+        ifelse(tip_sp_vec > 0, stats::qlogis(tip_eb_vec), NA_real_),
+        null_draw = draw_unstructured_use
+      )
     } else {
-      log1p(pmax(0, tip_val_vec))
+      compute_blombergs_k(tree, log1p(pmax(0, tip_val_vec)))
     }
-    compute_blombergs_k(tree, signal_trait)
   } else {
     NULL
   }
@@ -330,11 +341,14 @@ analyze_tree_traits <- function(
     tree_data_raw
   }
 
+  # Genera are in this tree because they have a record, so the use of its tips
+  # carries no signal that could be tested
   phyto_res <- compute_enriched_tree(
     tree_taxa_phyto,
     df_counted_plot,
     compound_summary_by_label,
     genus = genus,
+    compute_signal = FALSE,
     reference = reference,
     eb_prior = eb_prior
   )
@@ -348,7 +362,6 @@ analyze_tree_traits <- function(
     tree_data = tree_data,
     tree_data_raw = tree_data_raw,
     tree_data_phyto = phyto_res$data,
-    phylo_signal_full = uncollapsed_res$phylo_signal,
-    phylo_signal_phyto = phyto_res$phylo_signal
+    phylo_signal_full = uncollapsed_res$phylo_signal
   )
 }

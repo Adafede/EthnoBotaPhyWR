@@ -381,7 +381,6 @@ analyze_and_plot_trees <- function(
     analysis = analysis_gen
   )
   log_phylo_signal(analysis_gen$phylo_signal_full, "full genus tree")
-  log_phylo_signal(analysis_gen$phylo_signal_phyto, "active phyto genus tree")
   logger::log_info(
     "Clade-level hypergeometric hot-node analysis of the full genus tree ",
     "identified ",
@@ -533,7 +532,10 @@ export_pipeline_outputs <- function(
 #'   Neither accounts for research effort.
 #' - Computes Grafen branch lengths, Felsenstein pruning ML ancestral states,
 #'   and Blomberg's `K` phylogenetic signal of the logit empirical Bayes
-#'   ethnobotanical rate across genera with known species.
+#'   ethnobotanical rate across the genera of the full tree with known species.
+#'   The null distribution draws the used species of each genus from the
+#'   Beta-Binomial prior given its species count, independently of the tree, so
+#'   that a signal of species richness alone is not taken for one of use.
 #' - Tests each clade of the full genus tree for enrichment in ethnobotanical
 #'   species against all known species of the family (species-weighted
 #'   hypergeometric test, `is_hot_node`). Clades of the other genus trees take

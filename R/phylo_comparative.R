@@ -338,16 +338,27 @@ eval_pic_mse_matrix <- function(pic_spec, x_mat) {
   )
 }
 
-#' Analytical Blomberg's K and permutation test on tip values
+#' Analytical Blomberg's K and randomization test on tip values
+#'
+#' `p_val` is the share of null data sets with a `K` at least as large as the
+#' observed one.
 #'
 #' @param tree `phylo` object.
 #' @param tip_val_vec Numeric vector of tip values on the scale analyzed; tips
 #' with a non-finite value are left out.
-#' @param n_perm Integer number of tip-shuffle permutations.
+#' @param n_perm Integer number of null data sets.
 #' @param seed Integer RNG seed (caller `.Random.seed` is restored on exit).
+#' @param null_draw Function without arguments returning one null vector of tip
+#' values; the finite tip values are shuffled when `NULL`.
 #' @return List with `K`, `p_val`, and `n_contrasts`.
 #' @noRd
-compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
+compute_blombergs_k <- function(
+  tree,
+  tip_val_vec,
+  n_perm = 999L,
+  seed = 42L,
+  null_draw = NULL
+) {
   n_tips <- ape::Ntip(tree)
   fin_idx <- which(is.finite(tip_val_vec))
   if (
@@ -402,30 +413,31 @@ compute_blombergs_k <- function(tree, tip_val_vec, n_perm = 199L, seed = 42L) {
   x_mat <- matrix(0, nrow = n_s, ncol = n_perm + 1L)
   x_mat[, 1L] <- x_sig
   for (j in seq_len(n_perm)) {
-    x_mat[, j + 1L] <- sample(x_sig)
+    x_mat[, j + 1L] <- if (is.null(null_draw)) {
+      sample(x_sig)
+    } else {
+      null_draw()[tip_idx_orig]
+    }
   }
 
   eval_res <- eval_pic_mse_matrix(pic_spec, x_mat)
-  mse_obs <- eval_res$mse[1L]
-  mse_perm <- eval_res$mse[-1L]
-  a_hat <- eval_res$root_state[1L]
-  one_cinv_one <- 1 / pic_spec$root_var
+  mse0 <- colSums((x_mat - rep(eval_res$root_state, each = n_s))^2) /
+    (n_s - 1L)
+  mse_ratio <- mse0 / eval_res$mse
 
+  one_cinv_one <- 1 / pic_spec$root_var
   tr_c <- sum(ape::node.depth.edgelength(tr_bin)[seq_len(n_s)])
-  mse0 <- sum((x_sig - a_hat)^2) / (n_s - 1L)
   s_factor <- (tr_c - n_s / one_cinv_one) / (n_s - 1L)
-  k_stat <- if (
-    is.finite(mse_obs) &&
-      mse_obs > 0 &&
-      is.finite(s_factor) &&
-      s_factor > 0
-  ) {
-    (mse0 / mse_obs) / s_factor
+  k_stat <- if (is.finite(mse_ratio[1L]) && s_factor > 0) {
+    mse_ratio[1L] / s_factor
   } else {
     NA_real_
   }
 
-  p_sig <- (sum(mse_perm <= mse_obs, na.rm = TRUE) + 1) / (n_perm + 1)
+  # Shuffles can only tie with the observed value up to rounding
+  p_sig <- (sum(mse_ratio[-1L] >= mse_ratio[1L] * (1 - 1e-12), na.rm = TRUE) +
+    1) /
+    (n_perm + 1)
   list(
     K = as.numeric(k_stat),
     p_val = as.numeric(p_sig),

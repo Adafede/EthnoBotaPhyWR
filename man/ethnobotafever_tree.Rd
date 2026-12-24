@@ -90,6 +90,9 @@ Executes the full analysis pipeline:
 \item Counts compounds (\code{compounds_count}) as distinct InChIKey connectivity
 layers, for genera over the genus and its species, varieties, subspecies
 and forms, so stereoisomers reported in different species count once.
+\item Counts known (\code{species_count}) and used (\code{ethnobotanical_count}) species of
+a genus as distinct Open Tree of Life IDs, so synonyms sharing one count
+once.
 \item Resolves Open Tree of Life synthetic subtrees in a single batch query,
 substituting exemplar species OTT IDs (\code{exemplar_ott_id}) for paraphyletic
 genera and matching tips by \verb{ott<ID>} suffix. Trees hold only taxa placed

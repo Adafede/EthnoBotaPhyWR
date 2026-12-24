@@ -500,6 +500,9 @@ export_pipeline_outputs <- function(
 #' - Counts compounds (`compounds_count`) as distinct InChIKey connectivity
 #'   layers, for genera over the genus and its species, varieties, subspecies
 #'   and forms, so stereoisomers reported in different species count once.
+#' - Counts known (`species_count`) and used (`ethnobotanical_count`) species of
+#'   a genus as distinct Open Tree of Life IDs, so synonyms sharing one count
+#'   once.
 #' - Resolves Open Tree of Life synthetic subtrees in a single batch query,
 #'   substituting exemplar species OTT IDs (`exemplar_ott_id`) for paraphyletic
 #'   genera and matching tips by `ott<ID>` suffix. Trees hold only taxa placed

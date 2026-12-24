@@ -191,8 +191,10 @@ compute_hill_diversity <- function(taxa_compounds_classes) {
 
 #' Species, uses and compounds per genus
 #'
-#' Compounds are the distinct InChIKey connectivity layers across the genus, its
-#' species and its infraspecific taxa, with or without an OTT ID.
+#' Species and uses are counted as distinct OTT IDs, so that synonyms sharing
+#' one count once in both. Compounds are the distinct InChIKey connectivity
+#' layers across the genus, its species and its infraspecific taxa, with or
+#' without an OTT ID.
 #'
 #' @param taxa_gen_ott,taxa_spe_ott Genera and species with an OTT ID.
 #' @param genus_compounds Output of `map_compounds_to_genera()`.
@@ -208,7 +210,7 @@ aggregate_genus_counts <- function(
 ) {
   spe_counts_by_genus <- taxa_spe_ott |>
     tidytable::summarize(
-      species_count = tidytable::n_distinct(taxon),
+      species_count = tidytable::n_distinct(taxon_id_ott),
       .by = generic_epithet
     )
   cpd_counts_by_genus <- genus_compounds |>

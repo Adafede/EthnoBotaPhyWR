@@ -99,7 +99,7 @@ Cephalanthera longifolia	Q157427	887674
 Chysis laevis	Q5118613	193319
 Cleisostoma williamsonii	Q15236105	3975424
 Coeloglossum viride	Q22782964	904688
-Coelogyne cantonensis	Q88983962	3992108
+Coelogyne cantonensis	Q88983962	371868
 Coelogyne corymbosa	Q1595689	382826
 Coelogyne cristata	Q2673410	356312
 Coelogyne fimbriata	Q5140656	801427
@@ -193,7 +193,7 @@ Dendrobium salaccense	Q15239059	115530
 Dendrobium subulatum	Q15461743	3988631
 Dendrobium teretifolium	Q15464425	3989586
 Dendrobium tosaense	Q11178083	33462
-Dendrobium transparens	Q4037208	3979474
+Dendrobium transparens	Q4037208	3988713
 Dendrolirium lasiopetalum	Q24853002	3979474
 Desmotrichum fimbriatum	Q95976374	3989769
 Dichaea morrisii	Q15449535	386059
@@ -224,7 +224,7 @@ Eulophia ensata	Q5409474	3981591
 Eulophia epidendraea	Q15443753	3981580
 Eulophia graminea	Q15240012	492766
 Eulophia herbacea	Q11126803	3981491
-Eulophia hians	Q81937885	5759590
+Eulophia hians	Q15444125	3981478
 Eulophia nuda	Q13111972	762983
 Eulophia ochreata	Q15444050	3981581
 Eulophia ovalis	Q15444420	3981530
@@ -278,7 +278,7 @@ Habenaria rhodocheila	Q3338915	3972442
 Habenaria roxburghii	Q15482436	277632
 Habenaria stenopetala	Q15238880	866368
 Herminium lanceum	Q10911570	277614
-Hetaeria oblique	Not found	3973190
+Hetaeria obliqua	Q11080629	3973190
 Himantoglossum hircinum	Q159296	621554
 Himantoglossum jankae	Q21271191	5744687
 Himantoglossum robertianum	Q2060801	48775
@@ -294,7 +294,7 @@ Liparis paradoxa	Q109474251	3980591
 Liparis rostrata	Q11180410	3980720
 Listera ovata	Q157437	27841
 Luisia tenuifolia	Q15468885	3975291
-Luisia trichorhiza	Not found	605389
+Luisia trichorrhiza	Q15469091	605389
 Luisia tristis	Q11176389	734943
 Luisia zeylanica	Q109475456	852158
 Malaxis acuminata	Q11148044	489669
@@ -324,7 +324,7 @@ Oncidium ascendens	Q39385793	939031
 Oncidium graminifolium	Q4524706	251516
 Oncidium sphacelatum	Q3005570	300568
 Ophrys apifera	Q159291	753610
-Ophrys holosericea	Q161487	753610
+Ophrys holosericea	Q161487	700478
 Ophrys insectifera	Q158927	480785
 Ophrys reinholdii	Q2141620	1057144
 Ophrys scolopax	Q937813	140396

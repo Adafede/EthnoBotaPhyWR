@@ -186,6 +186,25 @@ test_that("Beta-Binomial EB gives the prior mean to taxa without known species",
   expect_identical(eb(c(1, NA), c(2, 3))[2L], NA_real_)
 })
 
+test_that("Beta-Binomial EB weights mean and dispersion alike when richness varies", {
+  eb <- pkg_internal("eb_beta_binomial_rate")
+  # A few monotypic taxa in use among many species-rich taxa without use
+  k <- c(rep(1, 4), rep(0, 16), rep(2, 10))
+  n <- c(rep(1, 10), rep(5, 10), rep(100, 10))
+
+  # Kleinman (1973) with weights n: the expected weighted sum of squares is
+  # m (1 - m) (rho B + (1 - rho) A)
+  m <- sum(k) / sum(n)
+  s <- sum(n * (k / n - m)^2)
+  a <- length(n) - 1
+  b <- sum(n) - sum(n^2) / sum(n)
+  rho <- (s / (m * (1 - m)) - a) / (b - a)
+  conc <- 1 / rho - 1
+  expect_gt(conc, 1)
+  expect_lt(conc, 200)
+  expect_equal(eb(k, n), (k + m * conc) / (n + conc), tolerance = 1e-12)
+})
+
 test_that("Beta-Binomial EB clamps the concentration when there is no overdispersion", {
   eb <- pkg_internal("eb_beta_binomial_rate")
   # Var(k / n) below binomial noise -> rho <= 0 -> alpha + beta = 200

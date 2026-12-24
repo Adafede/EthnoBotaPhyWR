@@ -768,6 +768,25 @@ test_that("log_genus_summary_and_fisher logs both all-genera and non-empty Fishe
     lines
   )))
   expect_gt(unname(ft_out$all$estimate), unname(ft_out$nonempty$estimate))
+
+  # Use and compounds both follow species count and are unrelated given it
+  df_size <- data.frame(
+    taxon_name = paste0("G", 1:80),
+    taxon = paste0("Q", 1:80),
+    taxon_id_ott = as.character(1:80),
+    species_count = rep(c(1L, 100L), each = 40L),
+    ethnobotanical_count = rep(c(1:0, 1:0), c(8L, 32L, 32L, 8L)),
+    compounds_count = c(
+      rep(c(1L, 0L, 0L, 0L), 10L),
+      rep(c(1L, 1L, 1L, 0L), 10L)
+    )
+  )
+  ft_size <- with_test_log_appender(
+    logger::appender_file(log_path),
+    log_fisher(df_size, "TestFam")
+  )
+  expect_lt(ft_size$nonempty$p.value, 0.05)
+  expect_equal(unname(ft_size$by_richness$estimate), 1)
   expect_equal(
     unname(ft_out$nonempty$estimate),
     unname(

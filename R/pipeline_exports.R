@@ -73,7 +73,45 @@ log_genus_summary_and_fisher <- function(taxa_ethno_counted, taxon_name) {
     taxa_nonempty,
     "non-empty genera (species_count > 0)"
   )
-  invisible(list(all = ft_all, nonempty = ft_nonempty))
+  invisible(list(
+    all = ft_all,
+    nonempty = ft_nonempty,
+    by_richness = log_richness_stratified_test(taxa_nonempty)
+  ))
+}
+
+#' Exact conditional test of use against compounds within strata of genera whose
+#' species counts share the same power of two
+#' @noRd
+log_richness_stratified_test <- function(df) {
+  richness <- floor(log2(df$species_count))
+  # `mantelhaen.test()` refuses strata of a single genus
+  keep <- richness %in% richness[duplicated(richness)]
+  tab <- table(
+    has_ethno = df$ethnobotanical_count[keep] >= 1L,
+    has_cpd = df$compounds_count[keep] >= 1L,
+    richness = richness[keep]
+  )
+  if (any(dim(tab) < 2L)) {
+    return(NULL)
+  }
+  mh <- stats::mantelhaen.test(tab, exact = TRUE)
+  logger::log_info(
+    sprintf(
+      paste0(
+        "... Exact conditional test of the same association among genera of ",
+        "similar species count (%d strata, n = %d): ",
+        "OR = %.2f (95%% CI [%.2f, %.2f], p = %.3g)"
+      ),
+      dim(tab)[3L],
+      sum(tab),
+      unname(mh$estimate),
+      mh$conf.int[1L],
+      mh$conf.int[2L],
+      mh$p.value
+    )
+  )
+  mh
 }
 
 #' @noRd

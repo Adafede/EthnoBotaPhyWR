@@ -524,10 +524,13 @@ export_pipeline_outputs <- function(
 #'   Beta-Binomial shrunken ethnobotanical rates (`ethnobotanical_rate_eb`),
 #'   and log-log OLS compound residuals adjusted for species richness
 #'   (`compounds_residual`).
-#' - Tests family-wide chemotaxonomic scaffold enrichment against LOTUS
-#'   (hypergeometric test with Benjamini-Hochberg FDR and Haldane-Anscombe
-#'   `log2` odds ratio) and ethnobotanical-phytochemical association across
-#'   genera (Fisher's exact test).
+#' - Tests family-wide chemotaxonomic scaffold enrichment against all other taxa
+#'   with a compound in Wikidata, LOTUS records included (hypergeometric test
+#'   with Benjamini-Hochberg FDR and Haldane-Anscombe `log2` odds ratio).
+#' - Tests the association of reported uses and reported compounds across genera
+#'   with Fisher's exact test and, because species-rich genera are more likely
+#'   to have both, with an exact conditional test stratified by species count.
+#'   Neither accounts for research effort.
 #' - Computes Grafen branch lengths, Felsenstein pruning ML ancestral states,
 #'   and Blomberg's `K` phylogenetic signal of the logit empirical Bayes
 #'   ethnobotanical rate across genera with known species.

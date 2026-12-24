@@ -147,6 +147,37 @@ test_that("get_trees_cached uses cache hit and writes missing cache offline", {
   expect_identical(res2$tree_taxa_full$tip.label, res1$tree_taxa_full$tip.label)
 })
 
+test_that("taxa not in a cached tree carry the counts of the current run", {
+  cached_fn <- pkg_internal("get_trees_cached")
+  cache_dir <- tempfile("tree_cache_")
+  on.exit(unlink(cache_dir, recursive = TRUE), add = TRUE)
+  testthat::local_mocked_bindings(
+    query_otl_induced = function(ids_int) {
+      list(
+        tree = ape::read.tree(text = "(GenusA_ott10,GenusB_ott20);"),
+        broken = character(),
+        error = NULL
+      )
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  df <- data.frame(
+    taxon_name = c("GenusA", "GenusB", "GenusC"),
+    taxon_id_ott = c("10", "20", "30"),
+    compounds_count = c(3L, 0L, 0L),
+    species_count = c(5L, 6L, 7L),
+    ethnobotanical_count = c(0L, 2L, 1L),
+    stringsAsFactors = FALSE
+  )
+  first <- cached_fn(df$taxon_id_ott, df, "TestFamily", cache_dir)
+  expect_identical(first$taxa_not_in_tree$species_count, 7L)
+
+  df$species_count <- c(5L, 6L, 9L)
+  second <- cached_fn(df$taxon_id_ott, df, "TestFamily", cache_dir)
+  expect_length(list.files(cache_dir), 1L)
+  expect_identical(second$taxa_not_in_tree, df[3L, ])
+})
+
 test_that("get_trees validates inputs and maps mocked OTL subtrees with exemplar swaps", {
   get_tr <- pkg_internal("get_trees")
 

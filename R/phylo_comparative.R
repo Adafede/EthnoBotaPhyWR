@@ -1,24 +1,53 @@
-#' Beta-Binomial Empirical Bayes rates
+#' Beta prior of the Empirical Bayes rates
 #'
-#' Posterior mean `(k + alpha) / (n + alpha + beta)` of a Beta(`alpha`, `beta`)
-#' prior fitted by the method of moments to the proportions `k / n` of taxa
-#' with `n > 0` (Kleinman 1973, \doi{10.1080/01621459.1973.10481332}): prior
-#' mean `m = sum(k) / sum(n)`; intra-class correlation
-#' `rho = (var(k / n) / (m (1 - m)) - h) / (1 - h)` with `h = mean(1 / n)`,
-#' which removes binomial sampling noise from `var(k / n)`; concentration
-#' `alpha + beta = 1 / rho - 1` clamped to `[1, 200]` (200 when `rho <= 0`,
-#' 1 when all `n = 1`, where `rho` is not identified). When `m` is 0 or 1 or
-#' the variance is 0, `alpha + beta = 2` and `alpha`, `beta` are floored at
-#' `1e-3` so the prior stays proper. Taxa with `n = 0` have no observation and
-#' receive the prior mean.
+#' Beta(`alpha`, `beta`) prior fitted by the method of moments to the
+#' proportions `k / n` of taxa with `n > 0`, weighted by `n` (Kleinman 1973,
+#' \doi{10.1080/01621459.1973.10481332}): prior mean `m = sum(k) / sum(n)`;
+#' intra-class correlation `rho = (s / (m (1 - m)) - a) / (b - a)` with
+#' `s = sum(n (k / n - m)^2)`, `a = N - 1` for `N` taxa and
+#' `b = sum(n) - sum(n^2) / sum(n)`, which removes binomial sampling noise from
+#' `s`; concentration `alpha + beta = 1 / rho - 1` clamped to `[1, 200]` (200
+#' when `rho <= 0`, 1 when all `n = 1`, where `rho` is not identified). When `m`
+#' is 0 or 1 or all proportions are equal, `alpha + beta = 2` and `alpha`,
+#' `beta` are floored at `1e-3` so the prior stays proper.
 #'
 #' @param k Numeric. Taxa with ethnobotanical use (successes), `0 <= k <= n`.
 #' @param n Numeric. Known species (trials).
 #'
+#' @return Numeric vector `c(alpha, beta)`; `NA` when no taxon has `n > 0`.
+#' @noRd
+eb_beta_prior <- function(k, n) {
+  obs <- is.finite(k) & is.finite(n) & n > 0
+  if (!any(obs)) {
+    return(c(NA_real_, NA_real_))
+  }
+  k <- k[obs]
+  n <- n[obs]
+  m <- sum(k) / sum(n)
+  if (m > 0 && m < 1 && any(k / n != k[1L] / n[1L])) {
+    s <- sum(n * (k / n - m)^2)
+    a <- length(n) - 1
+    b <- sum(n) - sum(n^2) / sum(n)
+    rho <- if (any(n > 1)) (s / (m * (1 - m)) - a) / (b - a) else 1
+    conc <- if (rho <= 0) 200 else max(1, min(200, 1 / rho - 1))
+    c(m, 1 - m) * conc
+  } else {
+    pmax(1e-3, 2 * c(m, 1 - m))
+  }
+}
+
+#' Beta-Binomial Empirical Bayes rates
+#'
+#' Posterior mean `(k + alpha) / (n + alpha + beta)`. Taxa with `n = 0` have no
+#' observation and receive the prior mean.
+#'
+#' @inheritParams eb_beta_prior
+#' @param prior Numeric. `c(alpha, beta)`.
+#'
 #' @return Numeric vector of posterior mean rates in `(0, 1)`; `NA` where `k`
 #' or `n` is missing.
 #' @noRd
-eb_beta_binomial_rate <- function(k, n) {
+eb_beta_binomial_rate <- function(k, n, prior = eb_beta_prior(k, n)) {
   k <- as.numeric(k)
   n <- as.numeric(n)
   stopifnot(length(k) == length(n))
@@ -27,23 +56,7 @@ eb_beta_binomial_rate <- function(k, n) {
     stop("eb_beta_binomial_rate requires 0 <= k <= n")
   }
   rate <- rep(NA_real_, length(k))
-  obs <- ok & n > 0
-  if (!any(obs)) {
-    return(rate)
-  }
-  m <- sum(k[obs]) / sum(n[obs])
-  v <- stats::var(k[obs] / n[obs])
-  if (m > 0 && m < 1 && is.finite(v) && v > 0) {
-    h <- mean(1 / n[obs])
-    rho <- if (h < 1) (v / (m * (1 - m)) - h) / (1 - h) else 1
-    conc <- if (rho <= 0) 200 else max(1, min(200, 1 / rho - 1))
-    alpha <- m * conc
-    beta <- (1 - m) * conc
-  } else {
-    alpha <- max(1e-3, 2 * m)
-    beta <- max(1e-3, 2 * (1 - m))
-  }
-  rate[ok] <- (k[ok] + alpha) / (n[ok] + alpha + beta)
+  rate[ok] <- (k[ok] + prior[1L]) / (n[ok] + sum(prior))
   rate
 }
 

@@ -522,7 +522,7 @@ test_that("pipeline aggregation, hill diversity, and blank_to_na helpers handle 
   )
   enr_res <- sum_enr(
     taxa_compounds = t_cpd,
-    lotus_compounds = lotus,
+    wikidata_compounds = lotus,
     taxa_gen = t_gen,
     taxa_spe = t_spe,
     taxa_var = t_var,
@@ -699,7 +699,7 @@ test_that("map_compounds_to_genera covers subspecies (Q68947) and form (Q279749)
   )
   enr <- sum_enr(
     taxa_compounds = cpd,
-    lotus_compounds = lotus,
+    wikidata_compounds = lotus,
     taxa_gen = t_gen,
     taxa_spe = t_spe,
     taxa_var = t_var,

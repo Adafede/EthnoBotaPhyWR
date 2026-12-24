@@ -169,9 +169,12 @@ get_uses_wd <- function(taxon_qid) {
   )
 }
 
-#' Retrieve LOTUS compound annotations from Wikidata
+#' Retrieve the compound annotations of all taxa in Wikidata
+#'
+#' Every "found in taxon" (`wdt:P703`) statement, whether or not it comes from
+#' LOTUS, as for the family (`get_compounds_wd()`)
 #' @noRd
-get_lotus_wd <- function() {
+get_all_compounds_wd <- function() {
   query_qlever_wd(
     sparql_query = paste0(
       "PREFIX wdt: <http://www.wikidata.org/prop/direct/>\n",

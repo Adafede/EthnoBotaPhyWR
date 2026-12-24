@@ -191,11 +191,11 @@ compute_pipeline_tables <- function(
     )
   }
 
-  lotus_compounds <- get_lotus_wd() |>
+  wikidata_compounds <- get_all_compounds_wd() |>
     collapse_to_connectivity()
   summarize_family_enrichment(
     taxa_compounds = taxa_compounds,
-    lotus_compounds = lotus_compounds,
+    wikidata_compounds = wikidata_compounds,
     taxa_gen = raw_data$taxa_gen,
     taxa_spe = raw_data$taxa_spe,
     taxa_var = raw_data$taxa_var,

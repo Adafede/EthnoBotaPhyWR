@@ -313,7 +313,7 @@ test_that("get_results_wd helpers construct valid QLever SPARQL queries and vali
   ott_wd <- pkg_internal("get_ott_ids_wd")
   cpd_wd <- pkg_internal("get_compounds_wd")
   use_wd <- pkg_internal("get_uses_wd")
-  lot_wd <- pkg_internal("get_lotus_wd")
+  lot_wd <- pkg_internal("get_all_compounds_wd")
   q_retry <- pkg_internal("query_wikidata_with_retry")
 
   calls <- new.env(parent = emptyenv())

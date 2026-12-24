@@ -187,7 +187,7 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     get_ott_ids_wd = function(taxon_qid) mock_otts,
     get_compounds_wd = function(taxon_qid) mock_compounds,
     get_uses_wd = function(taxon_qid) mock_uses,
-    get_lotus_wd = function() mock_lotus,
+    get_all_compounds_wd = function() mock_lotus,
     fetch_otl_induced_subtree = function(ids_int, timeout = 30L) {
       list(ids_clean = ids_int, broken = character())
     },
@@ -487,7 +487,7 @@ test_that("ethnobotafever_tree logs Fisher 2x2 enrichment, example families, loc
       }
     },
     get_uses_wd = function(taxon_qid) mock_uses_wd,
-    get_lotus_wd = function() mock_lotus,
+    get_all_compounds_wd = function() mock_lotus,
     fetch_otl_induced_subtree = function(ids_int, timeout = 30L) {
       list(ids_clean = ids_int, broken = character())
     },

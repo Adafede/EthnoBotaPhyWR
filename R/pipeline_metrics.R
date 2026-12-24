@@ -24,7 +24,7 @@ collapse_to_connectivity <- function(df) {
     tidytable::distinct(taxon, connectivity_layer, .keep_all = TRUE)
 }
 
-#' Connectivity-layer enrichment of a family against LOTUS
+#' Connectivity-layer enrichment of a family against Wikidata
 #'
 #' For each connectivity layer (first InChIKey block) reported in the family,
 #' builds the 2 x 2 table of taxa with at least one compound: `a` family taxa
@@ -356,7 +356,7 @@ resolve_exemplar_otts <- function(spe_df) {
 #' @noRd
 summarize_family_enrichment <- function(
   taxa_compounds,
-  lotus_compounds,
+  wikidata_compounds,
   taxa_gen,
   taxa_spe,
   taxa_var,
@@ -370,7 +370,7 @@ summarize_family_enrichment <- function(
     nrow()
   logger::log_info(
     "And ",
-    lotus_compounds |> tidytable::distinct(connectivity_layer) |> nrow(),
+    wikidata_compounds |> tidytable::distinct(connectivity_layer) |> nrow(),
     " unique connectivities were found among all taxa in Wikidata"
   )
   logger::log_info(
@@ -380,11 +380,11 @@ summarize_family_enrichment <- function(
     taxon_name,
     " ..."
   )
-  lotus_outside <- lotus_compounds |>
+  outside_compounds <- wikidata_compounds |>
     tidytable::anti_join(taxa_compounds, by = c("taxon" = "taxon"))
   taxa_compounds_specific <- taxa_compounds |>
     tidytable::anti_join(
-      lotus_outside,
+      outside_compounds,
       by = c("connectivity_layer" = "connectivity_layer")
     )
   logger::log_info(
@@ -439,7 +439,10 @@ summarize_family_enrichment <- function(
       n_genera = tidytable::n_distinct(generic_epithet),
       .by = connectivity_layer
     )
-  conn_enrichment <- connectivity_enrichment(taxa_compounds, lotus_outside) |>
+  conn_enrichment <- connectivity_enrichment(
+    taxa_compounds,
+    outside_compounds
+  ) |>
     tidytable::inner_join(conn_genera, by = "connectivity_layer") |>
     tidytable::arrange(-n_genera, -log2_or)
   enriched_widespread <- conn_enrichment |>
@@ -447,7 +450,7 @@ summarize_family_enrichment <- function(
       n_genera >= n_multiple_genera & q_val < 0.05 & log2_or > 2
     )
   logger::log_info(
-    "... Using hypergeometric enrichment (FDR q < 0.05, log2 OR > 2) vs LOTUS, ",
+    "... Using hypergeometric enrichment (FDR q < 0.05, log2 OR > 2) vs all other taxa in Wikidata, ",
     nrow(enriched_widespread),
     " widespread connectivities (>= ",
     n_multiple_genera,

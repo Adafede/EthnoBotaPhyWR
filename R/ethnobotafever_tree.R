@@ -136,7 +136,6 @@ fetch_pipeline_data <- function(
     taxa_form = taxa_form,
     taxa_gen_ott = taxa_gen_ott,
     taxa_spe_ott = taxa_spe_ott,
-    taxa_infra_ott = taxa_infra_ott,
     family_ott_id = family_ott_id,
     table_ethnobotanical = table_ethnobotanical,
     taxa_compounds_tot = taxa_compounds_tot,
@@ -206,23 +205,30 @@ compute_pipeline_tables <- function(
     taxa_form = raw_data$taxa_form
   )
 
-  genus_agg <- aggregate_genus_counts(
+  genus_compounds <- map_compounds_to_genera(
+    taxa_compounds,
+    raw_data$taxa_gen,
+    raw_data$taxa_spe,
+    raw_data$taxa_var,
+    taxa_subsp = raw_data$taxa_subsp,
+    taxa_form = raw_data$taxa_form
+  )
+  taxa_ethno_counted <- aggregate_genus_counts(
     raw_data$taxa_gen_ott,
     raw_data$taxa_spe_ott,
-    raw_data$taxa_infra_ott,
-    taxa_compounds,
+    genus_compounds,
     raw_data$table_ethnobotanical
   )
-  taxa_gen_ott_cpd <- genus_agg$taxa_gen_ott_cpd
-  taxa_spe_ott_cpd <- genus_agg$taxa_spe_ott_cpd
-  taxa_infra_ott_cpd <- genus_agg$taxa_infra_ott_cpd
-  taxa_ethno_counted <- genus_agg$taxa_ethno_counted
 
   log_genus_summary_and_fisher(taxa_ethno_counted, taxon_name)
 
   sub_agg <- aggregate_species_subset(
     taxa_ethno_counted = taxa_ethno_counted,
-    taxa_spe_ott_cpd = taxa_spe_ott_cpd,
+    taxa_spe_ott_cpd = tidytable::left_join(
+      raw_data$taxa_spe_ott,
+      taxa_compounds,
+      by = "taxon"
+    ),
     table_ethnobotanical = raw_data$table_ethnobotanical,
     taxa_wd = raw_data$taxa_wd,
     n_ethnobotanical_count_min = n_ethnobotanical_count_min,
@@ -265,20 +271,10 @@ compute_pipeline_tables <- function(
     tidytable::pull()
   classes <- classify_smiles_cached(smiles, path_classes)
 
-  gen_names <- tidytable::distinct(taxa_gen_ott_cpd, taxon_name)
-  taxa_compounds_classes <- tidytable::bind_rows(
-    taxa_gen_ott_cpd,
-    tidytable::left_join(
-      gen_names,
-      taxa_spe_ott_cpd,
-      by = c("taxon_name" = "generic_epithet")
-    ),
-    tidytable::left_join(
-      gen_names,
-      taxa_infra_ott_cpd,
-      by = c("taxon_name" = "generic_epithet")
-    )
-  ) |>
+  gen_names <- tidytable::distinct(taxa_ethno_counted, taxon_name)
+  taxa_compounds_classes <- genus_compounds |>
+    tidytable::rename(taxon_name = generic_epithet) |>
+    tidytable::inner_join(gen_names, by = "taxon_name") |>
     tidytable::filter(!is.na(compound_smiles_canonical)) |>
     tidytable::arrange(
       taxon_name,

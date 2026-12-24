@@ -486,20 +486,12 @@ test_that("pipeline aggregation, hill diversity, and blank_to_na helpers handle 
     taxon_id_ott = c("11", "21"),
     stringsAsFactors = FALSE
   )
-  var_ott <- spe_ott[0, , drop = FALSE]
-  cpd_tbl <- data.frame(
-    taxon = c("Q11", "Q21"),
-    compound = c("C1", NA_character_),
+  gen_cpd <- data.frame(
+    generic_epithet = c("Gen1", "Gen2"),
     connectivity_layer = c("IK1", NA_character_),
     stringsAsFactors = FALSE
   )
-  g_res <- agg_gen(
-    gen_ott,
-    spe_ott,
-    var_ott,
-    cpd_tbl,
-    tbl_eth
-  )$taxa_ethno_counted
+  g_res <- agg_gen(gen_ott, spe_ott, gen_cpd, tbl_eth)
   expect_identical(g_res$compounds_count[g_res$taxon_name == "Gen1"], 1L)
   expect_identical(g_res$compounds_count[g_res$taxon_name == "Gen2"], 0L)
   expect_identical(g_res$ethnobotanical_count[g_res$taxon_name == "Gen1"], 0L)

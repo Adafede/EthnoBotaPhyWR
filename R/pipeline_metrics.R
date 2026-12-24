@@ -189,84 +189,34 @@ compute_hill_diversity <- function(taxa_compounds_classes) {
     )
 }
 
+#' Species, uses and compounds per genus
+#'
+#' Compounds are the distinct InChIKey connectivity layers across the genus, its
+#' species and its infraspecific taxa, with or without an OTT ID.
+#'
+#' @param taxa_gen_ott,taxa_spe_ott Genera and species with an OTT ID.
+#' @param genus_compounds Output of `map_compounds_to_genera()`.
+#' @param table_ethnobotanical Data frame with the `taxon_id_ott` of used taxa.
+#'
+#' @return One row per genus of `taxa_gen_ott`.
 #' @noRd
 aggregate_genus_counts <- function(
   taxa_gen_ott,
   taxa_spe_ott,
-  taxa_infra_ott,
-  taxa_compounds,
+  genus_compounds,
   table_ethnobotanical
 ) {
-  taxa_gen_ott_cpd <- taxa_gen_ott |>
-    tidytable::left_join(taxa_compounds, by = "taxon")
-
-  taxa_spe_ott_cpd <- taxa_spe_ott |>
-    tidytable::left_join(taxa_compounds, by = "taxon")
-
-  taxa_infra_ott_cpd <- taxa_infra_ott |>
-    tidytable::inner_join(taxa_compounds, by = "taxon")
-
-  gen_base <- tidytable::distinct(
-    taxa_gen_ott_cpd,
-    taxon,
-    taxon_name,
-    taxon_id_ott
-  )
   spe_counts_by_genus <- taxa_spe_ott |>
     tidytable::summarize(
-      species_count = sum(!is.na(unique(taxon))),
+      species_count = tidytable::n_distinct(taxon),
       .by = generic_epithet
     )
-  # compounds_count: distinct InChIKey connectivity layers across the genus, its
-  # species and its infraspecific taxa
-  cpd_counts_by_genus <- tidytable::bind_rows(
-    tidytable::select(
-      taxa_gen_ott_cpd,
-      taxon,
-      taxon_id_ott,
-      taxon_name,
-      connectivity_layer
-    ),
-    tidytable::inner_join(
-      gen_base,
-      tidytable::select(
-        taxa_spe_ott_cpd,
-        taxon_name = generic_epithet,
-        connectivity_layer
-      ),
-      by = "taxon_name"
-    ),
-    tidytable::inner_join(
-      gen_base,
-      tidytable::select(
-        taxa_infra_ott_cpd,
-        taxon_name = generic_epithet,
-        connectivity_layer
-      ),
-      by = "taxon_name"
-    )
-  ) |>
+  cpd_counts_by_genus <- genus_compounds |>
     tidytable::filter(!is.na(connectivity_layer)) |>
     tidytable::summarize(
       compounds_count = tidytable::n_distinct(connectivity_layer),
-      .by = c(taxon, taxon_id_ott, taxon_name)
+      .by = generic_epithet
     )
-
-  taxa_counted <- gen_base |>
-    tidytable::left_join(
-      cpd_counts_by_genus,
-      by = c("taxon", "taxon_id_ott", "taxon_name")
-    ) |>
-    tidytable::left_join(
-      spe_counts_by_genus,
-      by = c("taxon_name" = "generic_epithet")
-    ) |>
-    tidytable::mutate(
-      compounds_count = tidytable::replace_na(compounds_count, 0L),
-      species_count = tidytable::replace_na(species_count, 0L)
-    ) |>
-    tidytable::relocate(taxon_name, .before = taxon_id_ott) |>
-    tidytable::distinct()
 
   taxa_ethno <- taxa_spe_ott |>
     tidytable::select(generic_epithet, taxon_id_ott) |>
@@ -281,18 +231,22 @@ aggregate_genus_counts <- function(
     ) |>
     tidytable::rename(taxon_name = generic_epithet)
 
-  taxa_ethno_counted <- taxa_counted |>
+  taxa_gen_ott |>
+    tidytable::distinct(taxon, taxon_name, taxon_id_ott) |>
+    tidytable::left_join(
+      cpd_counts_by_genus,
+      by = c("taxon_name" = "generic_epithet")
+    ) |>
+    tidytable::left_join(
+      spe_counts_by_genus,
+      by = c("taxon_name" = "generic_epithet")
+    ) |>
     tidytable::left_join(taxa_ethno, by = "taxon_name") |>
     tidytable::mutate(
+      compounds_count = tidytable::replace_na(compounds_count, 0L),
+      species_count = tidytable::replace_na(species_count, 0L),
       ethnobotanical_count = tidytable::replace_na(ethnobotanical_count, 0L)
     )
-
-  list(
-    taxa_gen_ott_cpd = taxa_gen_ott_cpd,
-    taxa_spe_ott_cpd = taxa_spe_ott_cpd,
-    taxa_infra_ott_cpd = taxa_infra_ott_cpd,
-    taxa_ethno_counted = taxa_ethno_counted
-  )
 }
 
 #' @noRd

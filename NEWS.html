@@ -227,14 +227,14 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./man/trees_bea1a08977d727d1179d37e3ed617dd4.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_bea1a08977d727d1179d37e3ed617dd4</span></a>
+  <a href="./man/trees_39cf1e4e3aac0dd89b86899eae0fce5d.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_39cf1e4e3aac0dd89b86899eae0fce5d</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./man/trees_294e418b45a7abf61a381a7468424af8.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_294e418b45a7abf61a381a7468424af8</span></a>
+  <a href="./man/trees_32bf15e95b87443cf5ba34f70deb44c0.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_32bf15e95b87443cf5ba34f70deb44c0</span></a>
   </div>
 </li>
       </ul>
@@ -274,7 +274,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="public-api-and-datasets">Public API and datasets</h2>
 <ul>
 <li>Exports <code>ethnobotafever_tree()</code> as the package’s main pipeline entry point.</li>
-<li>Bundles curated <em>Orchidaceae</em> datasets (<code>orchids_compounds</code>, <code>orchids_compound_classes</code>, <code>orchids_ethnobotanical</code>) as plain <code>data.frame</code> objects alongside precomputed tree caches (<code>trees_bea1a08977d727d1179d37e3ed617dd4</code>, <code>trees_294e418b45a7abf61a381a7468424af8</code>) and iTOL v6 exports in <code>inst/extdata/itol/</code>.</li>
+<li>Bundles curated <em>Orchidaceae</em> datasets (<code>orchids_compounds</code>, <code>orchids_compound_classes</code>, <code>orchids_ethnobotanical</code>) as plain <code>data.frame</code> objects alongside precomputed tree caches (<code>trees_39cf1e4e3aac0dd89b86899eae0fce5d</code>, <code>trees_32bf15e95b87443cf5ba34f70deb44c0</code>) and iTOL v6 exports in <code>inst/extdata/itol/</code>.</li>
 </ul>
 </section>
 <section id="trees" class="level2">
@@ -282,6 +282,7 @@ window.Quarto = {
 <ul>
 <li>Trees hold only taxa placed within the family. The family’s taxonomy is fetched from Open Tree of Life: a taxon whose Wikidata OTT ID names a taxon outside it (a homonym) is represented by its exemplar species or left out, and taxa that the synthetic tree attaches above the family are left out. Those with records are listed with the taxa not in the tree. The <em>Orchidaceae</em> genus tree goes from 847 to 686 tips.</li>
 <li>Tips that Open Tree of Life labels with a qualified name of the form “Genus (genus in kingdom …)” are matched to their taxon instead of staying in the tree under that label, without data. Four <em>Orchidaceae</em> genera were affected.</li>
+<li>Taxa not in a cached tree are listed with the counts of the current run.</li>
 <li>A failed Open Tree of Life request no longer writes its star-tree fallback to the tree cache.</li>
 <li>Exemplar species per genus no longer depend on SPARQL row order.</li>
 </ul>
@@ -289,13 +290,15 @@ window.Quarto = {
 <section id="statistics" class="level2">
 <h2 class="anchored" data-anchor-id="statistics">Statistics</h2>
 <ul>
-<li>Blomberg’s <span class="math inline">\(K\)</span> is the exact PIC/GLS statistic on tips with data, with a permutation test that leaves <code>.Random.seed</code> untouched. It is computed on the logit empirical Bayes ethnobotanical rate of genera with known species rather than on the number of used species, which carried the signal of genus size. For <em>Orchidaceae</em>, <span class="math inline">\(K = 0.009\)</span> (<span class="math inline">\(p = 0.005\)</span>) on the full genus tree.</li>
+<li>Blomberg’s <span class="math inline">\(K\)</span> is the exact PIC/GLS statistic on tips with data, and its test leaves <code>.Random.seed</code> untouched. It is computed on the logit empirical Bayes ethnobotanical rate of genera with known species rather than on the number of used species, which carried the signal of genus size. As the rate still varies with species count, the null distribution draws uses from the prior given the species count of each genus instead of permuting genera. For <em>Orchidaceae</em>, <span class="math inline">\(K = 0.008\)</span> (<span class="math inline">\(p = 0.001\)</span>) on the full genus tree. <span class="math inline">\(K\)</span> is no longer reported for the tree of genera with records, which are selected for their use.</li>
 <li>Hot clades are tested once, on the full genus tree and against all known species of the family. Clades of the tree of genera with records and of the collapsed tree take the result of the full-tree clade they span. Species-level trees, which hold only species with a record, show neither rates nor hot clades. For <em>Orchidaceae</em>, 52 clades are enriched.</li>
 <li>Clade tooltips show the used and known species of the clade, and no value where there is none.</li>
-<li>Empirical Bayes rates (<code>ethnobotanical_rate_eb</code>) use the Kleinman (1973) moment estimator, and taxa with <code>species_count = 0</code> receive the prior mean instead of counting as one species without use. For <em>Orchidaceae</em>, 455 genera change from 0.00916 to 0.0186.</li>
+<li>Empirical Bayes rates (<code>ethnobotanical_rate_eb</code>) use the Kleinman (1973) moment estimator, with the mean and the dispersion of the prior both weighted by species count, and taxa with <code>species_count = 0</code> receive the prior mean instead of counting as one species without use. For <em>Orchidaceae</em>, 455 genera change from 0.00916 to 0.0197, and genera with few species are shrunk more: <em>Ischnogyne</em>, whose only species is used, has a rate of 0.092. All genus trees show the rates of the table.</li>
+<li><code>species_count</code> counts species by Open Tree ID, as <code>ethnobotanical_count</code> does, instead of by Wikidata ID. For <em>Orchidaceae</em>, 60 genera change.</li>
+<li>The association of uses and compounds across genera is also tested among genera of similar species count, as species-rich genera are more likely to have both. For <em>Orchidaceae</em>, the odds ratio is 16.1 instead of 27.6 across all genera with known species. Neither accounts for research effort.</li>
 <li><code>shannon_diversity</code> and <code>hill_q1</code> are <code>NA</code> for genera without a classified compound instead of 0, which is the entropy of a genus with a single superclass. For <em>Orchidaceae</em>, 1,204 genera change.</li>
 <li><code>compounds_residual</code> is fitted on genera with known species only; genera with <code>species_count = 0</code> get <code>NA</code>.</li>
-<li>The family-vs-LOTUS connectivity enrichment counts carriers over all family taxa, matching the family total.</li>
+<li>The connectivity enrichment of the family against all other taxa in Wikidata, previously described as LOTUS, counts carriers over all family taxa, matching the family total.</li>
 <li>Ancestral states are reconstructed with descendants visited before their ancestors and tip variances scaled consistently.</li>
 </ul>
 </section>
@@ -305,6 +308,7 @@ window.Quarto = {
 <li>NPClassifier returns every class, superclass and pathway it retains for a structure, as unordered lists without scores. A compound gets the lineage of the NPClassifier ontology on which these results agree: the full lineage when one class is returned, otherwise the superclass and pathway that the returned classes share, and <code>NA</code> where they differ. Previously the first element of each list was kept.</li>
 <li>SMILES with <code>%10</code>/<code>%11</code> ring closures or formal charges are classified correctly.</li>
 <li>Genus <code>compounds_count</code> counts distinct InChIKey connectivity layers, as species-level counts already did, over the genus and its species, varieties, subspecies and forms. For <em>Orchidaceae</em>, 6 genera change (<em>Dendrobium</em> 559 to 529); <em>Nervilia</em> (50 to 46) no longer meets <code>n_compounds_count_min = 50</code> and its species leave the species-level outputs.</li>
+<li>Compounds of species without an Open Tree ID count towards their genus. For <em>Orchidaceae</em>, 4 genera change (<em>Eulophia</em> 6 to 20, <em>Vanda</em> 16 to 19, <em>Calanthe</em> 41 to 43, <em>Cryptochilus</em> 0 to 1).</li>
 <li>Representative compounds per connectivity layer no longer depend on SPARQL row order.</li>
 </ul>
 </section>
@@ -320,6 +324,7 @@ window.Quarto = {
 <ul>
 <li><code>orchids_compound_classes</code> is reclassified and holds one row per SMILES (1,454 rows, previously 1,574); 94 compounds with several candidate classes have no class, 38 of them no superclass and 8 no pathway.</li>
 <li><code>orchids_compounds</code> holds one row per taxon and connectivity layer (2,826 rows).</li>
+<li><code>orchids_ethnobotanical</code> has corrected identifiers for six species (<em>Coelogyne cantonensis</em>, <em>Dendrobium transparens</em>, <em>Eulophia hians</em>, <em>Hetaeria obliqua</em>, <em>Luisia trichorrhiza</em> and <em>Ophrys holosericea</em>).</li>
 <li><em>Orchidaceae</em> tables, figures, iTOL files, log, and tree caches are regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier.</li>
 </ul>
 </section>

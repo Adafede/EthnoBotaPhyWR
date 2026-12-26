@@ -1045,26 +1045,34 @@ test_that("single-tip trees render without ladderize error and circular plot dra
   )
   expect_s3_class(p_c1, "gg")
 
-  # Multi-tip circular plot with non-zero root.position computes span from
-  # max_r - min_r and draws dashed circular gridlines via geom_vline
+  # Multi-tip circular plot with non-zero root.position matches ggtreeExtra
+  # geometry: bar origin at max_r + 0.026 * (max_r - min_r), bar width
+  # 0.20 * max_r, and dashed circular grid lines at plotted tick radii
   tr3 <- ape::read.tree(text = "(A:1,(B:1,C:1):1);")
   df_cnt3 <- data.frame(
     taxon = c("Q1", "Q2", "Q3"),
     taxon_name = c("A", "B", "C"),
     label = c("A", "B", "C"),
     taxon_id_ott = c("1", "2", "3"),
-    compounds_count = c(5L, 2L, 0L),
+    compounds_count = c(529L, 206L, 0L),
     species_count = c(1L, 1L, 1L),
     ethnobotanical_count = c(1L, 0L, 0L),
     is_collapsed = FALSE,
     collapsed_members = "",
     stringsAsFactors = FALSE
   )
-  df_cls3 <- df_cls1
-  df_cls3$taxon_name <- "A"
-  df_cls3$label <- "A"
-  df_cls3$values <- 5
-  df_cls3$display_count <- 5
+  df_cls3 <- data.frame(
+    taxon_name = c("A", "B"),
+    label = c("A", "B"),
+    ids = c("Terpenoids-Mono", "Terpenoids-Mono"),
+    values = c(529, 206),
+    display_count = c(529, 206),
+    bar_frac = c(1, 1),
+    values_plot = c(1, log1p(206) / log1p(529)),
+    color = c("#112233", "#112233"),
+    bar_tooltip = c("a", "b"),
+    stringsAsFactors = FALSE
+  )
   tr_data3 <- pkg_internal("compute_enriched_tree")(
     tr3,
     df_cnt3,
@@ -1078,10 +1086,42 @@ test_that("single-tip trees render without ladderize error and circular plot dra
     FALSE,
     theme_fn
   )
-  has_dashed_grid <- any(vapply(
+  gb3 <- ggplot2::ggplot_build(p_c3)
+  geom_classes <- vapply(
     p_c3$layers,
-    function(l) inherits(l$geom, "GeomVline"),
-    logical(1L)
-  ))
-  expect_true(has_dashed_grid)
+    function(l) class(l$geom)[1L],
+    character(1L)
+  )
+  col_idx <- which(geom_classes == "GeomCol")
+  vline_idx <- which(geom_classes == "GeomVline")
+  text_idx <- which(geom_classes == "GeomText")
+  expect_length(vline_idx, 1L)
+  col_df <- gb3$data[[col_idx[1L]]]
+  vline_x <- gb3$data[[vline_idx[1L]]]$xintercept
+  text_df <- gb3$data[[text_idx[1L]]]
+  min_r <- min(p_c3$data$x, na.rm = TRUE)
+  max_r <- max(p_c3$data$x, na.rm = TRUE)
+  expect_equal(
+    min(col_df$xmin),
+    max_r + 0.026 * (max_r - min_r),
+    tolerance = 1e-6
+  )
+  expect_equal(
+    vline_x[text_df$label == "0"],
+    min(col_df$xmin),
+    tolerance = 1e-6
+  )
+  expect_equal(
+    max(col_df$xmax) - min(col_df$xmin),
+    0.20 * max_r,
+    tolerance = 1e-6
+  )
+  tick_500 <- vline_x[text_df$label == "500"]
+  expect_equal(
+    tick_500,
+    min(col_df$xmin) + 0.20 * max_r * (log1p(500) / log1p(529)),
+    tolerance = 1e-6
+  )
+  expect_lt(min(col_df$xmax), tick_500)
+  expect_gt(max(col_df$xmax), tick_500)
 })

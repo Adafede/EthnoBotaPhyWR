@@ -484,7 +484,7 @@ build_circular_si_plot <- function(
   max_r <- max(p_circ$data$x, na.rm = TRUE)
   span_r <- max(max_r - min_r, 1e-6)
   circ_bar_r0 <- max_r + 0.026 * span_r
-  circ_bar_span <- 0.20 * span_r
+  circ_bar_span <- 0.20 * max(max_r, 1e-6)
   max_log_c <- log1p(max(1, rescaled$max_display_compounds))
   c_ticks <- compute_compound_ticks(rescaled$max_display_compounds)
   circ_tick_df <- data.frame(

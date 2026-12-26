@@ -87,7 +87,6 @@ Gymnadenia_crassinervis	1
 Cymbidium_lowianum	1
 Cymbidium_sinense	1
 Coelogyne_cristata	1
-Coelogyne_cantonensis	1
 Dendrobium_chrysotoxum	1
 Coelogyne_occultata	1
 Coelogyne_corymbosa	1
@@ -221,7 +220,7 @@ Bulbophyllum_calyptratum	1
 Bulbophyllum_auricomum	1
 Bulbophyllum_shweliense	1
 Bulbophyllum_japonicum	1
-Bletilla_foliosa	1
+Bletilla_sinensis	1
 Coelogyne_prolifera	1
 Coelogyne_odoratissima	1
 Coelogyne_sanderae	1
@@ -239,7 +238,6 @@ Cymbidium_floribundum	1
 Habenaria_tibetica	1
 Habenaria_delavayi	1
 Cymbidium_iridioides	1
-Orchis_palustris	1
 Orchis_provincialis	1
 Orchis_purpurea	1
 Orchis_simia	1
@@ -289,7 +287,7 @@ Dendrobium_primulinum	1
 Dendrobium_williamsonii	1
 Dendrobium_lohohense	1
 Habenaria_crinifera	1
-Habenaria_epipactidea	1
+Habenaria_foliosa	1
 Dendrobium_aurantiacum	1
 Orchis_spitzelii	1
 Peristylus_coeloceras	1
@@ -336,7 +334,7 @@ Pleione_yunnanensis	1
 Pleione_praecox	1
 Dendrobium_sinense	1
 Gymnadenia_orchidis	1
-Habenaria_frappieri	1
+Habenaria_stenopetala	1
 Liparis_viridiflora	1
 Dendrobium_crepidatum	1
 Bulbophyllum_ambrosia	1
@@ -353,7 +351,7 @@ Dactylorhiza_viridis	1
 Dactylorhiza_iberica	1
 Dactylorhiza_incarnata	1
 Coelogyne_fuscescens	1
-Bulbophyllum_caespitosum	1
+Liparis_cespitosa	1
 Liparis_condylobulbon	1
 Coelogyne_chinensis	1
 Dendrobium_linawianum	1
@@ -362,7 +360,6 @@ Cymbidium_faberi	1
 Cymbidium_goeringii	1
 Cymbidium_aloifolium	1
 Coelogyne_punctulata	1
-Coelogyne_alba	1
 Bulbophyllum_involutum	1
 Bulbophyllum_mutabile	1
 Dendrobium_jenkinsii	1

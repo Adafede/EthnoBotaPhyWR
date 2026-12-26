@@ -6,8 +6,8 @@
 - Bundles curated *Orchidaceae* datasets (`orchids_compounds`,
   `orchids_compound_classes`, `orchids_ethnobotanical`) as plain `data.frame`
   objects alongside precomputed tree caches
-  (`trees_39cf1e4e3aac0dd89b86899eae0fce5d`,
-  `trees_d357d1a212fc02381651ebba157c6823`) and iTOL v6 exports in
+  (`trees_0a36a629b86fd2f0f119c3c4147667e1`,
+  `trees_1de74e40915c027dc7a4c7d5109839cd`) and iTOL v6 exports in
   `inst/extdata/itol/`.
 
 ## Trees
@@ -17,7 +17,7 @@
   outside it (a homonym) is represented by its exemplar species or left out, and
   taxa that the synthetic tree attaches above the family are left out. Those
   with records are listed with the taxa not in the tree. The *Orchidaceae* genus
-  tree goes from 847 to 686 tips.
+  tree goes from 847 to 685 tips.
 - Tips that Open Tree of Life labels with a qualified name of the form "Genus
   (genus in kingdom ...)" are matched to their taxon instead of staying in the
   tree under that label, without data. Four *Orchidaceae* genera were affected.
@@ -61,7 +61,7 @@
   species of the family. Clades of the tree of genera with records and of the
   collapsed tree take the result of the full-tree clade they span. Species-level
   trees, which hold only species with a record, show neither rates nor hot
-  clades. For *Orchidaceae*, 52 clades are enriched.
+  clades. For *Orchidaceae*, 51 clades are enriched.
 - Clade tooltips show the used and known species of the clade, and no value
   where there is none.
 - Empirical Bayes rates (`ethnobotanical_rate_eb`) use the Kleinman (1973)
@@ -73,10 +73,21 @@
   show the rates of the table.
 - `species_count` counts species by Open Tree ID, as `ethnobotanical_count`
   does, instead of by Wikidata ID. For *Orchidaceae*, 60 genera change.
+- `harmonize_ott_taxa()` collapses genus-level and cross-genus species-level
+  synonyms sharing an Open Tree of Life ID (`taxon_id_ott`) to one canonical
+  taxon per OTT ID, merging counts attached to synonym genera and preventing
+  double-counting across genera (e.g. *Liparis cespitosa* / *Bulbophyllum
+  caespitosum*, `ott910503`). *Orchidaceae* goes from 1,271 Wikidata genus names
+  to 1,219 unique OTT genera (`OR = 28.40` across 808 non-empty genera;
+  richness-stratified `OR = 16.69`).
+- `extract_subrank()` accepts multiple rank QIDs so nothospecies (`Q1306176`)
+  and infraspecific nothotaxa (`Q59779184`, `Q59772023`, `Q59779207`) are
+  included alongside species, varieties, subspecies, and forms (*Vanilla* goes
+  from 98 to 100 compounds, *Ophrys* from 47 to 49).
 - The association of uses and compounds across genera is also tested among
   genera of similar species count, as species-rich genera are more likely to
-  have both. For *Orchidaceae*, the odds ratio is 16.1 instead of 27.6 across
-  all genera with known species. Neither accounts for research effort.
+  have both. For *Orchidaceae*, the odds ratio is 16.69 instead of 28.40 across
+  all 808 genera with known species. Neither accounts for research effort.
 - `shannon_diversity` and `hill_q1` are `NA` for genera without a classified
   compound instead of 0, which is the entropy of a genus with a single
   superclass. For *Orchidaceae*, 1,204 genera change.
@@ -131,10 +142,12 @@
   *Luisia trichorrhiza* and *Ophrys holosericea*).
 - *Orchidaceae* tables, figures, iTOL files, log, and tree caches are
   regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier
-  (`orchids_table_counts_sub.tsv` holds 368 unique species,
-  `trees_d357d1a212fc02381651ebba157c6823` has 0 missing species, and
-  `tree_orchids_full_circular_si` reflects the aligned bar geometry and dashed
-  circular grid lines).
+  (`orchids_table_counts.tsv` holds 1,219 unique OTT genera,
+  `orchids_table_counts_sub.tsv` holds 365 unique species,
+  `trees_0a36a629b86fd2f0f119c3c4147667e1` holds 685 full / 147 phytochemical
+  tips, `trees_1de74e40915c027dc7a4c7d5109839cd` holds 365 tips with 0 missing
+  species, and `tree_orchids_full_circular_si` reflects the aligned bar geometry
+  and dashed circular grid lines).
 
 ## Logging and robustness
 

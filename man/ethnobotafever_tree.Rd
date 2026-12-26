@@ -88,11 +88,14 @@ draws them on Open Tree of Life phylogenies.
 Executes the full analysis pipeline:
 \itemize{
 \item Counts compounds (\code{compounds_count}) as distinct InChIKey connectivity
-layers, for genera over the genus and its species, varieties, subspecies
-and forms, so stereoisomers reported in different species count once.
-\item Counts known (\code{species_count}) and used (\code{ethnobotanical_count}) species of
-a genus as distinct Open Tree of Life IDs, so synonyms sharing one count
-once.
+layers, for genera over the genus and its species, nothospecies
+(\code{Q1306176}), varieties, subspecies, forms, and infraspecific nothotaxa
+(\code{Q59779184}, \code{Q59772023}, \code{Q59779207}), so stereoisomers reported in
+different species count once.
+\item Collapses genera and species sharing an Open Tree of Life ID to one
+canonical taxon per OTT ID (\code{taxon_id_ott}), so synonyms (including
+cross-genus species synonyms) count once in \code{species_count},
+\code{ethnobotanical_count}, and genus-level Fisher tests.
 \item Resolves Open Tree of Life synthetic subtrees in a single batch query,
 substituting exemplar species OTT IDs (\code{exemplar_ott_id}) for paraphyletic
 genera and matching tips by \verb{ott<ID>} suffix. Trees hold only taxa placed

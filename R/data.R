@@ -46,7 +46,7 @@
 #' Maps each unique SMILES to its pathway, superclass, class, and glycoside
 #' status.
 #'
-#' @format A data.frame with 1454 rows and 5 columns, one row per SMILES:
+#' @format A data.frame with 1468 rows and 5 columns, one row per SMILES:
 #' \describe{
 #'   \item{query}{Canonical SMILES string}
 #'   \item{pathway}{NPClassifier pathway, `NA` when undetermined}

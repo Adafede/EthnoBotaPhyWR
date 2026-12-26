@@ -883,3 +883,65 @@ test_that("pipeline input and metric helpers normalize hybrids and break ties de
   expect_identical(nrow(sub_dup), 1L)
   expect_identical(sub_dup$taxon_name, "Gen1 alpha")
 })
+
+test_that("aggregate_species_subset deduplicates species sharing taxon_id_ott and build_compound_classes keeps connectivity_layer", {
+  agg_sub <- pkg_internal("aggregate_species_subset")
+  eth_cnt <- data.frame(
+    taxon = "QG1",
+    taxon_name = "Gen1",
+    taxon_id_ott = "1",
+    compounds_count = 2L,
+    species_count = 1L,
+    ethnobotanical_count = 1L,
+    stringsAsFactors = FALSE
+  )
+  spe_cpd <- data.frame(
+    taxon = c("QS1", "QS2"),
+    generic_epithet = c("Gen1", "Gen1"),
+    taxon_id_ott = c("11", "11"),
+    compound = c("C1", "C2"),
+    compound_inchikey = c("IK1-A", "IK2-A"),
+    connectivity_layer = c("IK1", "IK2"),
+    stringsAsFactors = FALSE
+  )
+  tbl_eth <- data.frame(
+    taxon = "QS1",
+    taxon_id_ott = "11",
+    ethnobotanical = TRUE,
+    stringsAsFactors = FALSE
+  )
+  wd_tbl <- data.frame(
+    taxon = c("QS1", "QS2"),
+    taxon_name = c("Gen1 a", "Gen1 b"),
+    stringsAsFactors = FALSE
+  )
+  sub_ott <- agg_sub(eth_cnt, spe_cpd, tbl_eth, wd_tbl, 1L, 1L)$taxa_known_sub
+  expect_identical(nrow(sub_ott), 1L)
+  expect_identical(sub_ott$compounds_count, 2L)
+  expect_identical(sub_ott$ethnobotanical_count, 1L)
+
+  cls_df <- data.frame(
+    query = c("C(O)C", "C[C@H](O)C"),
+    pathway = c("Terpenoids", "Terpenoids"),
+    superclass = c("Mono", "Mono"),
+    class = c("Iridoid", "Iridoid"),
+    glycoside = c(FALSE, FALSE),
+    stringsAsFactors = FALSE
+  )
+  inp <- data.frame(
+    taxon_name = c("Gen1", "Gen1"),
+    compound_smiles_canonical = c("C(O)C", "C[C@H](O)C"),
+    connectivity_layer = c("SAMEIK12345678", "SAMEIK12345678"),
+    stringsAsFactors = FALSE
+  )
+  built <- pkg_internal("build_compound_classes")(inp, cls_df)
+  expect_identical(nrow(built), 1L)
+
+  cls_empty <- pkg_internal("classify_smiles_cached")(character(0), NULL)
+  expect_s3_class(cls_empty, "data.frame")
+  expect_identical(nrow(cls_empty), 0L)
+  expect_identical(
+    names(cls_empty),
+    c("query", "pathway", "superclass", "class", "glycoside")
+  )
+})

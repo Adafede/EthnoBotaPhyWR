@@ -348,6 +348,12 @@ test_that("clade label, axis geometry, legend spec, and static plot helpers cove
   expect_true(is.na(clean_lbl("Eukaryota")))
   expect_identical(clean_lbl("Epidendroideae ott123"), "Epidendroideae")
   expect_identical(clean_lbl("Vandeae (tribe)"), "Vandeae")
+  expect_true(is.na(clean_lbl("'Eukaryota_ott99'")))
+  expect_true(is.na(clean_lbl("Eukaryota (domain in something) ott12")))
+  expect_identical(
+    clean_lbl("'Epidendroideae_sub_ott12'"),
+    "Epidendroideae sub"
+  )
 
   expect_identical(fmt_lbl("Clade", 3L, c("Other")), "Clade (+2)")
   expect_identical(fmt_lbl("Clade", 3L, c("Clade (+2)")), "Clade (+2).1")
@@ -981,4 +987,101 @@ test_that("species-level trees report no rate and test no clade", {
   expect_true(all(is.na(res$tree_data$hot_node_pval)))
   expect_false(any(grepl("rate", res$tree_data$tooltip_text)))
   expect_null(res$phylo_signal_full)
+})
+
+test_that("single-tip trees render without ladderize error and circular plot draws dashed tick circles", {
+  tr1 <- ape::read.tree(text = "(Solo:1);")
+  tr1$node.label <- "Root"
+  df_cnt1 <- data.frame(
+    taxon = "Q1",
+    taxon_name = "Solo",
+    label = "Solo",
+    taxon_id_ott = "1",
+    compounds_count = 1L,
+    species_count = 1L,
+    ethnobotanical_count = 1L,
+    is_collapsed = FALSE,
+    collapsed_members = "",
+    stringsAsFactors = FALSE
+  )
+  df_cls1 <- data.frame(
+    taxon_name = "Solo",
+    label = "Solo",
+    ids = "Terpenoids-Mono",
+    values = 1,
+    display_count = 1,
+    bar_frac = 1,
+    values_plot = 1,
+    color = "#112233",
+    bar_tooltip = "tip",
+    stringsAsFactors = FALSE
+  )
+  tr_data1 <- pkg_internal("compute_enriched_tree")(
+    tr1,
+    df_cnt1,
+    pkg_internal("summarize_compounds_by_label")(df_cls1),
+    genus = TRUE
+  )$data
+  theme_fn <- pkg_internal("build_base_tree_theme")()
+  lay1 <- pkg_internal("estimate_tree_layout")(tr1)
+  expect_s3_class(
+    pkg_internal("build_tree_bars_plot")(
+      tr1,
+      tr_data1,
+      lay1,
+      df_cls1,
+      TRUE,
+      FALSE,
+      theme_fn
+    ),
+    "gg"
+  )
+  p_c1 <- pkg_internal("build_circular_si_plot")(
+    tr1,
+    tr_data1,
+    df_cls1,
+    FALSE,
+    theme_fn
+  )
+  expect_s3_class(p_c1, "gg")
+
+  # Multi-tip circular plot with non-zero root.position computes span from
+  # max_r - min_r and draws dashed circular gridlines via geom_vline
+  tr3 <- ape::read.tree(text = "(A:1,(B:1,C:1):1);")
+  df_cnt3 <- data.frame(
+    taxon = c("Q1", "Q2", "Q3"),
+    taxon_name = c("A", "B", "C"),
+    label = c("A", "B", "C"),
+    taxon_id_ott = c("1", "2", "3"),
+    compounds_count = c(5L, 2L, 0L),
+    species_count = c(1L, 1L, 1L),
+    ethnobotanical_count = c(1L, 0L, 0L),
+    is_collapsed = FALSE,
+    collapsed_members = "",
+    stringsAsFactors = FALSE
+  )
+  df_cls3 <- df_cls1
+  df_cls3$taxon_name <- "A"
+  df_cls3$label <- "A"
+  df_cls3$values <- 5
+  df_cls3$display_count <- 5
+  tr_data3 <- pkg_internal("compute_enriched_tree")(
+    tr3,
+    df_cnt3,
+    pkg_internal("summarize_compounds_by_label")(df_cls3),
+    genus = TRUE
+  )$data
+  p_c3 <- pkg_internal("build_circular_si_plot")(
+    tr3,
+    tr_data3,
+    df_cls3,
+    FALSE,
+    theme_fn
+  )
+  has_dashed_grid <- any(vapply(
+    p_c3$layers,
+    function(l) inherits(l$geom, "GeomVline"),
+    logical(1L)
+  ))
+  expect_true(has_dashed_grid)
 })

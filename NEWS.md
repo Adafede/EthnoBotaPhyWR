@@ -22,6 +22,24 @@
   (genus in kingdom ...)" are matched to their taxon instead of staying in the
   tree under that label, without data. Four *Orchidaceae* genera were affected.
 - Taxa not in a cached tree are listed with the counts of the current run.
+- `taxa_missing_from_tree()` matches tips by `taxon_id_ott` as well as label,
+  and `resolve_otl_subtree()` prefers a `taxon_name` matching the Open Tree of
+  Life tip label when synonyms share an OTT ID.
+- `aggregate_species_subset()` aggregates species-level compounds and uses by
+  `taxon_id_ott` (one row per OTT species).
+- `build_compound_classes()` preserves `connectivity_layer` and collapses
+  duplicate stereoisomers sharing a connectivity layer per taxon.
+- `classify_smiles_cached()` returns a typed empty 5-column `data.frame` when
+  there are no classifications, and single-tip trees render without crashing
+  `ladderize`.
+- `clean_clade_node_label()` strips enclosing quotes, `[_ ]ott<ID>`,
+  underscores, and parenthetical qualifiers before filtering higher-taxon
+  labels.
+- Circular tree plots compute bar radii from `max_r - min_r` and draw dashed
+  circular grid lines at the plotted tick radii.
+- `inst/scripts/ethnobotafever_tree.R` passes the raw classification cache TSV
+  to `path_classes`; classified the 14 missing SMILES from `orchids_compounds`
+  via NPClassifier and rebuilt `orchids_compound_classes` (1468 rows).
 - A failed Open Tree of Life request no longer writes its star-tree fallback to
   the tree cache.
 - Exemplar species per genus no longer depend on SPARQL row order.

@@ -1453,3 +1453,17 @@ CCCCCCCCCOC(=O)C	Fatty acids	Fatty esters	Wax monoesters	FALSE
 C1=CC(=CC=C1CC2=CC=C(C=C2)O)O	Shikimates and Phenylpropanoids			FALSE
 CC(C)C1C2C3CCC(C3(C(C1=O)OC2=O)C)CN(C)C	Terpenoids			FALSE
 C1=CC=C(C=C1)C2=CC(=O)C3=C(C=C(C=C3O2)O)O	Shikimates and Phenylpropanoids	Flavonoids	Flavones	FALSE
+COC1=C(C(=C(C=C1)C=CC2=CC(=CC(=C2)OC)O)OC)O	Shikimates and Phenylpropanoids	Stilbenoids	Monomeric stilbenes	FALSE
+COC1=CC=CC(=C1OC)C=CC2=CC(=CC(=C2)OC)O	Shikimates and Phenylpropanoids	Stilbenoids	Monomeric stilbenes	FALSE
+COC1=CC(=CC(=C1)O)C=CC2=C(C(=C(C=C2)O)OC)OC	Shikimates and Phenylpropanoids	Stilbenoids	Monomeric stilbenes	FALSE
+C1=CC=C2C(=C1)C(=C3C(=O)C4=CC=CC=C4N3)C(=O)N2	Alkaloids	Tryptophan alkaloids	Simple indole alkaloids	FALSE
+C1(C(C(C(C(C1OP(=O)(O)O)OP(=O)(O)O)OP(=O)(O)O)OP(=O)(O)O)OP(=O)(O)O)OP(=O)(O)O	Carbohydrates	Polyols	Cyclitols	FALSE
+OCC1OC(OC2=CC=C(OC)C=C2)C(O)C(O)C1O	Shikimates and Phenylpropanoids	Phenylpropanoids (C6-C3)	Cinnamic acids and derivatives	TRUE
+[H]C(=Cc1ccccc1)C(O)=O	Shikimates and Phenylpropanoids	Phenylpropanoids (C6-C3)	Cinnamic acids and derivatives	FALSE
+CC1(C(C(C(C(OCC2(C(C(C(C(OC=3C=C4C(=CC(=CC4=[O+]C3C=5C=CC(=C(C5)[O-])O)O)O)(O2)[H])(O)[H])(O)[H])(O)[H])[H])(O1)[H])(O)[H])(O)[H])(O)[H])[H]	Shikimates and Phenylpropanoids	Flavonoids	Anthocyanidins	TRUE
+C1=CC=C(C=C1)C2C(C(=O)C3=C(C=C(C=C3O2)O)O)O	Shikimates and Phenylpropanoids	Flavonoids	Dihydroflavonols	FALSE
+CC(C)C(=C)CCC(C)C1CCC2(C1(CCC34C2CCC5C3(C4)CCC(C5(C)C)O)C)C	Terpenoids	Triterpenoids	Cycloartane triterpenoids	FALSE
+O=C(O)C=CC=1C=CC=CC1OC2OC(CO)C(O)C(O)C2O	Shikimates and Phenylpropanoids	Phenylpropanoids (C6-C3)	Cinnamic acids and derivatives	TRUE
+CC1C2CCC3C4(CCC(C4(CCC35C2(C5)CCC1O)C)C(C)CCC(=C)C(C)C)C	Terpenoids			FALSE
+COC1=CC(=CC(=C1O)OC)C2C3COC(C3CO2)C4=CC(=C(C(=C4)OC)OC5C(C(C(C(O5)CO)O)O)O)OC	Shikimates and Phenylpropanoids	Lignans	Furofuranoid lignans	TRUE
+CC=C(CCC(C)C1CCC2C1(CCC3C2CC=C4C3(CCC(C4)O)C)C)C(C)C	Terpenoids	Steroids	Stigmastane steroids	FALSE

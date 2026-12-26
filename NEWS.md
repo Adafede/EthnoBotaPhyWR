@@ -26,7 +26,10 @@
   and `resolve_otl_subtree()` prefers a `taxon_name` matching the Open Tree of
   Life tip label when synonyms share an OTT ID.
 - `aggregate_species_subset()` aggregates species-level compounds and uses by
-  `taxon_id_ott` (one row per OTT species).
+  `taxon_id_ott` (one row per OTT species), and species-level compound
+  classification joins on `taxon_id_ott` with deterministic ordering before
+  collapsing duplicate connectivity layers so compounds attached to synonym
+  Wikidata IDs are retained.
 - `build_compound_classes()` preserves `connectivity_layer` and collapses
   duplicate stereoisomers sharing a connectivity layer per taxon.
 - `classify_smiles_cached()` returns a typed empty 5-column `data.frame` when
@@ -35,11 +38,11 @@
 - `clean_clade_node_label()` strips enclosing quotes, `[_ ]ott<ID>`,
   underscores, and parenthetical qualifiers before filtering higher-taxon
   labels.
-- Circular tree plots compute bar radii from `max_r - min_r` and draw dashed
+- Circular tree plots match `ggtreeExtra::geom_fruit()` bar offsets
+  (`0.026 * (max_r - min_r)`) and bar widths (`0.20 * max_r`), drawing dashed
   circular grid lines at the plotted tick radii.
 - `inst/scripts/ethnobotafever_tree.R` passes the raw classification cache TSV
-  to `path_classes`; classified the 14 missing SMILES from `orchids_compounds`
-  via NPClassifier and rebuilt `orchids_compound_classes` (1468 rows).
+  to `path_classes`.
 - A failed Open Tree of Life request no longer writes its star-tree fallback to
   the tree cache.
 - Exemplar species per genus no longer depend on SPARQL row order.
@@ -116,9 +119,11 @@
 
 ## Bundled data
 
-- `orchids_compound_classes` is reclassified and holds one row per SMILES (1,454
-  rows, previously 1,574); 94 compounds with several candidate classes have no
-  class, 38 of them no superclass and 8 no pathway.
+- `orchids_compound_classes` is reclassified and holds one row per SMILES (1,468
+  rows, previously 1,574), including the 14 SMILES from `orchids_compounds`
+  classified via NPClassifier; compounds with disagreeing candidate classes have
+  `NA` at the disagreeing ranks (364 rows with `NA` class, 286 with `NA`
+  superclass and 135 with `NA` pathway).
 - `orchids_compounds` holds one row per taxon and connectivity layer (2,826
   rows).
 - `orchids_ethnobotanical` has corrected identifiers for six species (*Coelogyne

@@ -290,14 +290,20 @@ compute_pipeline_tables <- function(
       !is.na(compound_inchikey) & !is.na(compound_smiles_canonical)
     ) |>
     tidytable::select(
-      taxon = taxon.y,
+      taxon_id_ott = taxon_id_ott.y,
       connectivity_layer,
+      compound_inchikey,
       compound_smiles_canonical
     ) |>
-    tidytable::distinct() |>
     tidytable::inner_join(
-      tidytable::distinct(taxa_known_sub, taxon, taxon_name),
-      by = "taxon"
+      tidytable::distinct(taxa_known_sub, taxon_id_ott, taxon_name),
+      by = "taxon_id_ott"
+    ) |>
+    tidytable::arrange(
+      taxon_name,
+      connectivity_layer,
+      compound_inchikey,
+      compound_smiles_canonical
     ) |>
     tidytable::distinct(taxon_name, connectivity_layer, .keep_all = TRUE) |>
     build_compound_classes(classes)

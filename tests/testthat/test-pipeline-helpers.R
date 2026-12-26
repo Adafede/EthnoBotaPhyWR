@@ -945,3 +945,102 @@ test_that("aggregate_species_subset deduplicates species sharing taxon_id_ott an
     c("query", "pathway", "superclass", "class", "glycoside")
   )
 })
+
+test_that("compute_pipeline_tables retains synonym OTT compounds and orders representatives deterministically", {
+  cpt <- pkg_internal("compute_pipeline_tables")
+  testthat::local_mocked_bindings(
+    get_all_compounds_wd = function() {
+      data.frame(
+        compound = "C1",
+        compound_smiles_canonical = "CCO",
+        compound_inchikey = "IK111111111111-A",
+        taxon = "Q11",
+        stringsAsFactors = FALSE
+      )
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+
+  classes_tbl <- data.frame(
+    query = c("CCO", "CCC", "CCN", "CCCC"),
+    pathway = c("Terpenoids", "Terpenoids", "Alkaloids", "Polyketides"),
+    superclass = c("Mono", "Sesqui", "Indole", "Macrolide"),
+    class = c("Iridoid", "Eudesmane", "Simple", "Polyene"),
+    glycoside = FALSE,
+    stringsAsFactors = FALSE
+  )
+
+  make_raw <- function(compounds_df) {
+    extract_sr <- pkg_internal("extract_subrank")
+    taxa_wd <- data.frame(
+      taxon = c("Q10", "Q11", "Q12"),
+      taxon_name = c("Gen1", "Gen1 alpha", "Gen1 beta"),
+      taxon_rank = c("Q34740", "Q7432", "Q7432"),
+      stringsAsFactors = FALSE
+    )
+    taxa_gen <- taxa_wd[
+      taxa_wd$taxon_rank == "Q34740",
+      c("taxon", "taxon_name"),
+      drop = FALSE
+    ]
+    taxa_spe <- extract_sr(taxa_wd, "Q7432")
+    empty_sr <- extract_sr(taxa_wd[0L, , drop = FALSE], "Q767728")
+    list(
+      taxa_wd = taxa_wd,
+      taxa_gen = taxa_gen,
+      taxa_spe = taxa_spe,
+      taxa_var = empty_sr,
+      taxa_subsp = empty_sr,
+      taxa_form = empty_sr,
+      taxa_gen_ott = data.frame(
+        taxon = "Q10",
+        taxon_name = "Gen1",
+        taxon_id_ott = "1",
+        stringsAsFactors = FALSE
+      ),
+      taxa_spe_ott = data.frame(
+        taxon = c("Q11", "Q12"),
+        generic_epithet = c("Gen1", "Gen1"),
+        taxon_id_ott = c("11", "11"),
+        stringsAsFactors = FALSE
+      ),
+      family_ott_id = "100",
+      table_ethnobotanical = data.frame(
+        taxon = "Q11",
+        taxon_id_ott = "11",
+        ethnobotanical = TRUE,
+        stringsAsFactors = FALSE
+      ),
+      taxa_compounds_tot = compounds_df,
+      example_family_compounds_wd = list()
+    )
+  }
+
+  cpd_fwd <- data.frame(
+    compound = c("C1", "C2", "C3", "C2b"),
+    compound_smiles_canonical = c("CCO", "CCC", "CCN", "CCCC"),
+    compound_inchikey = c(
+      "CK100000000000-AA",
+      "CK200000000000-AA",
+      "CK300000000000-AA",
+      "CK200000000000-ZZ"
+    ),
+    taxon = c("Q11", "Q12", "Q12", "Q12"),
+    stringsAsFactors = FALSE
+  )
+  cpd_rev <- cpd_fwd[rev(seq_len(nrow(cpd_fwd))), , drop = FALSE]
+
+  res_fwd <- cpt(make_raw(cpd_fwd), "TestFam", 1L, 1L, 1L, classes_tbl)
+  res_rev <- cpt(make_raw(cpd_rev), "TestFam", 1L, 1L, 1L, classes_tbl)
+
+  sub_fwd <- res_fwd$taxa_classes_sub
+  sub_rev <- res_rev$taxa_classes_sub
+
+  expect_equal(sum(sub_fwd$values), 3)
+  expect_setequal(
+    sub_fwd$ids,
+    c("Terpenoids-Mono", "Terpenoids-Sesqui", "Alkaloids-Indole")
+  )
+  expect_false("Polyketides-Macrolide" %in% sub_fwd$ids)
+  expect_equal(sub_fwd, sub_rev)
+})

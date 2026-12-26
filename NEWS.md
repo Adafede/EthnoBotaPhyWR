@@ -7,7 +7,7 @@
   `orchids_compound_classes`, `orchids_ethnobotanical`) as plain `data.frame`
   objects alongside precomputed tree caches
   (`trees_39cf1e4e3aac0dd89b86899eae0fce5d`,
-  `trees_32bf15e95b87443cf5ba34f70deb44c0`) and iTOL v6 exports in
+  `trees_d357d1a212fc02381651ebba157c6823`) and iTOL v6 exports in
   `inst/extdata/itol/`.
 
 ## Trees
@@ -130,7 +130,11 @@
   cantonensis*, *Dendrobium transparens*, *Eulophia hians*, *Hetaeria obliqua*,
   *Luisia trichorrhiza* and *Ophrys holosericea*).
 - *Orchidaceae* tables, figures, iTOL files, log, and tree caches are
-  regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier.
+  regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier
+  (`orchids_table_counts_sub.tsv` holds 368 unique species,
+  `trees_d357d1a212fc02381651ebba157c6823` has 0 missing species, and
+  `tree_orchids_full_circular_si` reflects the aligned bar geometry and dashed
+  circular grid lines).
 
 ## Logging and robustness
 

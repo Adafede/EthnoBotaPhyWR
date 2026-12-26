@@ -23,7 +23,7 @@ results <- ethnobotafever_tree(
   n_compounds_count_min = 50L,
   example_family_names = example_families,
   path_molecules = EthnoBotaPhyWR::orchids_compounds,
-  path_classes = EthnoBotaPhyWR::orchids_compound_classes,
+  path_classes = file.path(data_raw_dir, "orchids_compounds_classes.tsv"),
   path_ethnobotanical = EthnoBotaPhyWR::orchids_ethnobotanical,
   export_tree_full = file.path(figures_dir, "tree_orchids_full.svg"),
   export_tree_phyto = file.path(figures_dir, "tree_orchids_phyto.svg"),

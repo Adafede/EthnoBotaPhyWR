@@ -214,13 +214,29 @@ classify_smiles_cached <- function(smiles, path_classes) {
     classes |>
       tidytable::fwrite(file = path_classes, sep = "\t")
   }
+  if (is.null(classes)) {
+    return(data.frame(
+      query = character(0),
+      pathway = character(0),
+      superclass = character(0),
+      class = character(0),
+      glycoside = logical(0),
+      stringsAsFactors = FALSE
+    ))
+  }
   classes
 }
 
 #' @noRd
 build_compound_classes <- function(df_taxon_smiles, classes_df) {
-  df_taxon_smiles |>
-    tidytable::distinct(taxon_name, compound_smiles_canonical) |>
+  base_tbl <- if ("connectivity_layer" %in% names(df_taxon_smiles)) {
+    df_taxon_smiles |>
+      tidytable::distinct(taxon_name, connectivity_layer, .keep_all = TRUE)
+  } else {
+    df_taxon_smiles |>
+      tidytable::distinct(taxon_name, compound_smiles_canonical)
+  }
+  base_tbl |>
     tidytable::left_join(
       classes_df,
       by = c("compound_smiles_canonical" = "query")

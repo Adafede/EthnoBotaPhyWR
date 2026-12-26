@@ -286,25 +286,27 @@ aggregate_species_subset <- function(
       !is.na(compound_inchikey) | (!is.na(ethnobotanical) & ethnobotanical)
     ) |>
     tidytable::summarize(
-      compounds_count = max(0L, as.integer(compounds_count), na.rm = TRUE),
+      compounds_count = length(unique(stats::na.omit(connectivity_layer))),
       species_count = 1L,
       ethnobotanical_count = as.integer(any(
         !is.na(ethnobotanical) & ethnobotanical
       )),
-      .by = c(taxon.y, taxon_id_ott.y)
+      .by = taxon_id_ott.y
     ) |>
-    tidytable::rename(
-      taxon = taxon.y,
-      taxon_id_ott = taxon_id_ott.y
+    tidytable::left_join(
+      taxa_known |>
+        tidytable::select(taxon = taxon.y, taxon_id_ott = taxon_id_ott.y) |>
+        tidytable::left_join(
+          taxa_wd |>
+            tidytable::select(taxon, taxon_name),
+          by = "taxon"
+        ) |>
+        tidytable::arrange(taxon_id_ott, taxon_name, taxon) |>
+        tidytable::distinct(taxon_id_ott, .keep_all = TRUE),
+      by = c("taxon_id_ott.y" = "taxon_id_ott")
     ) |>
-    tidytable::inner_join(
-      taxa_wd |>
-        tidytable::select(taxon, taxon_name) |>
-        tidytable::arrange(taxon, taxon_name) |>
-        tidytable::distinct(taxon, .keep_all = TRUE),
-      by = "taxon"
-    ) |>
-    tidytable::relocate(taxon_name, .after = taxon) |>
+    tidytable::rename(taxon_id_ott = taxon_id_ott.y) |>
+    tidytable::relocate(taxon, taxon_name, .before = taxon_id_ott) |>
     tidytable::distinct()
 
   list(taxa_known = taxa_known, taxa_known_sub = taxa_known_sub)

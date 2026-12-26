@@ -279,6 +279,7 @@ build_tree_bars_plot <- function(
   p_base <- ggtree::ggtree(
     tree,
     layout = "rectangular",
+    ladderize = ape::Ntip(tree) > 1L,
     linewidth = 0.45,
     mapping = ggplot2::aes(
       color = log1p(ethnobotanical_species_average) / log(10)
@@ -424,6 +425,7 @@ build_circular_si_plot <- function(
       layout = "fan",
       open.angle = 12,
       root.position = 8,
+      ladderize = ape::Ntip(tree) > 1L,
       linewidth = 0.25,
       mapping = ggplot2::aes(
         color = log1p(ethnobotanical_species_average) / log(10)
@@ -478,9 +480,11 @@ build_circular_si_plot <- function(
   df_cls_sub <- fruit_data$df_cls_sub
   fruit_mapping <- fruit_data$fruit_mapping
 
+  min_r <- min(p_circ$data$x, na.rm = TRUE)
   max_r <- max(p_circ$data$x, na.rm = TRUE)
-  circ_bar_r0 <- max_r * (1 + 0.026)
-  circ_bar_span <- max_r * 0.20
+  span_r <- max(max_r - min_r, 1e-6)
+  circ_bar_r0 <- max_r + 0.026 * span_r
+  circ_bar_span <- 0.20 * span_r
   max_log_c <- log1p(max(1, rescaled$max_display_compounds))
   c_ticks <- compute_compound_ticks(rescaled$max_display_compounds)
   circ_tick_df <- data.frame(
@@ -503,16 +507,17 @@ build_circular_si_plot <- function(
               offset = 0.026,
               pwidth = 0.20,
               axis.params = list(axis = "none"),
-              grid.params = list(
-                linetype = "dashed",
-                color = "#cbd5e1",
-                size = 0.25
-              ),
               show.legend = c(fill = TRUE, size = FALSE, colour = FALSE)
             ) +
             scale_compound_fill(leg_spec)
         }
         p_circ_out +
+          ggplot2::geom_vline(
+            xintercept = circ_tick_df$tick_x,
+            linetype = "dashed",
+            color = "#cbd5e1",
+            linewidth = 0.25
+          ) +
           ggplot2::geom_text(
             data = circ_tick_df,
             mapping = ggplot2::aes(

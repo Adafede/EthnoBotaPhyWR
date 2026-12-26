@@ -303,23 +303,40 @@ resolve_otl_subtree <- function(
 
   tree_result <- drop_tips_outside_family(res1$tree, family_ott_ids)
   tip_otts <- extract_tip_ott(tree_result$tip.label)
+  raw_lbl <- gsub("^'+|'+$", "", as.character(tree_result$tip.label))
+  clean_lbl <- gsub(
+    "_",
+    " ",
+    sub("[_ ]ott[0-9]+$", "", raw_lbl),
+    fixed = TRUE
+  )
   idx_match <- match(
     tip_otts,
     sub_map$query_ott,
     incomparables = NA_character_
   )
+  # When multiple taxon_names share the same OTT ID, prefer the one matching
+  # Open Tree of Life's cleaned tip label over an arbitrary alphabetical tie.
+  for (ti in which(!is.na(tip_otts))) {
+    cand <- which(sub_map$query_ott == tip_otts[[ti]])
+    if (length(cand) > 1L) {
+      lbl_hits <- cand[sub_map$taxon_name[cand] == clean_lbl[[ti]]]
+      if (length(lbl_hits) == 0L) {
+        lbl_hits <- cand[
+          gsub("_", " ", sub_map$taxon_name[cand], fixed = TRUE) ==
+            clean_lbl[[ti]]
+        ]
+      }
+      if (length(lbl_hits) > 0L) {
+        idx_match[[ti]] <- lbl_hits[[1L]]
+      }
+    }
+  }
   matched_names <- sub_map$taxon_name[idx_match]
   matched_orig_otts <- sub_map$taxon_id_ott[idx_match]
 
   unresolved_tips <- is.na(matched_names)
   if (any(unresolved_tips)) {
-    raw_lbl <- gsub("^'+|'+$", "", as.character(tree_result$tip.label))
-    clean_lbl <- gsub(
-      "_",
-      " ",
-      sub("[_ ]ott[0-9]+$", "", raw_lbl),
-      fixed = TRUE
-    )
     idx_lbl <- match(
       clean_lbl[unresolved_tips],
       sub_map$taxon_name,
@@ -427,6 +444,11 @@ taxa_missing_from_tree <- function(df_counted, tree) {
     (is.finite(df_counted$ethnobotanical_count) &
       df_counted$ethnobotanical_count > 0)
   in_tree <- as.character(df_counted$taxon_name) %in% tree$tip.label
+  if (!is.null(tree$tip_id_ott) && "taxon_id_ott" %in% names(df_counted)) {
+    tip_ott <- normalize_ott_ids(tree$tip_id_ott)
+    row_ott <- normalize_ott_ids(df_counted$taxon_id_ott)
+    in_tree <- in_tree | (!is.na(row_ott) & row_ott %in% tip_ott)
+  }
   df_counted[has_record & !in_tree, , drop = FALSE]
 }
 

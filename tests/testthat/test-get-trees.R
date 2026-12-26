@@ -842,3 +842,49 @@ test_that("of two names sharing an OTT ID, the one with more records labels the 
   ))
   expect_identical(lookup$taxon_name, c("Accepted", "Other"))
 })
+
+test_that("taxa_missing_from_tree checks tip_id_ott and resolve_otl_subtree prefers tip label match", {
+  missing_fn <- pkg_internal("taxa_missing_from_tree")
+  tr <- ape::read.tree(text = "(Accepted_ott5:1,Other_ott6:1);")
+  tr$tip_id_ott <- c("5", "6")
+  df <- data.frame(
+    taxon_name = c("Synonym", "Other", "Absent"),
+    taxon_id_ott = c("5", "6", "7"),
+    compounds_count = c(1L, 0L, 1L),
+    ethnobotanical_count = c(0L, 1L, 0L),
+    stringsAsFactors = FALSE
+  )
+  miss <- missing_fn(df, tr)
+  expect_identical(miss$taxon_name, "Absent")
+
+  res_sub <- pkg_internal("resolve_otl_subtree")
+  df_dup <- data.frame(
+    taxon_name = c("Alpha_syn", "Zeta_pref", "Other"),
+    taxon_id_ott = c("5", "5", "6"),
+    exemplar_ott_id = NA_character_,
+    compounds_count = c(1L, 1L, 0L),
+    ethnobotanical_count = c(0L, 0L, 1L),
+    stringsAsFactors = FALSE
+  )
+  lkp <- data.frame(
+    taxon_name = c("Alpha_syn", "Zeta_pref", "Other"),
+    taxon_id_ott = c("5", "5", "6"),
+    exemplar_ott_id = NA_character_,
+    stringsAsFactors = FALSE
+  )
+  otl_state <- new.env(parent = emptyenv())
+  otl_state$failed <- FALSE
+  testthat::local_mocked_bindings(
+    curl_fetch_memory = function(url, handle = NULL) {
+      payload <- list(newick = "(Zeta_pref_ott5:1,Other_ott6:1);")
+      list(
+        status_code = 200L,
+        content = charToRaw(jsonlite::toJSON(payload, auto_unbox = TRUE))
+      )
+    },
+    .package = "curl"
+  )
+  tr_out <- res_sub(c("5", "6"), character(0), lkp, df_dup, "Fam", otl_state)
+  expect_true("Zeta_pref" %in% tr_out$tip.label)
+  expect_false("Alpha_syn" %in% tr_out$tip.label)
+})

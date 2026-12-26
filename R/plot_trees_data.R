@@ -229,7 +229,9 @@ clean_clade_node_label <- function(lbl) {
   if (is.null(lbl) || is.na(lbl) || !nzchar(lbl) || grepl("^mrca", lbl)) {
     return(NA_character_)
   }
-  lbl <- sub(" ott[0-9]+$", "", lbl)
+  lbl <- gsub("^'+|'+$", "", as.character(lbl))
+  lbl <- sub("[_ ]ott[0-9]+$", "", lbl)
+  lbl <- gsub("_", " ", lbl, fixed = TRUE)
   lbl <- sub(" [(].*[)]$", "", lbl)
   if (
     lbl %in%

@@ -291,6 +291,7 @@ compute_pipeline_tables <- function(
     ) |>
     tidytable::select(
       taxon = taxon.y,
+      connectivity_layer,
       compound_smiles_canonical
     ) |>
     tidytable::distinct() |>
@@ -298,6 +299,7 @@ compute_pipeline_tables <- function(
       tidytable::distinct(taxa_known_sub, taxon, taxon_name),
       by = "taxon"
     ) |>
+    tidytable::distinct(taxon_name, connectivity_layer, .keep_all = TRUE) |>
     build_compound_classes(classes)
 
   taxa_classes <- prepare_taxa_classes(taxa_compounds_classes, gen_names)

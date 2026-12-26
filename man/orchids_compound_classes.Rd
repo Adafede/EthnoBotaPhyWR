@@ -5,7 +5,7 @@
 \alias{orchids_compound_classes}
 \title{Orchids Compound Classifications}
 \format{
-A data.frame with 1454 rows and 5 columns, one row per SMILES:
+A data.frame with 1468 rows and 5 columns, one row per SMILES:
 \describe{
 \item{query}{Canonical SMILES string}
 \item{pathway}{NPClassifier pathway, \code{NA} when undetermined}

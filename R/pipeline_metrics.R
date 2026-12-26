@@ -189,25 +189,234 @@ compute_hill_diversity <- function(taxa_compounds_classes) {
     )
 }
 
-#' Species, uses and compounds per genus
+#' Canonicalize genus and cross-genus species OTT synonyms
 #'
-#' Species and uses are counted as distinct OTT IDs, so that synonyms sharing
-#' one count once in both. Compounds are the distinct InChIKey connectivity
-#' layers across the genus, its species and its infraspecific taxa, with or
-#' without an OTT ID.
+#' Collapses genus rows sharing `taxon_id_ott` to one canonical genus (preferring
+#' the row with the most compounds and uses, then species count, then name and
+#' QID), remaps synonym `generic_epithet`s, and assigns any species
+#' `taxon_id_ott` shared across multiple genera to a single canonical genus
+#' (preferring direct records on `taxon`, then membership in the canonical genus
+#' table, then smaller QID, name, and QID string).
 #'
-#' @param taxa_gen_ott,taxa_spe_ott Genera and species with an OTT ID.
-#' @param genus_compounds Output of `map_compounds_to_genera()`.
-#' @param table_ethnobotanical Data frame with the `taxon_id_ott` of used taxa.
-#'
-#' @return One row per genus of `taxa_gen_ott`.
 #' @noRd
-aggregate_genus_counts <- function(
+harmonize_ott_taxa <- function(
   taxa_gen_ott,
   taxa_spe_ott,
   genus_compounds,
   table_ethnobotanical
 ) {
+  gen_df <- as.data.frame(taxa_gen_ott, stringsAsFactors = FALSE)
+  spe_df <- as.data.frame(taxa_spe_ott, stringsAsFactors = FALSE)
+  cpd_df <- as.data.frame(genus_compounds, stringsAsFactors = FALSE)
+  eth_df <- as.data.frame(table_ethnobotanical, stringsAsFactors = FALSE)
+
+  if ("taxon_id_ott" %in% names(gen_df)) {
+    gen_df$taxon_id_ott <- normalize_ott_ids(gen_df$taxon_id_ott)
+  }
+  if ("taxon_id_ott" %in% names(spe_df)) {
+    spe_df$taxon_id_ott <- normalize_ott_ids(spe_df$taxon_id_ott)
+  }
+
+  # 1. Collapse genus synonyms sharing taxon_id_ott
+  if (nrow(gen_df) > 0L) {
+    init_spe <- spe_df |>
+      tidytable::summarize(
+        .spe_n = tidytable::n_distinct(taxon_id_ott),
+        .by = generic_epithet
+      )
+    init_cpd <- cpd_df |>
+      tidytable::filter(!is.na(connectivity_layer)) |>
+      tidytable::summarize(
+        .cpd_n = tidytable::n_distinct(connectivity_layer),
+        .by = generic_epithet
+      )
+    init_eth <- spe_df |>
+      tidytable::select(generic_epithet, taxon_id_ott) |>
+      tidytable::distinct() |>
+      tidytable::inner_join(
+        tidytable::distinct(eth_df, taxon_id_ott),
+        by = "taxon_id_ott"
+      ) |>
+      tidytable::summarize(
+        .eth_n = tidytable::n_distinct(taxon_id_ott),
+        .by = generic_epithet
+      )
+    gen_scored <- gen_df |>
+      tidytable::distinct(taxon, taxon_name, taxon_id_ott) |>
+      tidytable::left_join(
+        init_cpd,
+        by = c("taxon_name" = "generic_epithet")
+      ) |>
+      tidytable::left_join(
+        init_spe,
+        by = c("taxon_name" = "generic_epithet")
+      ) |>
+      tidytable::left_join(
+        init_eth,
+        by = c("taxon_name" = "generic_epithet")
+      ) |>
+      tidytable::mutate(
+        .cpd_n = tidytable::replace_na(.cpd_n, 0L),
+        .spe_n = tidytable::replace_na(.spe_n, 0L),
+        .eth_n = tidytable::replace_na(.eth_n, 0L),
+        .score = -(.cpd_n + .eth_n)
+      ) |>
+      tidytable::arrange(.score, -.spe_n, taxon_name, taxon)
+
+    has_gen_ott <- !is.na(gen_scored$taxon_id_ott)
+    canon_gen_ott <- gen_scored[has_gen_ott, , drop = FALSE]
+    canon_gen_ott <- canon_gen_ott[
+      !duplicated(canon_gen_ott$taxon_id_ott),
+      ,
+      drop = FALSE
+    ]
+    canon_gen <- tidytable::bind_rows(
+      canon_gen_ott,
+      gen_scored[!has_gen_ott, , drop = FALSE]
+    ) |>
+      tidytable::select(taxon, taxon_name, taxon_id_ott) |>
+      as.data.frame()
+
+    syn_idx <- match(
+      gen_df$taxon_id_ott,
+      canon_gen_ott$taxon_id_ott,
+      incomparables = NA_character_
+    )
+    gen_name_map <- stats::setNames(
+      ifelse(
+        !is.na(syn_idx),
+        canon_gen_ott$taxon_name[syn_idx],
+        gen_df$taxon_name
+      ),
+      gen_df$taxon_name
+    )
+    remap_genus <- function(x) {
+      hit <- gen_name_map[as.character(x)]
+      ifelse(!is.na(hit), unname(hit), as.character(x))
+    }
+    if (nrow(spe_df) > 0L && "generic_epithet" %in% names(spe_df)) {
+      spe_df$generic_epithet <- remap_genus(spe_df$generic_epithet)
+    }
+    if (nrow(cpd_df) > 0L && "generic_epithet" %in% names(cpd_df)) {
+      cpd_df$generic_epithet <- remap_genus(cpd_df$generic_epithet)
+    }
+  } else {
+    canon_gen <- gen_df
+  }
+
+  # 2. Assign cross-genus species OTT synonyms to one canonical genus
+  if (nrow(spe_df) > 0L) {
+    direct_eth_taxa <- if ("taxon" %in% names(eth_df)) {
+      unique(as.character(eth_df$taxon))
+    } else {
+      character(0L)
+    }
+    direct_cpd <- if (
+      all(c("taxon", "connectivity_layer") %in% names(cpd_df))
+    ) {
+      cpd_df |>
+        tidytable::filter(!is.na(connectivity_layer)) |>
+        tidytable::summarize(
+          .direct_cpd = tidytable::n_distinct(connectivity_layer),
+          .by = taxon
+        )
+    } else {
+      data.frame(
+        taxon = character(0L),
+        .direct_cpd = integer(0L),
+        stringsAsFactors = FALSE
+      )
+    }
+    spe_scored <- spe_df |>
+      tidytable::left_join(direct_cpd, by = "taxon") |>
+      tidytable::mutate(
+        .direct_cpd = tidytable::replace_na(.direct_cpd, 0L),
+        .direct_eth = as.integer(taxon %in% direct_eth_taxa),
+        .direct_score = -(.direct_cpd + .direct_eth),
+        .in_gen = as.integer(generic_epithet %in% canon_gen$taxon_name),
+        .qid_num = parse_numeric_clean(sub("^Q", "", taxon), default = Inf)
+      ) |>
+      tidytable::arrange(
+        .direct_score,
+        -.in_gen,
+        .qid_num,
+        generic_epithet,
+        taxon
+      )
+    has_spe_ott <- !is.na(spe_scored$taxon_id_ott)
+    canon_spe_ott <- spe_scored[has_spe_ott, , drop = FALSE]
+    canon_spe_ott <- canon_spe_ott[
+      !duplicated(canon_spe_ott$taxon_id_ott),
+      ,
+      drop = FALSE
+    ]
+    spe_gen_map <- stats::setNames(
+      canon_spe_ott$generic_epithet,
+      canon_spe_ott$taxon_id_ott
+    )
+    spe_mapped <- spe_df
+    hit_ott <- spe_gen_map[spe_mapped$taxon_id_ott]
+    spe_mapped$generic_epithet <- ifelse(
+      !is.na(hit_ott),
+      unname(hit_ott),
+      spe_mapped$generic_epithet
+    )
+    if (nrow(cpd_df) > 0L && "taxon" %in% names(cpd_df)) {
+      spe_taxon_ott <- stats::setNames(spe_df$taxon_id_ott, spe_df$taxon)
+      t_ott <- spe_taxon_ott[as.character(cpd_df$taxon)]
+      hit_c_gen <- spe_gen_map[unname(t_ott)]
+      cpd_df$generic_epithet <- ifelse(
+        !is.na(hit_c_gen),
+        unname(hit_c_gen),
+        cpd_df$generic_epithet
+      )
+    }
+  } else {
+    spe_mapped <- spe_df
+  }
+
+  list(
+    taxa_gen_ott = canon_gen,
+    taxa_spe_ott = as.data.frame(spe_mapped, stringsAsFactors = FALSE),
+    genus_compounds = as.data.frame(cpd_df, stringsAsFactors = FALSE)
+  )
+}
+
+#' Species, uses and compounds per genus
+#'
+#' Genera, species and uses are each counted as distinct OTT IDs, so that
+#' synonyms sharing an OTT ID collapse to one canonical taxon. Compounds are the
+#' distinct InChIKey connectivity layers across the genus, its species,
+#' nothospecies and infraspecific taxa (including nothotaxa), with or without an
+#' OTT ID.
+#'
+#' @param taxa_gen_ott,taxa_spe_ott Genera and species with an OTT ID.
+#' @param genus_compounds Output of `map_compounds_to_genera()`.
+#' @param table_ethnobotanical Data frame with the `taxon_id_ott` of used taxa.
+#' @param .harmonized Logical; `TRUE` when inputs were already passed through
+#'   `harmonize_ott_taxa()`.
+#'
+#' @return One row per canonical OTT genus of `taxa_gen_ott`.
+#' @noRd
+aggregate_genus_counts <- function(
+  taxa_gen_ott,
+  taxa_spe_ott,
+  genus_compounds,
+  table_ethnobotanical,
+  .harmonized = FALSE
+) {
+  if (!isTRUE(.harmonized)) {
+    harm <- harmonize_ott_taxa(
+      taxa_gen_ott = taxa_gen_ott,
+      taxa_spe_ott = taxa_spe_ott,
+      genus_compounds = genus_compounds,
+      table_ethnobotanical = table_ethnobotanical
+    )
+    taxa_gen_ott <- harm$taxa_gen_ott
+    taxa_spe_ott <- harm$taxa_spe_ott
+    genus_compounds <- harm$genus_compounds
+  }
+
   spe_counts_by_genus <- taxa_spe_ott |>
     tidytable::summarize(
       species_count = tidytable::n_distinct(taxon_id_ott),
@@ -281,6 +490,50 @@ aggregate_species_subset <- function(
       by = c("taxon_id_ott.y" = "taxon_id_ott")
     )
 
+  direct_eth_taxa <- if ("taxon" %in% names(table_ethnobotanical)) {
+    unique(as.character(table_ethnobotanical$taxon))
+  } else {
+    character(0L)
+  }
+  rep_taxa <- taxa_known |>
+    tidytable::summarize(
+      .direct_cpd = length(unique(stats::na.omit(connectivity_layer))),
+      .by = c(taxon_name, taxon.y, taxon_id_ott.y)
+    ) |>
+    tidytable::rename(
+      canon_gen = taxon_name,
+      taxon = taxon.y,
+      taxon_id_ott = taxon_id_ott.y
+    ) |>
+    tidytable::left_join(
+      taxa_wd |>
+        tidytable::select(taxon, taxon_name),
+      by = "taxon"
+    ) |>
+    tidytable::mutate(
+      .direct_eth = as.integer(taxon %in% direct_eth_taxa),
+      .direct_score = -(.direct_cpd + .direct_eth),
+      .same_gen = -as.integer(
+        sub(
+          " .*",
+          "",
+          sub("^\u00d7\\s+", "\u00d7", trimws(as.character(taxon_name)))
+        ) ==
+          canon_gen
+      ),
+      .qid_num = parse_numeric_clean(sub("^Q", "", taxon), default = Inf)
+    ) |>
+    tidytable::arrange(
+      taxon_id_ott,
+      .direct_score,
+      .same_gen,
+      .qid_num,
+      taxon_name,
+      taxon
+    ) |>
+    tidytable::distinct(taxon_id_ott, .keep_all = TRUE) |>
+    tidytable::select(taxon, taxon_name, taxon_id_ott)
+
   taxa_known_sub <- taxa_known |>
     tidytable::filter(
       !is.na(compound_inchikey) | (!is.na(ethnobotanical) & ethnobotanical)
@@ -294,15 +547,7 @@ aggregate_species_subset <- function(
       .by = taxon_id_ott.y
     ) |>
     tidytable::left_join(
-      taxa_known |>
-        tidytable::select(taxon = taxon.y, taxon_id_ott = taxon_id_ott.y) |>
-        tidytable::left_join(
-          taxa_wd |>
-            tidytable::select(taxon, taxon_name),
-          by = "taxon"
-        ) |>
-        tidytable::arrange(taxon_id_ott, taxon_name, taxon) |>
-        tidytable::distinct(taxon_id_ott, .keep_all = TRUE),
+      rep_taxa,
       by = c("taxon_id_ott.y" = "taxon_id_ott")
     ) |>
     tidytable::rename(taxon_id_ott = taxon_id_ott.y) |>

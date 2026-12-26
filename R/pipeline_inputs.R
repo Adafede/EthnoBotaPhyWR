@@ -151,7 +151,7 @@ merge_local_with_wd <- function(
 #' @noRd
 extract_subrank <- function(taxa_wd, rank_qid) {
   taxa_wd |>
-    tidytable::filter(taxon_rank == rank_qid) |>
+    tidytable::filter(taxon_rank %in% rank_qid) |>
     tidytable::mutate(
       generic_epithet = sub(
         " .*",

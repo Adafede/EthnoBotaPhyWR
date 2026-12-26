@@ -89,7 +89,6 @@ Gymnadenia_crassinervis	0.3010
 Cymbidium_lowianum	0.3010
 Cymbidium_sinense	0.3010
 Coelogyne_cristata	0.3010
-Coelogyne_cantonensis	0.3010
 Dendrobium_chrysotoxum	0.3010
 Coelogyne_occultata	0.3010
 Coelogyne_corymbosa	0.3010
@@ -223,7 +222,7 @@ Bulbophyllum_calyptratum	0.3010
 Bulbophyllum_auricomum	0.0000
 Bulbophyllum_shweliense	0.3010
 Bulbophyllum_japonicum	0.3010
-Bletilla_foliosa	0.3010
+Bletilla_sinensis	0.3010
 Coelogyne_prolifera	0.3010
 Coelogyne_odoratissima	0.0000
 Coelogyne_sanderae	0.3010
@@ -241,7 +240,6 @@ Cymbidium_floribundum	0.3010
 Habenaria_tibetica	0.3010
 Habenaria_delavayi	0.3010
 Cymbidium_iridioides	0.3010
-Orchis_palustris	0.3010
 Orchis_provincialis	0.3010
 Orchis_purpurea	0.3010
 Orchis_simia	0.3010
@@ -291,7 +289,7 @@ Dendrobium_primulinum	0.0000
 Dendrobium_williamsonii	0.3010
 Dendrobium_lohohense	0.3010
 Habenaria_crinifera	0.3010
-Habenaria_epipactidea	0.3010
+Habenaria_foliosa	0.3010
 Dendrobium_aurantiacum	0.3010
 Orchis_spitzelii	0.3010
 Peristylus_coeloceras	0.3010
@@ -338,7 +336,7 @@ Pleione_yunnanensis	0.3010
 Pleione_praecox	0.3010
 Dendrobium_sinense	0.3010
 Gymnadenia_orchidis	0.3010
-Habenaria_frappieri	0.3010
+Habenaria_stenopetala	0.3010
 Liparis_viridiflora	0.3010
 Dendrobium_crepidatum	0.3010
 Bulbophyllum_ambrosia	0.3010
@@ -355,7 +353,7 @@ Dactylorhiza_viridis	0.3010
 Dactylorhiza_iberica	0.3010
 Dactylorhiza_incarnata	0.3010
 Coelogyne_fuscescens	0.3010
-Bulbophyllum_caespitosum	0.3010
+Liparis_cespitosa	0.3010
 Liparis_condylobulbon	0.0000
 Coelogyne_chinensis	0.3010
 Dendrobium_linawianum	0.3010
@@ -364,7 +362,6 @@ Cymbidium_faberi	0.3010
 Cymbidium_goeringii	0.3010
 Cymbidium_aloifolium	0.3010
 Coelogyne_punctulata	0.3010
-Coelogyne_alba	0.3010
 Bulbophyllum_involutum	0.0000
 Bulbophyllum_mutabile	0.3010
 Dendrobium_jenkinsii	0.3010

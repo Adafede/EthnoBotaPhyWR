@@ -56,13 +56,13 @@ fetch_pipeline_data <- function(
     tidytable::filter(taxon_rank == "Q34740") |>
     tidytable::distinct(taxon, taxon_name)
   logger::log_info("... ", nrow(taxa_gen), " unique genera")
-  taxa_spe <- extract_subrank(taxa_wd, "Q7432")
-  logger::log_info("... ", nrow(taxa_spe), " unique species")
-  taxa_var <- extract_subrank(taxa_wd, "Q767728")
+  taxa_spe <- extract_subrank(taxa_wd, c("Q7432", "Q1306176"))
+  logger::log_info("... ", nrow(taxa_spe), " unique species and nothospecies")
+  taxa_var <- extract_subrank(taxa_wd, c("Q767728", "Q59779184"))
   logger::log_info("... and ", nrow(taxa_var), " unique varieties")
-  taxa_subsp <- extract_subrank(taxa_wd, "Q68947")
+  taxa_subsp <- extract_subrank(taxa_wd, c("Q68947", "Q59772023"))
   logger::log_info("... and ", nrow(taxa_subsp), " unique subspecies")
-  taxa_form <- extract_subrank(taxa_wd, "Q279749")
+  taxa_form <- extract_subrank(taxa_wd, c("Q279749", "Q59779207"))
   logger::log_info("... and ", nrow(taxa_form), " unique forms")
 
   for (fam_name in names(example_family_taxa_wd)) {
@@ -213,11 +213,19 @@ compute_pipeline_tables <- function(
     taxa_subsp = raw_data$taxa_subsp,
     taxa_form = raw_data$taxa_form
   )
+  ott_harm <- harmonize_ott_taxa(
+    taxa_gen_ott = raw_data$taxa_gen_ott,
+    taxa_spe_ott = raw_data$taxa_spe_ott,
+    genus_compounds = genus_compounds,
+    table_ethnobotanical = raw_data$table_ethnobotanical
+  )
+  genus_compounds <- ott_harm$genus_compounds
   taxa_ethno_counted <- aggregate_genus_counts(
-    raw_data$taxa_gen_ott,
-    raw_data$taxa_spe_ott,
+    ott_harm$taxa_gen_ott,
+    ott_harm$taxa_spe_ott,
     genus_compounds,
-    raw_data$table_ethnobotanical
+    raw_data$table_ethnobotanical,
+    .harmonized = TRUE
   )
 
   log_genus_summary_and_fisher(taxa_ethno_counted, taxon_name)
@@ -225,7 +233,7 @@ compute_pipeline_tables <- function(
   sub_agg <- aggregate_species_subset(
     taxa_ethno_counted = taxa_ethno_counted,
     taxa_spe_ott_cpd = tidytable::left_join(
-      raw_data$taxa_spe_ott,
+      ott_harm$taxa_spe_ott,
       taxa_compounds,
       by = "taxon"
     ),
@@ -317,7 +325,7 @@ compute_pipeline_tables <- function(
   )
 
   hill_by_genus <- compute_hill_diversity(taxa_compounds_classes)
-  exemplar_map <- resolve_exemplar_otts(raw_data$taxa_spe_ott)
+  exemplar_map <- resolve_exemplar_otts(ott_harm$taxa_spe_ott)
 
   taxa_ethno_counted <- taxa_ethno_counted |>
     tidytable::left_join(hill_by_genus, by = c("taxon_name" = "organism")) |>
@@ -505,11 +513,14 @@ export_pipeline_outputs <- function(
 #' @details
 #' Executes the full analysis pipeline:
 #' - Counts compounds (`compounds_count`) as distinct InChIKey connectivity
-#'   layers, for genera over the genus and its species, varieties, subspecies
-#'   and forms, so stereoisomers reported in different species count once.
-#' - Counts known (`species_count`) and used (`ethnobotanical_count`) species of
-#'   a genus as distinct Open Tree of Life IDs, so synonyms sharing one count
-#'   once.
+#'   layers, for genera over the genus and its species, nothospecies
+#'   (`Q1306176`), varieties, subspecies, forms, and infraspecific nothotaxa
+#'   (`Q59779184`, `Q59772023`, `Q59779207`), so stereoisomers reported in
+#'   different species count once.
+#' - Collapses genera and species sharing an Open Tree of Life ID to one
+#'   canonical taxon per OTT ID (`taxon_id_ott`), so synonyms (including
+#'   cross-genus species synonyms) count once in `species_count`,
+#'   `ethnobotanical_count`, and genus-level Fisher tests.
 #' - Resolves Open Tree of Life synthetic subtrees in a single batch query,
 #'   substituting exemplar species OTT IDs (`exemplar_ott_id`) for paraphyletic
 #'   genera and matching tips by `ott<ID>` suffix. Trees hold only taxa placed

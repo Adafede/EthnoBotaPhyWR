@@ -1042,5 +1042,203 @@ test_that("compute_pipeline_tables retains synonym OTT compounds and orders repr
     c("Terpenoids-Mono", "Terpenoids-Sesqui", "Alkaloids-Indole")
   )
   expect_false("Polyketides-Macrolide" %in% sub_fwd$ids)
+  expect_identical(
+    sub_fwd$ids,
+    sub_rev$ids
+  )
   expect_equal(sub_fwd, sub_rev)
+})
+
+test_that("genus and cross-genus species OTT synonyms collapse once and nothospecies are included", {
+  # extract_subrank accepts a vector of rank QIDs (species + nothospecies)
+  extract_sr <- pkg_internal("extract_subrank")
+  wd_rank <- data.frame(
+    taxon = c("Q1", "Q2", "Q3"),
+    taxon_name = c("GenA one", "GenA × hybrida", "GenA var. minor"),
+    taxon_rank = c("Q7432", "Q1306176", "Q767728"),
+    stringsAsFactors = FALSE
+  )
+  spe_sr <- extract_sr(wd_rank, c("Q7432", "Q1306176"))
+  expect_setequal(spe_sr$taxon, c("Q1", "Q2"))
+  expect_identical(spe_sr$generic_epithet, c("GenA", "GenA"))
+
+  # Two genus QIDs sharing one OTT ID collapse to one canonical row, merging
+  # compounds/species/uses attached to the synonym genus; a species OTT ID
+  # shared across two genera is counted only under the genus with direct data.
+  agg_gen <- pkg_internal("aggregate_genus_counts")
+  gen_ott <- data.frame(
+    taxon = c("QG_MAIN", "QG_SYN", "QG_OTHER"),
+    taxon_name = c("GenMain", "GenSyn", "GenOther"),
+    taxon_id_ott = c("10", "10", "20"),
+    stringsAsFactors = FALSE
+  )
+  spe_ott <- data.frame(
+    taxon = c("QS1", "QS2", "QS3_A", "QS3_B"),
+    generic_epithet = c("GenMain", "GenSyn", "GenMain", "GenOther"),
+    taxon_id_ott = c("101", "102", "910503", "910503"),
+    stringsAsFactors = FALSE
+  )
+  gen_cpd <- data.frame(
+    taxon = c("QS1", "QS2", "QG_SYN"),
+    generic_epithet = c("GenMain", "GenSyn", "GenSyn"),
+    connectivity_layer = c("IK1", "IK2", "IK3"),
+    stringsAsFactors = FALSE
+  )
+  tbl_eth <- data.frame(
+    taxon = "QS3_B",
+    taxon_id_ott = "910503",
+    ethnobotanical = TRUE,
+    stringsAsFactors = FALSE
+  )
+  g_res <- agg_gen(gen_ott, spe_ott, gen_cpd, tbl_eth)
+  expect_identical(nrow(g_res), 2L)
+  expect_setequal(g_res$taxon_name, c("GenMain", "GenOther"))
+  expect_identical(g_res$compounds_count[g_res$taxon_name == "GenMain"], 3L)
+  expect_identical(g_res$species_count[g_res$taxon_name == "GenMain"], 2L)
+  expect_identical(
+    g_res$ethnobotanical_count[g_res$taxon_name == "GenMain"],
+    0L
+  )
+  expect_identical(g_res$species_count[g_res$taxon_name == "GenOther"], 1L)
+  expect_identical(
+    g_res$ethnobotanical_count[g_res$taxon_name == "GenOther"],
+    1L
+  )
+
+  # aggregate_species_subset prefers the species QID with direct records
+  # when synonyms share taxon_id_ott
+  agg_sub <- pkg_internal("aggregate_species_subset")
+  wd_sub <- data.frame(
+    taxon = c("QS3_A", "QS3_B"),
+    taxon_name = c("GenMain alpha", "GenOther beta"),
+    stringsAsFactors = FALSE
+  )
+  spe_cpd <- data.frame(
+    taxon = c("QS3_A", "QS3_B"),
+    generic_epithet = c("GenMain", "GenOther"),
+    taxon_id_ott = c("910503", "910503"),
+    compound = c(NA_character_, NA_character_),
+    compound_inchikey = c(NA_character_, NA_character_),
+    connectivity_layer = c(NA_character_, NA_character_),
+    stringsAsFactors = FALSE
+  )
+  sub_res <- agg_sub(g_res, spe_cpd, tbl_eth, wd_sub, 1L, 1L)$taxa_known_sub
+  expect_identical(nrow(sub_res), 1L)
+  expect_identical(sub_res$taxon_name, "GenOther beta")
+})
+
+test_that("compute_pipeline_tables resolves exemplars post-harmonization and breaks tied species OTT consistently", {
+  cpt <- pkg_internal("compute_pipeline_tables")
+  testthat::local_mocked_bindings(
+    get_all_compounds_wd = function() {
+      data.frame(
+        compound = "C1",
+        compound_smiles_canonical = "CCO",
+        compound_inchikey = "IK100000000000-AA",
+        taxon = "Q100",
+        stringsAsFactors = FALSE
+      )
+    },
+    fetch_otl_induced_subtree = function(ids_int, timeout = 25L) {
+      list(ids_clean = ids_int, broken = character(0L))
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  extract_sr <- pkg_internal("extract_subrank")
+  taxa_wd <- data.frame(
+    taxon = c(
+      "Q10",
+      "Q11",
+      "Q20",
+      "Q30",
+      "Q40",
+      "Q101",
+      "Q202",
+      "Q203",
+      "Q100",
+      "Q50"
+    ),
+    taxon_name = c(
+      "GenMain",
+      "GenSyn",
+      "GenEmpty",
+      "GenAlpha",
+      "GenBeta",
+      "GenSyn one",
+      "GenMain two",
+      "GenEmpty two",
+      "GenAlpha sp",
+      "GenBeta sp"
+    ),
+    taxon_rank = c(rep("Q34740", 5L), rep("Q7432", 5L)),
+    stringsAsFactors = FALSE
+  )
+  taxa_gen <- taxa_wd[
+    taxa_wd$taxon_rank == "Q34740",
+    c("taxon", "taxon_name"),
+    drop = FALSE
+  ]
+  taxa_spe <- extract_sr(taxa_wd, c("Q7432", "Q1306176"))
+  empty_sr <- extract_sr(taxa_wd[0L, , drop = FALSE], "Q767728")
+  raw_d <- list(
+    taxa_wd = taxa_wd,
+    taxa_gen = taxa_gen,
+    taxa_spe = taxa_spe,
+    taxa_var = empty_sr,
+    taxa_subsp = empty_sr,
+    taxa_form = empty_sr,
+    taxa_gen_ott = data.frame(
+      taxon = c("Q10", "Q11", "Q20", "Q30", "Q40"),
+      taxon_name = c("GenMain", "GenSyn", "GenEmpty", "GenAlpha", "GenBeta"),
+      taxon_id_ott = c("10", "10", "20", "30", "40"),
+      stringsAsFactors = FALSE
+    ),
+    taxa_spe_ott = data.frame(
+      taxon = c("Q101", "Q202", "Q203", "Q100", "Q50"),
+      generic_epithet = c(
+        "GenSyn",
+        "GenMain",
+        "GenEmpty",
+        "GenAlpha",
+        "GenBeta"
+      ),
+      taxon_id_ott = c("101", "202", "202", "999", "999"),
+      stringsAsFactors = FALSE
+    ),
+    family_ott_id = "1000",
+    table_ethnobotanical = data.frame(
+      taxon = "Q50",
+      taxon_id_ott = "999",
+      ethnobotanical = TRUE,
+      stringsAsFactors = FALSE
+    ),
+    taxa_compounds_tot = data.frame(
+      compound = c("C1", "C2"),
+      compound_smiles_canonical = c("CCO", "CCC"),
+      compound_inchikey = c("IK100000000000-AA", "IK200000000000-AA"),
+      taxon = c("Q100", "Q202"),
+      stringsAsFactors = FALSE
+    ),
+    example_family_compounds_wd = list()
+  )
+  classes_tbl <- data.frame(
+    query = c("CCO", "CCC"),
+    pathway = c("Terpenoids", "Terpenoids"),
+    superclass = c("Mono", "Sesqui"),
+    class = c("Iridoid", "Eudesmane"),
+    glycoside = FALSE,
+    stringsAsFactors = FALSE
+  )
+  res <- cpt(raw_d, "TestFam", 1L, 1L, 1L, classes_tbl)
+  cnt <- res$taxa_ethno_counted
+  expect_identical(cnt$species_count[cnt$taxon_name == "GenEmpty"], 0L)
+  expect_true(is.na(cnt$exemplar_ott_id[cnt$taxon_name == "GenEmpty"]))
+  expect_identical(cnt$exemplar_ott_id[cnt$taxon_name == "GenMain"], "101")
+  expect_identical(cnt$species_count[cnt$taxon_name == "GenBeta"], 1L)
+  expect_identical(cnt$species_count[cnt$taxon_name == "GenAlpha"], 0L)
+  sub <- res$taxa_known_sub
+  expect_identical(
+    sub$taxon_name[sub$taxon_id_ott == "999"],
+    "GenBeta sp"
+  )
 })

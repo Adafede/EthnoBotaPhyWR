@@ -231,7 +231,7 @@ with a live taxon search bar, hover tooltips, and pan/zoom):
   clades and polytomies into summary rows (`▲`, upright labels showing `(+N)`),
   preserving exact tip-weighted branch averages.
 - **Uncollapsed circular (`fan`) supplementary genus overview**
-  (`tree_orchids_full_circular_si.{svg,pdf,html}`, @fig-1b): displays all 686
+  (`tree_orchids_full_circular_si.{svg,pdf,html}`, @fig-1b): displays all 685
   placed genera without collapsing for supplementary materials.
 - **Phytochemical & ethnobotanical genus tree** (@fig-2): restricted to genera
   with reported compounds or ethnobotanical uses.

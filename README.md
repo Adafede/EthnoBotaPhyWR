@@ -27,7 +27,7 @@ The package exports a single pipeline entry point alongside curated
   `orchids_ethnobotanical` (419 rows) are curated plain `data.frame` objects for
   *Orchidaceae*.
 - `trees_39cf1e4e3aac0dd89b86899eae0fce5d` and
-  `trees_32bf15e95b87443cf5ba34f70deb44c0` store precomputed Open Tree of Life
+  `trees_d357d1a212fc02381651ebba157c6823` store precomputed Open Tree of Life
   `phylo` caches for the bundled *Orchidaceae* run.
 - `system.file("extdata", "itol", package = "EthnoBotaPhyWR")` provides
   precomputed Newick trees (`.tre`) and iTOL v6 annotation files (`.txt`) for

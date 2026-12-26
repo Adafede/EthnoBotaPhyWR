@@ -150,7 +150,7 @@
 #'
 #' @format A list with:
 #' \describe{
-#'   \item{taxa_not_in_tree}{A `tidytable`/`data.frame` (8 rows, 6 columns) of
+#'   \item{taxa_not_in_tree}{A `tidytable`/`data.frame` (0 rows, 6 columns) of
 #'     species absent from the tree}
 #'   \item{tree_taxa_full}{A `phylo` object for the induced species tree
 #'     (368 tips)}
@@ -166,4 +166,4 @@
 #'
 #' @keywords datasets
 #'
-"trees_32bf15e95b87443cf5ba34f70deb44c0"
+"trees_d357d1a212fc02381651ebba157c6823"

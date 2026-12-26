@@ -233,8 +233,8 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./man/trees_32bf15e95b87443cf5ba34f70deb44c0.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_32bf15e95b87443cf5ba34f70deb44c0</span></a>
+  <a href="./man/trees_d357d1a212fc02381651ebba157c6823.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_d357d1a212fc02381651ebba157c6823</span></a>
   </div>
 </li>
       </ul>
@@ -274,7 +274,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="public-api-and-datasets">Public API and datasets</h2>
 <ul>
 <li>Exports <code>ethnobotafever_tree()</code> as the package’s main pipeline entry point.</li>
-<li>Bundles curated <em>Orchidaceae</em> datasets (<code>orchids_compounds</code>, <code>orchids_compound_classes</code>, <code>orchids_ethnobotanical</code>) as plain <code>data.frame</code> objects alongside precomputed tree caches (<code>trees_39cf1e4e3aac0dd89b86899eae0fce5d</code>, <code>trees_32bf15e95b87443cf5ba34f70deb44c0</code>) and iTOL v6 exports in <code>inst/extdata/itol/</code>.</li>
+<li>Bundles curated <em>Orchidaceae</em> datasets (<code>orchids_compounds</code>, <code>orchids_compound_classes</code>, <code>orchids_ethnobotanical</code>) as plain <code>data.frame</code> objects alongside precomputed tree caches (<code>trees_39cf1e4e3aac0dd89b86899eae0fce5d</code>, <code>trees_d357d1a212fc02381651ebba157c6823</code>) and iTOL v6 exports in <code>inst/extdata/itol/</code>.</li>
 </ul>
 </section>
 <section id="trees" class="level2">
@@ -283,6 +283,13 @@ window.Quarto = {
 <li>Trees hold only taxa placed within the family. The family’s taxonomy is fetched from Open Tree of Life: a taxon whose Wikidata OTT ID names a taxon outside it (a homonym) is represented by its exemplar species or left out, and taxa that the synthetic tree attaches above the family are left out. Those with records are listed with the taxa not in the tree. The <em>Orchidaceae</em> genus tree goes from 847 to 686 tips.</li>
 <li>Tips that Open Tree of Life labels with a qualified name of the form “Genus (genus in kingdom …)” are matched to their taxon instead of staying in the tree under that label, without data. Four <em>Orchidaceae</em> genera were affected.</li>
 <li>Taxa not in a cached tree are listed with the counts of the current run.</li>
+<li><code>taxa_missing_from_tree()</code> matches tips by <code>taxon_id_ott</code> as well as label, and <code>resolve_otl_subtree()</code> prefers a <code>taxon_name</code> matching the Open Tree of Life tip label when synonyms share an OTT ID.</li>
+<li><code>aggregate_species_subset()</code> aggregates species-level compounds and uses by <code>taxon_id_ott</code> (one row per OTT species), and species-level compound classification joins on <code>taxon_id_ott</code> with deterministic ordering before collapsing duplicate connectivity layers so compounds attached to synonym Wikidata IDs are retained.</li>
+<li><code>build_compound_classes()</code> preserves <code>connectivity_layer</code> and collapses duplicate stereoisomers sharing a connectivity layer per taxon.</li>
+<li><code>classify_smiles_cached()</code> returns a typed empty 5-column <code>data.frame</code> when there are no classifications, and single-tip trees render without crashing <code>ladderize</code>.</li>
+<li><code>clean_clade_node_label()</code> strips enclosing quotes, <code>[_ ]ott&lt;ID&gt;</code>, underscores, and parenthetical qualifiers before filtering higher-taxon labels.</li>
+<li>Circular tree plots match <code>ggtreeExtra::geom_fruit()</code> bar offsets (<code>0.026 * (max_r - min_r)</code>) and bar widths (<code>0.20 * max_r</code>), drawing dashed circular grid lines at the plotted tick radii.</li>
+<li><code>inst/scripts/ethnobotafever_tree.R</code> passes the raw classification cache TSV to <code>path_classes</code>.</li>
 <li>A failed Open Tree of Life request no longer writes its star-tree fallback to the tree cache.</li>
 <li>Exemplar species per genus no longer depend on SPARQL row order.</li>
 </ul>
@@ -322,10 +329,10 @@ window.Quarto = {
 <section id="bundled-data" class="level2">
 <h2 class="anchored" data-anchor-id="bundled-data">Bundled data</h2>
 <ul>
-<li><code>orchids_compound_classes</code> is reclassified and holds one row per SMILES (1,454 rows, previously 1,574); 94 compounds with several candidate classes have no class, 38 of them no superclass and 8 no pathway.</li>
+<li><code>orchids_compound_classes</code> is reclassified and holds one row per SMILES (1,468 rows, previously 1,574), including the 14 SMILES from <code>orchids_compounds</code> classified via NPClassifier; compounds with disagreeing candidate classes have <code>NA</code> at the disagreeing ranks (364 rows with <code>NA</code> class, 286 with <code>NA</code> superclass and 135 with <code>NA</code> pathway).</li>
 <li><code>orchids_compounds</code> holds one row per taxon and connectivity layer (2,826 rows).</li>
 <li><code>orchids_ethnobotanical</code> has corrected identifiers for six species (<em>Coelogyne cantonensis</em>, <em>Dendrobium transparens</em>, <em>Eulophia hians</em>, <em>Hetaeria obliqua</em>, <em>Luisia trichorrhiza</em> and <em>Ophrys holosericea</em>).</li>
-<li><em>Orchidaceae</em> tables, figures, iTOL files, log, and tree caches are regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier.</li>
+<li><em>Orchidaceae</em> tables, figures, iTOL files, log, and tree caches are regenerated from Wikidata (QLever), Open Tree of Life and NPClassifier (<code>orchids_table_counts_sub.tsv</code> holds 368 unique species, <code>trees_d357d1a212fc02381651ebba157c6823</code> has 0 missing species, and <code>tree_orchids_full_circular_si</code> reflects the aligned bar geometry and dashed circular grid lines).</li>
 </ul>
 </section>
 <section id="logging-and-robustness" class="level2">

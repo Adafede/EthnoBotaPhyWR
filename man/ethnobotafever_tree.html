@@ -234,14 +234,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../man/trees_39cf1e4e3aac0dd89b86899eae0fce5d.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_39cf1e4e3aac0dd89b86899eae0fce5d</span></a>
+  <a href="../man/trees_0a36a629b86fd2f0f119c3c4147667e1.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_0a36a629b86fd2f0f119c3c4147667e1</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../man/trees_d357d1a212fc02381651ebba157c6823.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">trees_d357d1a212fc02381651ebba157c6823</span></a>
+  <a href="../man/trees_1de74e40915c027dc7a4c7d5109839cd.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">trees_1de74e40915c027dc7a4c7d5109839cd</span></a>
   </div>
 </li>
       </ul>
@@ -441,10 +441,10 @@ Character. Directory for log files.
 <p>Executes the full analysis pipeline:</p>
 <ul>
 <li>
-<p>Counts compounds (<code>compounds_count</code>) as distinct InChIKey connectivity layers, for genera over the genus and its species, varieties, subspecies and forms, so stereoisomers reported in different species count once.</p>
+<p>Counts compounds (<code>compounds_count</code>) as distinct InChIKey connectivity layers, for genera over the genus and its species, nothospecies (<code>Q1306176</code>), varieties, subspecies, forms, and infraspecific nothotaxa (<code>Q59779184</code>, <code>Q59772023</code>, <code>Q59779207</code>), so stereoisomers reported in different species count once.</p>
 </li>
 <li>
-<p>Counts known (<code>species_count</code>) and used (<code>ethnobotanical_count</code>) species of a genus as distinct Open Tree of Life IDs, so synonyms sharing one count once.</p>
+<p>Collapses genera and species sharing an Open Tree of Life ID to one canonical taxon per OTT ID (<code>taxon_id_ott</code>), so synonyms (including cross-genus species synonyms) count once in <code>species_count</code>, <code>ethnobotanical_count</code>, and genus-level Fisher tests.</p>
 </li>
 <li>
 <p>Resolves Open Tree of Life synthetic subtrees in a single batch query, substituting exemplar species OTT IDs (<code>exemplar_ott_id</code>) for paraphyletic genera and matching tips by <code style="white-space: pre;">ott&lt;ID&gt;</code> suffix. Trees hold only taxa placed within the family: a taxon whose OTT ID lies outside the family’s Open Tree taxonomy (a homonym) is represented by its exemplar species or left out, and taxa that the synthetic tree attaches above the family are left out.</p>

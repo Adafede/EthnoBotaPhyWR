@@ -42,12 +42,19 @@ results <- ethnobotafever_tree(
 )
 
 extdata_itol <- file.path(pkg_root, "inst", "extdata", "itol")
-dir.create(extdata_itol, recursive = TRUE, showWarnings = FALSE)
+if (!dir.exists(extdata_itol) && !dir.create(extdata_itol, recursive = TRUE)) {
+  stop("Could not create ", extdata_itol)
+}
 itol_src_dir <- file.path(data_raw_dir, "itol")
 itol_src <- list.files(itol_src_dir, full.names = TRUE)
 if (length(itol_src) > 0L) {
-  file.copy(itol_src, extdata_itol, overwrite = TRUE)
-  unlink(itol_src_dir, recursive = TRUE)
+  copied <- file.copy(itol_src, extdata_itol, overwrite = TRUE)
+  if (!all(copied)) {
+    stop("Could not copy ", paste(itol_src[!copied], collapse = ", "))
+  }
+  if (!all(file.remove(itol_src))) {
+    stop("Could not remove copied files from ", itol_src_dir)
+  }
 }
 
 logger::log_success("Script finished in ", format(Sys.time() - start))

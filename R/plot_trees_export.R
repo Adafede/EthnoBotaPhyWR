@@ -85,13 +85,17 @@ export_tree_bundle <- function(
       requireNamespace("htmlwidgets", quietly = TRUE)
   ) {
     html_path <- paste0(base_no_ext, ".html")
+    # htmlwidgets removes its asset directory after embedding it. The
+    # default <name>_files directory may already belong to another export.
+    assets <- tempfile("widget_", tmpdir = dirname(html_path))
+    on.exit(unlink(assets, recursive = TRUE), add = TRUE)
     htmlwidgets::saveWidget(
+      libdir = basename(assets),
       widget = girafe_obj,
       file = normalizePath(html_path, mustWork = FALSE),
       selfcontained = TRUE,
       title = title
     )
-    unlink(paste0(base_no_ext, "_files"), recursive = TRUE)
     if (file.exists(html_path)) {
       inject_tree_search_bar(html_path, title = title)
       written <- c(written, html_path)

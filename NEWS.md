@@ -12,6 +12,8 @@
 
 ## Trees
 
+- HTML tree exports preserve existing `*_files` directories. The regeneration
+  script keeps the original iTOL files if any copy fails.
 - Trees hold only taxa placed within the family. The family's taxonomy is
   fetched from Open Tree of Life: a taxon whose Wikidata OTT ID names a taxon
   outside it (a homonym) is represented by its exemplar species or left out, and

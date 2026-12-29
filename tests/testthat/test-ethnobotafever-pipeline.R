@@ -212,6 +212,9 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     .package = "EthnoBotaPhyWR"
   )
 
+  existing_assets <- file.path(out_dir, "full_files")
+  dir.create(existing_assets)
+  writeLines("another export", file.path(existing_assets, "original.txt"))
   res <- EthnoBotaPhyWR::ethnobotafever_tree(
     taxon_name = "Testaceae",
     n_multiple_genera = 1,
@@ -356,6 +359,7 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
     requireNamespace("ggiraph", quietly = TRUE) &&
       requireNamespace("htmlwidgets", quietly = TRUE)
   ) {
+    expect_true(file.exists(file.path(existing_assets, "original.txt")))
     expect_true(file.exists(file.path(out_dir, "full.html")))
     expect_gt(file.info(file.path(out_dir, "full.html"))$size, 0)
   }
@@ -629,4 +633,28 @@ test_that("ethnobotafever_tree validates taxon_name and numeric arguments", {
   expect_error(call_tree("Orchidaceae", -1), "non-negative")
   expect_error(call_tree("", 1), "taxon_name")
   expect_error(call_tree(NA_character_, 1), "taxon_name")
+})
+
+test_that("a partial iTOL copy leaves the original export intact", {
+  script <- system.file(
+    "scripts",
+    "ethnobotafever_tree.R",
+    package = "EthnoBotaPhyWR",
+    mustWork = TRUE
+  )
+  root <- tempfile()
+  src <- file.path(root, "data-raw", "itol")
+  dir.create(src, recursive = TRUE)
+  old <- setwd(root)
+  on.exit({
+    setwd(old)
+    unlink(root, recursive = TRUE)
+  })
+  writeLines("tree", file.path(src, "a.tre"))
+  writeLines("data", file.path(src, "b.txt"))
+  env <- new.env()
+  env$ethnobotafever_tree <- function(...) NULL
+  env$file.copy <- function(...) c(TRUE, FALSE)
+  expect_error(sys.source(script, envir = env), "Could not copy .*b.txt")
+  expect_identical(list.files(src), c("a.tre", "b.txt"))
 })

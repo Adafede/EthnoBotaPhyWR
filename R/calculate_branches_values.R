@@ -33,87 +33,9 @@ calculate_branches_values <- function(
   }
   method <- match.arg(method)
 
-  values <- parse_numeric_clean(
-    df[[variable]],
-    default = NA_real_,
-    warn_context = sprintf("calculate_branches_values(%s)", variable)
-  )
-  weights <- if ("tip_weight" %in% names(df)) {
-    parse_numeric_clean(
-      df$tip_weight,
-      default = 1,
-      min_val = 0,
-      strict_min = TRUE,
-      warn_context = "calculate_branches_values(tip_weight)"
-    )
-  } else {
-    rep(1, nrow(df))
-  }
-  # species_count = 0 means no species is known, not one non-medicinal species
-  sp_counts <- if ("species_count" %in% names(df)) {
-    parse_numeric_clean(
-      df$species_count,
-      default = 0,
-      min_val = 0,
-      warn_context = "calculate_branches_values(species_count)"
-    )
-  } else {
-    weights
-  }
-
-  matched_nodes <- match(
-    df$taxon_name,
-    tree$tip.label,
-    incomparables = NA_character_
-  )
-  if (!is.null(tree$tip_id_ott) && "taxon_id_ott" %in% names(df)) {
-    df_ids <- normalize_ott_ids(df$taxon_id_ott)
-    if (!all(is.na(df_ids))) {
-      matched_nodes <- match(
-        df_ids,
-        normalize_ott_ids(tree$tip_id_ott),
-        incomparables = NA_character_
-      )
-      missing_idx <- is.na(matched_nodes)
-      if (any(missing_idx)) {
-        matched_nodes[missing_idx] <- match(
-          df$taxon_name[missing_idx],
-          tree$tip.label,
-          incomparables = NA_character_
-        )
-      }
-    }
-  }
-  node_values <- data.frame(
-    node = matched_nodes,
-    taxon_name = as.character(df$taxon_name),
-    count = values,
-    weight = weights,
-    sp_count = sp_counts,
-    stringsAsFactors = FALSE
-  )
-  node_values <- node_values[!is.na(node_values$node), , drop = FALSE]
-  if (nrow(node_values) > 0L) {
-    exact_label <- !is.na(node_values$taxon_name) &
-      node_values$taxon_name == tree$tip.label[node_values$node]
-    node_values <- node_values[order(!exact_label), , drop = FALSE]
-  }
-  dup_node <- duplicated(node_values$node)
-  if (any(dup_node)) {
-    warning(
-      sprintf(
-        "%d rows map to %d tip(s); exact taxon-name matches are preferred, otherwise the first row per tip is used",
-        sum(dup_node) + length(unique(node_values$node[dup_node])),
-        length(unique(node_values$node[dup_node]))
-      ),
-      call. = FALSE
-    )
-  }
-  node_values <- node_values[!dup_node, , drop = FALSE]
-
+  node_values <- match_tip_values(tree, df, variable)
   n_tips <- ape::Ntip(tree)
   n_nodes <- ape::Nnode(tree)
-  total_nodes <- n_tips + n_nodes
 
   tip_val_vec <- rep(NA_real_, n_tips)
   tip_w_vec <- rep(1, n_tips)
@@ -163,29 +85,134 @@ calculate_branches_values <- function(
   asr_vals <- felsenstein_asr(tree, tip_val_vec, tip_w_vec)
   phylo_signal <- if (isTRUE(compute_signal)) {
     if ("species_count" %in% names(df)) {
-      draw_unstructured_use <- function() {
-        n <- round(tip_sp_vec)
-        p <- stats::rbeta(n_tips, eb_prior[1L], eb_prior[2L])
-        k <- stats::rbinom(n_tips, n, p)
-        stats::qlogis(eb_beta_binomial_rate(k, n, eb_prior))
-      }
-      compute_blombergs_k(
-        tree,
-        ifelse(tip_sp_vec > 0, stats::qlogis(tip_eb_vec), NA_real_),
-        null_draw = draw_unstructured_use
-      )
+      compute_rate_signal(tree, tip_sp_vec, tip_eb_vec, eb_prior)
     } else {
       compute_blombergs_k(tree, log1p(pmax(0, tip_val_vec)))
     }
-  } else {
-    NULL
   }
 
-  all_nodes <- seq_len(total_nodes)
   all_counts <- c(tip_val_vec, internal_counts)
   all_hot_p <- c(rep(NA_real_, n_tips), hot_res$pval)
   all_hot_q <- c(rep(NA_real_, n_tips), hot_res$qval)
 
+  tree_data <- tree_node_table(tree)
+  tree_data$count <- ifelse(is.finite(all_counts), all_counts, NA_real_)
+  tree_data$phylo_asr <- ifelse(is.finite(asr_vals), asr_vals, NA_real_)
+  tree_data$eb_rate <- c(tip_eb_vec, rep(NA_real_, n_nodes))
+  tree_data$clade_count <- c(rep(NA_real_, n_tips), clade_sum(tip_val_vec))
+  tree_data$clade_species <- c(rep(NA_real_, n_tips), clade_sum(tip_sp_vec))
+  tree_data$hot_node_pval <- ifelse(is.finite(all_hot_p), all_hot_p, NA_real_)
+  tree_data$hot_node_qval <- ifelse(is.finite(all_hot_q), all_hot_q, NA_real_)
+  tree_data$is_hot_node <- !is.na(tree_data$hot_node_qval) &
+    tree_data$hot_node_qval < 0.05
+
+  tree_data$is_tip <- tree_data$node <= n_tips
+  tree_data$parent_count <- tree_data$count[tree_data$parent]
+  trait <- if (method == "phylo") tree_data$phylo_asr else tree_data$count
+  branch_val <- ifelse(
+    tree_data$is_tip,
+    trait,
+    (trait + trait[tree_data$parent]) / 2
+  )
+  tree_data[[name]] <- ifelse(is.finite(branch_val), branch_val, NA_real_)
+  attr(tree_data, "phylo_signal") <- phylo_signal
+
+  tree_data
+}
+
+#' @noRd
+match_tip_values <- function(tree, df, variable) {
+  values <- parse_numeric_clean(
+    df[[variable]],
+    default = NA_real_,
+    warn_context = sprintf("calculate_branches_values(%s)", variable)
+  )
+  weights <- if ("tip_weight" %in% names(df)) {
+    parse_numeric_clean(
+      df$tip_weight,
+      default = 1,
+      min_val = 0,
+      strict_min = TRUE,
+      warn_context = "calculate_branches_values(tip_weight)"
+    )
+  } else {
+    rep(1, nrow(df))
+  }
+  # species_count = 0 means no species is known, not one non-medicinal species
+  sp_counts <- if ("species_count" %in% names(df)) {
+    parse_numeric_clean(
+      df$species_count,
+      default = 0,
+      min_val = 0,
+      warn_context = "calculate_branches_values(species_count)"
+    )
+  } else {
+    weights
+  }
+
+  matched_nodes <- match(
+    df$taxon_name,
+    tree$tip.label,
+    incomparables = NA_character_
+  )
+  if (!is.null(tree$tip_id_ott) && "taxon_id_ott" %in% names(df)) {
+    df_ids <- normalize_ott_ids(df$taxon_id_ott)
+    by_id <- match(
+      df_ids,
+      normalize_ott_ids(tree$tip_id_ott),
+      incomparables = NA_character_
+    )
+    has_id <- !is.na(by_id)
+    matched_nodes[has_id] <- by_id[has_id]
+  }
+  node_values <- data.frame(
+    node = matched_nodes,
+    taxon_name = as.character(df$taxon_name),
+    count = values,
+    weight = weights,
+    sp_count = sp_counts,
+    stringsAsFactors = FALSE
+  )
+  node_values <- node_values[!is.na(node_values$node), , drop = FALSE]
+  if (nrow(node_values) > 0L) {
+    exact_label <- !is.na(node_values$taxon_name) &
+      node_values$taxon_name == tree$tip.label[node_values$node]
+    node_values <- node_values[order(!exact_label), , drop = FALSE]
+  }
+  dup_node <- duplicated(node_values$node)
+  if (any(dup_node)) {
+    n_dup <- length(unique(node_values$node[dup_node]))
+    warning(
+      sprintf(
+        "%d rows map to %d tip(s); exact taxon-name matches are preferred, otherwise the first row per tip is used",
+        sum(dup_node) + n_dup,
+        n_dup
+      ),
+      call. = FALSE
+    )
+  }
+  node_values[!dup_node, , drop = FALSE]
+}
+
+#' @noRd
+compute_rate_signal <- function(tree, tip_sp_vec, tip_eb_vec, eb_prior) {
+  n <- round(tip_sp_vec)
+  draw_unstructured_use <- function() {
+    p <- stats::rbeta(length(n), eb_prior[1L], eb_prior[2L])
+    k <- stats::rbinom(length(n), n, p)
+    stats::qlogis(eb_beta_binomial_rate(k, n, eb_prior))
+  }
+  compute_blombergs_k(
+    tree,
+    ifelse(tip_sp_vec > 0, stats::qlogis(tip_eb_vec), NA_real_),
+    null_draw = draw_unstructured_use
+  )
+}
+
+#' @noRd
+tree_node_table <- function(tree) {
+  n_nodes <- ape::Nnode(tree)
+  all_nodes <- seq_len(ape::Ntip(tree) + n_nodes)
   edge_idx <- match(all_nodes, tree$edge[, 2L])
   parent <- tree$edge[edge_idx, 1L]
   parent[is.na(parent)] <- all_nodes[is.na(parent)]
@@ -210,38 +237,6 @@ calculate_branches_values <- function(
     tree_data$branch.length <- as.numeric(branch_length)
   }
   tree_data$label <- labels
-
-  tree_data$count <- ifelse(is.finite(all_counts), all_counts, NA_real_)
-  tree_data$phylo_asr <- ifelse(is.finite(asr_vals), asr_vals, NA_real_)
-  tree_data$eb_rate <- c(tip_eb_vec, rep(NA_real_, n_nodes))
-  tree_data$clade_count <- c(rep(NA_real_, n_tips), clade_sum(tip_val_vec))
-  tree_data$clade_species <- c(rep(NA_real_, n_tips), clade_sum(tip_sp_vec))
-  tree_data$hot_node_pval <- ifelse(is.finite(all_hot_p), all_hot_p, NA_real_)
-  tree_data$hot_node_qval <- ifelse(is.finite(all_hot_q), all_hot_q, NA_real_)
-  tree_data$is_hot_node <- !is.na(tree_data$hot_node_qval) &
-    tree_data$hot_node_qval < 0.05
-
-  tree_data$is_tip <- tree_data$node <= n_tips
-  p_idx <- match(tree_data$parent, tree_data$node)
-  tree_data$parent_count <- tree_data$count[p_idx]
-  parent_asr <- tree_data$phylo_asr[p_idx]
-
-  branch_val <- if (identical(method, "phylo")) {
-    ifelse(
-      test = tree_data$is_tip,
-      yes = tree_data$phylo_asr,
-      no = (tree_data$phylo_asr + parent_asr) / 2
-    )
-  } else {
-    ifelse(
-      test = tree_data$is_tip,
-      yes = tree_data$count,
-      no = (tree_data$count + tree_data$parent_count) / 2
-    )
-  }
-  tree_data[[name]] <- ifelse(is.finite(branch_val), branch_val, NA_real_)
-  attr(tree_data, "phylo_signal") <- phylo_signal
-
   tree_data
 }
 

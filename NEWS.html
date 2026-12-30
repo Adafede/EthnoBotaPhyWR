@@ -280,6 +280,7 @@ window.Quarto = {
 <section id="trees" class="level2">
 <h2 class="anchored" data-anchor-id="trees">Trees</h2>
 <ul>
+<li>HTML tree exports preserve existing <code>*_files</code> directories. The regeneration script keeps the original iTOL files if any copy fails.</li>
 <li>Trees hold only taxa placed within the family. The family’s taxonomy is fetched from Open Tree of Life: a taxon whose Wikidata OTT ID names a taxon outside it (a homonym) is represented by its exemplar species or left out, and taxa that the synthetic tree attaches above the family are left out. Those with records are listed with the taxa not in the tree. The <em>Orchidaceae</em> genus tree goes from 847 to 685 tips.</li>
 <li>Tips that Open Tree of Life labels with a qualified name of the form “Genus (genus in kingdom …)” are matched to their taxon instead of staying in the tree under that label, without data. Four <em>Orchidaceae</em> genera were affected.</li>
 <li>Taxa not in a cached tree are listed with the counts of the current run.</li>

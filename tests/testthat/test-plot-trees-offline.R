@@ -1125,3 +1125,14 @@ test_that("single-tip trees render without ladderize error and circular plot dra
   expect_lt(min(col_df$xmax), tick_500)
   expect_gt(max(col_df$xmax), tick_500)
 })
+
+test_that("tree plotting forwards warnings unrelated to line size", {
+  handle <- pkg_internal("with_ggtree_handlers")
+  expect_no_warning(handle(warning(
+    "Using `size` aesthetic for lines was deprecated"
+  )))
+  expect_warning(
+    handle(warning("Removed missing tips")),
+    "Removed missing tips"
+  )
+})

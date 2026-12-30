@@ -306,11 +306,7 @@ harmonize_ott_taxa <- function(
 
   # 2. Assign cross-genus species OTT synonyms to one canonical genus
   if (nrow(spe_df) > 0L) {
-    direct_eth_taxa <- if ("taxon" %in% names(eth_df)) {
-      unique(as.character(eth_df$taxon))
-    } else {
-      character(0L)
-    }
+    direct_eth_taxa <- unique(as.character(eth_df[["taxon"]]))
     direct_cpd <- if (
       all(c("taxon", "connectivity_layer") %in% names(cpd_df))
     ) {
@@ -490,11 +486,7 @@ aggregate_species_subset <- function(
       by = c("taxon_id_ott.y" = "taxon_id_ott")
     )
 
-  direct_eth_taxa <- if ("taxon" %in% names(table_ethnobotanical)) {
-    unique(as.character(table_ethnobotanical$taxon))
-  } else {
-    character(0L)
-  }
+  direct_eth_taxa <- unique(as.character(table_ethnobotanical[["taxon"]]))
   rep_taxa <- taxa_known |>
     tidytable::summarize(
       .direct_cpd = length(unique(stats::na.omit(connectivity_layer))),

@@ -888,3 +888,24 @@ test_that("taxa_missing_from_tree checks tip_id_ott and resolve_otl_subtree pref
   expect_true("Zeta_pref" %in% tr_out$tip.label)
   expect_false("Alpha_syn" %in% tr_out$tip.label)
 })
+
+test_that("a failed tree cache rename leaves no temporary file", {
+  cache <- tempfile()
+  on.exit(unlink(cache, recursive = TRUE), add = TRUE)
+  df <- data.frame(taxon_id_ott = c("1", "2"), taxon_name = c("A", "B"))
+  key <- pkg_internal("get_trees_cache_key")(1:2, df, "Family")
+  target <- paste0("trees_", tools::md5sum(bytes = charToRaw(key)), ".rda")
+  testthat::local_mocked_bindings(
+    get_trees = function(...) {
+      dir.create(file.path(cache, target))
+      list(tree_taxa_full = ape::read.tree(text = "(A:1,B:1);"))
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  cached <- pkg_internal("get_trees_cached")
+  expect_error(
+    suppressWarnings(cached(1:2, df, "Family", cache)),
+    "Failed to atomically move"
+  )
+  expect_identical(list.files(cache, all.files = TRUE, no.. = TRUE), target)
+})

@@ -1242,3 +1242,26 @@ test_that("compute_pipeline_tables resolves exemplars post-harmonization and bre
     "GenBeta sp"
   )
 })
+
+test_that("OTT harmonization preserves taxa when one rank is absent", {
+  harmonize <- pkg_internal("harmonize_ott_taxa")
+  genus <- data.frame(taxon = "Q1", taxon_name = "Gen", taxon_id_ott = "1")
+  species <- data.frame(
+    taxon = "Q2",
+    generic_epithet = "Gen",
+    taxon_id_ott = "2"
+  )
+  compounds <- data.frame(
+    taxon = "Q2",
+    generic_epithet = "Gen",
+    connectivity_layer = "IK"
+  )
+  uses <- data.frame(taxon_id_ott = "2")
+  no_genus <- harmonize(genus[0, ], species, compounds, uses)
+  expect_identical(no_genus$taxa_spe_ott$generic_epithet, "Gen")
+  expect_identical(no_genus$genus_compounds$generic_epithet, "Gen")
+
+  no_species <- harmonize(genus, species[0, ], compounds[0, ], uses)
+  expect_identical(no_species$taxa_gen_ott$taxon_name, "Gen")
+  expect_identical(no_species$taxa_spe_ott, species[0, ])
+})

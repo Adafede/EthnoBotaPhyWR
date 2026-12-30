@@ -229,14 +229,8 @@ classify_smiles_cached <- function(smiles, path_classes) {
 
 #' @noRd
 build_compound_classes <- function(df_taxon_smiles, classes_df) {
-  base_tbl <- if ("connectivity_layer" %in% names(df_taxon_smiles)) {
-    df_taxon_smiles |>
-      tidytable::distinct(taxon_name, connectivity_layer, .keep_all = TRUE)
-  } else {
-    df_taxon_smiles |>
-      tidytable::distinct(taxon_name, compound_smiles_canonical)
-  }
-  base_tbl |>
+  df_taxon_smiles |>
+    tidytable::distinct(taxon_name, connectivity_layer, .keep_all = TRUE) |>
     tidytable::left_join(
       classes_df,
       by = c("compound_smiles_canonical" = "query")

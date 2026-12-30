@@ -31,6 +31,7 @@ preferred-citation:
   year: '2026'
   notes: R package, version 0.0.0.9001
   url: https://adafede.github.io/EthnoBotaPhyWR/
+repository: https://bioconductor.org/
 repository-code: https://github.com/adafede/EthnoBotaPhyWR
 url: https://adafede.github.io/EthnoBotaPhyWR/
 contact:
@@ -73,8 +74,11 @@ keywords:
 - EDAM:format_3508
 - EDAM:format_3604
 - ethnobotany
+- lotus
+- natural-products
 - phytochemistry
 - r
+- r-package
 - wikidata
 references:
 - type: software
@@ -327,7 +331,7 @@ references:
     given-names: Jeroen
     email: jeroenooms@gmail.com
     orcid: https://orcid.org/0000-0002-4035-0289
-  year: '2025'
+  year: '2026'
   doi: 10.32614/CRAN.package.jsonlite
   version: '>= 2.0.0'
 - type: software

@@ -47,7 +47,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-6ce300e3375307b8e54cf5e8b716e730.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -249,7 +249,7 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#ethnobotaphywr-0.0.0.9001" id="toc-ethnobotaphywr-0.0.0.9001" class="nav-link active" data-scroll-target="#ethnobotaphywr-0.0.0.9001">EthnoBotaPhyWR 0.0.0.9001</a>
+  <li><a href="#ethnobotaphywr-0.1.0" id="toc-ethnobotaphywr-0.1.0" class="nav-link active" data-scroll-target="#ethnobotaphywr-0.1.0">EthnoBotaPhyWR 0.1.0</a>
   <ul class="collapse">
   <li><a href="#public-api-and-datasets" id="toc-public-api-and-datasets" class="nav-link" data-scroll-target="#public-api-and-datasets">Public API and datasets</a></li>
   <li><a href="#trees" id="toc-trees" class="nav-link" data-scroll-target="#trees">Trees</a></li>
@@ -268,8 +268,8 @@ window.Quarto = {
 
 
 
-<section id="ethnobotaphywr-0.0.0.9001" class="level1">
-<h1>EthnoBotaPhyWR 0.0.0.9001</h1>
+<section id="ethnobotaphywr-0.1.0" class="level1">
+<h1>EthnoBotaPhyWR 0.1.0</h1>
 <section id="public-api-and-datasets" class="level2">
 <h2 class="anchored" data-anchor-id="public-api-and-datasets">Public API and datasets</h2>
 <ul>
@@ -315,6 +315,8 @@ window.Quarto = {
 <section id="compounds-and-classification" class="level2">
 <h2 class="anchored" data-anchor-id="compounds-and-classification">Compounds and classification</h2>
 <ul>
+<li><code>npclassifier_lineage()</code> treats repeated identical class tokens (e.g., <code>c("Flavones", "Flavones")</code>) as a single unique class rather than dropping the class rank to <code>NA</code>.</li>
+<li><code>prepare_hierarchy()</code> evaluates the fallback superclass label inside the filtered and rolled-up <code>data.table</code> instead of referencing the outer <code>pw</code> vector, preventing vector recycling when rows carry <code>NA</code> <code>sample</code>/<code>species</code> and keeping overflow superclasses under <code>"Other"</code> folded into <code>"Other Other"</code> within the 5-shade <code>microshades_grey</code> palette.</li>
 <li>NPClassifier returns every class, superclass and pathway it retains for a structure, as unordered lists without scores. A compound gets the lineage of the NPClassifier ontology on which these results agree: the full lineage when one class is returned, otherwise the superclass and pathway that the returned classes share, and <code>NA</code> where they differ. Previously the first element of each list was kept.</li>
 <li>SMILES with <code>%10</code>/<code>%11</code> ring closures or formal charges are classified correctly.</li>
 <li>Genus <code>compounds_count</code> counts distinct InChIKey connectivity layers, as species-level counts already did, over the genus and its species, varieties, subspecies and forms. For <em>Orchidaceae</em>, 6 genera change (<em>Dendrobium</em> 559 to 529); <em>Nervilia</em> (50 to 46) no longer meets <code>n_compounds_count_min = 50</code> and its species leave the species-level outputs.</li>

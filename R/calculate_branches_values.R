@@ -57,31 +57,100 @@ calculate_branches_values <- function(
     prior = eb_prior
   )
 
-  partitions <- if (n_nodes > 0L) ape::prop.part(tree) else list()
-  internal_counts <- vapply(
-    partitions,
-    function(descendants) {
-      desc_vals <- tip_val_vec[descendants]
-      desc_w <- tip_w_vec[descendants]
-      valid <- is.finite(desc_vals)
-      if (any(valid)) {
-        sum(desc_vals[valid] * desc_w[valid]) / sum(desc_w[valid])
-      } else {
-        NA_real_
-      }
-    },
-    numeric(1L)
-  )
+  if (n_nodes > 0L && !is.null(tree$edge) && nrow(tree$edge) > 0L) {
+    total_nodes <- n_tips + n_nodes
+    tr_post <- ape::reorder.phylo(tree, "postorder")
+    edges <- tr_post$edge
+    p_col <- edges[, 1L]
+    c_col <- edges[, 2L]
 
-  clade_sum <- function(x) {
-    vapply(
-      partitions,
-      function(descendants) sum(x[descendants][valid_tips[descendants]]),
-      numeric(1L)
+    # Single O(N) postorder pass accumulating all additive clade summaries
+    use_species_pool <- any(tip_sp_vec > 1, na.rm = TRUE) ||
+      any(is.finite(tip_sp_vec) & tip_sp_vec == 0)
+    if (use_species_pool) {
+      raw_k <- ifelse(valid_tips & tip_val_vec > 0, round(tip_val_vec), 0)
+      raw_n <- pmax(round(tip_sp_vec), raw_k, na.rm = TRUE)
+      tip_k_eff <- ifelse(valid_tips & is.finite(raw_k), raw_k, 0)
+      tip_n_eff <- ifelse(valid_tips & is.finite(raw_n), raw_n, 0)
+    } else {
+      tip_k_eff <- as.numeric(valid_tips & tip_val_vec > 0)
+      tip_n_eff <- as.numeric(valid_tips)
+    }
+    total_active <- sum(tip_k_eff)
+    total_pool <- sum(tip_n_eff)
+    pool_neg <- max(0L, total_pool - total_active)
+
+    is_fin <- is.finite(tip_val_vec)
+    n_desc <- integer(total_nodes)
+    n_valid <- integer(total_nodes)
+    n_fin <- integer(total_nodes)
+    sum_wx <- numeric(total_nodes)
+    sum_w_fin <- numeric(total_nodes)
+    clade_val <- numeric(total_nodes)
+    clade_sp <- numeric(total_nodes)
+    clade_k <- numeric(total_nodes)
+    clade_n <- numeric(total_nodes)
+
+    tip_idx <- seq_len(n_tips)
+    n_desc[tip_idx] <- 1L
+    n_valid[tip_idx] <- as.integer(valid_tips)
+    n_fin[tip_idx] <- as.integer(is_fin)
+    sum_wx[tip_idx] <- ifelse(is_fin, tip_val_vec * tip_w_vec, 0)
+    sum_w_fin[tip_idx] <- ifelse(is_fin, tip_w_vec, 0)
+    clade_val[tip_idx] <- ifelse(valid_tips, tip_val_vec, 0)
+    clade_sp[tip_idx] <- ifelse(valid_tips, tip_sp_vec, 0)
+    clade_k[tip_idx] <- tip_k_eff
+    clade_n[tip_idx] <- tip_n_eff
+
+    for (i in seq_len(nrow(edges))) {
+      p <- p_col[i]
+      ch <- c_col[i]
+      n_desc[p] <- n_desc[p] + n_desc[ch]
+      n_valid[p] <- n_valid[p] + n_valid[ch]
+      n_fin[p] <- n_fin[p] + n_fin[ch]
+      sum_wx[p] <- sum_wx[p] + sum_wx[ch]
+      sum_w_fin[p] <- sum_w_fin[p] + sum_w_fin[ch]
+      clade_val[p] <- clade_val[p] + clade_val[ch]
+      clade_sp[p] <- clade_sp[p] + clade_sp[ch]
+      clade_k[p] <- clade_k[p] + clade_k[ch]
+      clade_n[p] <- clade_n[p] + clade_n[ch]
+    }
+
+    int_idx <- seq.int(n_tips + 1L, total_nodes)
+    internal_counts <- ifelse(
+      n_fin[int_idx] > 0L,
+      sum_wx[int_idx] / sum_w_fin[int_idx],
+      NA_real_
+    )
+    clade_val_int <- clade_val[int_idx]
+    clade_sp_int <- clade_sp[int_idx]
+    clade_stats <- list(
+      n_desc = n_desc[int_idx],
+      n_valid = n_valid[int_idx],
+      clade_k = clade_k[int_idx],
+      clade_n = clade_n[int_idx],
+      total_active = total_active,
+      pool_neg = pool_neg
+    )
+    hot_res <- compute_hot_nodes(
+      partitions = NULL,
+      tip_val_vec = tip_val_vec,
+      tip_sp_vec = tip_sp_vec,
+      valid_tips = valid_tips,
+      clade_stats = clade_stats
+    )
+  } else {
+    internal_counts <- if (n_nodes > 0L) rep(NA_real_, n_nodes) else numeric(0L)
+    clade_val_int <- if (n_nodes > 0L) rep(0, n_nodes) else numeric(0L)
+    clade_sp_int <- if (n_nodes > 0L) rep(0, n_nodes) else numeric(0L)
+    hot_res <- compute_hot_nodes(
+      partitions = if (n_nodes > 0L) vector("list", n_nodes) else list(),
+      tip_val_vec = tip_val_vec,
+      tip_sp_vec = tip_sp_vec,
+      valid_tips = valid_tips
     )
   }
 
-  hot_res <- compute_hot_nodes(partitions, tip_val_vec, tip_sp_vec, valid_tips)
   asr_vals <- felsenstein_asr(tree, tip_val_vec, tip_w_vec)
   phylo_signal <- if (isTRUE(compute_signal)) {
     if ("species_count" %in% names(df)) {
@@ -99,8 +168,8 @@ calculate_branches_values <- function(
   tree_data$count <- ifelse(is.finite(all_counts), all_counts, NA_real_)
   tree_data$phylo_asr <- ifelse(is.finite(asr_vals), asr_vals, NA_real_)
   tree_data$eb_rate <- c(tip_eb_vec, rep(NA_real_, n_nodes))
-  tree_data$clade_count <- c(rep(NA_real_, n_tips), clade_sum(tip_val_vec))
-  tree_data$clade_species <- c(rep(NA_real_, n_tips), clade_sum(tip_sp_vec))
+  tree_data$clade_count <- c(rep(NA_real_, n_tips), clade_val_int)
+  tree_data$clade_species <- c(rep(NA_real_, n_tips), clade_sp_int)
   tree_data$hot_node_pval <- ifelse(is.finite(all_hot_p), all_hot_p, NA_real_)
   tree_data$hot_node_qval <- ifelse(is.finite(all_hot_q), all_hot_q, NA_real_)
   tree_data$is_hot_node <- !is.na(tree_data$hot_node_qval) &
@@ -194,13 +263,28 @@ match_tip_values <- function(tree, df, variable) {
   node_values[!dup_node, , drop = FALSE]
 }
 
+#' Test phylogenetic signal of empirical Bayes rates under a parametric null
+#'
+#' Draws unstructured use counts from the fitted Beta-Binomial prior given each
+#' genus's species count (preserving exact `rbeta` then `rbinom` call order)
+#' and evaluates Blomberg's `K` on the logit posterior mean rates.
+#'
+#' @param tree `phylo` object.
+#' @param tip_sp_vec Numeric vector of tip known-species counts.
+#' @param tip_eb_vec Numeric vector of tip empirical Bayes rates.
+#' @param eb_prior Numeric vector `c(alpha, beta)`.
+#' @return List with `K`, `p_val`, and `n_contrasts` from `compute_blombergs_k()`.
 #' @noRd
 compute_rate_signal <- function(tree, tip_sp_vec, tip_eb_vec, eb_prior) {
   n <- round(tip_sp_vec)
+  len_n <- length(n)
+  alpha <- eb_prior[1L]
+  beta_p <- eb_prior[2L]
+  denom <- n + alpha + beta_p
   draw_unstructured_use <- function() {
-    p <- stats::rbeta(length(n), eb_prior[1L], eb_prior[2L])
-    k <- stats::rbinom(length(n), n, p)
-    stats::qlogis(eb_beta_binomial_rate(k, n, eb_prior))
+    p <- stats::rbeta(len_n, alpha, beta_p)
+    k <- stats::rbinom(len_n, n, p)
+    stats::qlogis((k + alpha) / denom)
   }
   compute_blombergs_k(
     tree,

@@ -32,11 +32,11 @@ querying the live API.
 
 NPClassifier returns every class, superclass and pathway it retains for a
 structure, without scores. A row holds the lineage of the NPClassifier
-ontology on which these results agree. With one class returned, it is the
-full lineage of that class. With several classes returned, \code{class} is \code{NA}
-and \code{superclass} and \code{pathway} are those the classes share, \code{NA} where they
-differ. Where a class belongs to two superclasses or pathways and both are
-returned, the first one the ontology lists is kept.
+ontology on which these results agree. With one unique class returned, it is
+the full lineage of that class. With several distinct classes returned,
+\code{class} is \code{NA} and \code{superclass} and \code{pathway} are those the classes share,
+\code{NA} where they differ. Where a class belongs to two superclasses or pathways
+and both are returned, the first one the ontology lists is kept.
 }
 \section{EDAM}{
 

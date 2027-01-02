@@ -181,6 +181,15 @@ test_that("npclassifier_lineage reports a lineage as deep as the results agree",
     lineage(character(), character(), character()),
     rep(NA_character_, 3L)
   )
+  # Duplicate identical class tokens still represent a single unique class
+  expect_identical(
+    lineage(
+      "Shikimates and Phenylpropanoids",
+      "Flavonoids",
+      c("Flavones", "Flavones")
+    ),
+    c("Shikimates and Phenylpropanoids", "Flavonoids", "Flavones")
+  )
   expect_error(lineage("Terpenoids", "Steroids", "Not a class"), "ontology")
 })
 

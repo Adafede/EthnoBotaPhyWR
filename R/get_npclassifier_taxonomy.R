@@ -10,11 +10,13 @@
 #' The deepest level returned (classes, else superclasses, else pathways)
 #' defines the candidates. Each candidate has the lineages the ontology gives
 #' it, restricted to the superclasses and pathways the response also lists when
-#' it lists any of them. A level is reported only where all candidates agree:
-#' - one class: its full lineage;
-#' - several classes of one superclass: that superclass and its pathway, the
-#'   class is `NA`;
-#' - several classes of different superclasses and one pathway: that pathway;
+#' it lists any of them. A level is reported only where all unique candidates
+#' agree:
+#' - one unique class (including repeated identical tokens): its full lineage;
+#' - several distinct classes of one superclass: that superclass and its
+#'   pathway, the class is `NA`;
+#' - several distinct classes of different superclasses and one pathway: that
+#'   pathway;
 #' - nothing in common: all `NA`.
 #'
 #' Where a candidate belongs to two superclasses or pathways and both remain,
@@ -89,7 +91,11 @@ npclassifier_lineage <- function(pathways, superclasses, classes) {
   c(
     first_shared(rows, "pathway"),
     superclass,
-    if (length(classes) == 1L) classes else NA_character_
+    if (length(classes) > 0L && length(candidates) == 1L) {
+      candidates
+    } else {
+      NA_character_
+    }
   )
 }
 

@@ -9,7 +9,7 @@ type: software
 license: AGPL-3.0-or-later
 title: 'EthnoBotaPhyWR: Infrastructure for Ethnobotanical and Phytochemical Data Integration
   with Wikidata'
-version: 0.0.0.9001
+version: 0.1.0
 abstract: Infrastructure and curated ethnobotanical and phytochemical datasets for
   analyzing plant families, including phylogenetic integration and visualization tools.
   Includes vendored functions from the 'cascade' package (<https://github.com/adafede/cascade>)
@@ -29,7 +29,7 @@ preferred-citation:
     email: adafede@gmail.com
     orcid: https://orcid.org/0000-0003-0443-9902
   year: '2026'
-  notes: R package, version 0.0.0.9001
+  notes: R package, version 0.1.0
   url: https://adafede.github.io/EthnoBotaPhyWR/
 repository: https://bioconductor.org/
 repository-code: https://github.com/adafede/EthnoBotaPhyWR

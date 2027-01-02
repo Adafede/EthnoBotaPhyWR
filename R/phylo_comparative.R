@@ -115,27 +115,31 @@ felsenstein_asr <- function(tr, tip_x, tip_w) {
   tip_w_eff <- as.numeric(tip_w)
   tip_w_eff[!is.finite(tip_w_eff) | tip_w_eff < 1] <- 1
 
-  # Pre-index child edges per parent; fromLast = TRUE ensures child clades precede parent u
-  p_seq <- unique(edges[, 1L], fromLast = TRUE)
-  children_by_parent <- split(seq_len(nrow(edges)), match(edges[, 1L], p_seq))
-  for (k in seq_along(p_seq)) {
-    u <- p_seq[k]
-    e_idx <- children_by_parent[[k]]
-    ch <- edges[e_idx, 2L]
-    b_eff <- elen[e_idx]
-    is_t <- ch <= n_tips
-    if (any(is_t)) {
-      b_eff[is_t] <- b_eff[is_t] / tip_w_eff[ch[is_t]]
-    }
-    ok <- is.finite(mu_down[ch])
-    if (any(ok)) {
-      ch_ok <- ch[ok]
-      d <- b_eff[ok] + var_down[ch_ok]
-      d[d < 1e-8] <- 1e-8
+  # Flat postorder accumulation: child clades precede parent u in ape postorder
+  sum_prec <- numeric(total_nodes)
+  sum_prec_mu <- numeric(total_nodes)
+  ch_all <- edges[, 2L]
+  b_eff <- elen
+  is_t <- ch_all <= n_tips
+  if (any(is_t)) {
+    b_eff[is_t] <- b_eff[is_t] / tip_w_eff[ch_all[is_t]]
+  }
+  for (i in seq_len(nrow(edges))) {
+    p <- edges[i, 1L]
+    c_node <- ch_all[i]
+    mu_c <- mu_down[c_node]
+    if (is.finite(mu_c)) {
+      d <- b_eff[i] + var_down[c_node]
+      if (d < 1e-8) {
+        d <- 1e-8
+      }
       prec <- 1 / d
-      sum_prec <- sum(prec)
-      mu_down[u] <- sum(prec * mu_down[ch_ok]) / sum_prec
-      var_down[u] <- 1 / sum_prec
+      sp <- sum_prec[p] + prec
+      spm <- sum_prec_mu[p] + prec * mu_c
+      sum_prec[p] <- sp
+      sum_prec_mu[p] <- spm
+      mu_down[p] <- spm / sp
+      var_down[p] <- 1 / sp
     }
   }
 
@@ -176,19 +180,60 @@ felsenstein_asr <- function(tr, tip_x, tip_w) {
 
 #' Clade-level hypergeometric hot-node enrichment
 #'
-#' @param partitions List of tip-index vectors from `ape::prop.part(tree)`.
+#' Computes exact one-sided hypergeometric upper-tail enrichment p-values and
+#' Benjamini-Hochberg FDR q-values over all internal nodes. Accepts either
+#' pre-accumulated O(N) postorder `clade_stats` or a legacy `partitions` list
+#' from `ape::prop.part(tree)`.
+#'
+#' @param partitions Optional list of tip-index vectors from
+#'   `ape::prop.part(tree)`. Ignored when `clade_stats` is supplied.
 #' @param tip_val_vec Numeric vector of tip success counts.
 #' @param tip_sp_vec Numeric vector of tip trial/species counts.
 #' @param valid_tips Logical vector marking finite non-negative tips.
+#' @param clade_stats Optional list with `n_desc`, `n_valid`, `clade_k`,
+#'   `clade_n`, `total_active`, and `pool_neg` for internal nodes.
 #' @return List with `pval` and BH-adjusted `qval` over internal nodes.
 #' @noRd
-compute_hot_nodes <- function(partitions, tip_val_vec, tip_sp_vec, valid_tips) {
-  if (length(partitions) == 0L) {
-    return(list(pval = numeric(0L), qval = numeric(0L)))
-  }
+compute_hot_nodes <- function(
+  partitions = NULL,
+  tip_val_vec,
+  tip_sp_vec,
+  valid_tips,
+  clade_stats = NULL
+) {
   # Clade enrichment as in Saslis-Lagoudakis et al. (2012),
   # doi:10.1073/pnas.1202242109, with an exact hypergeometric tail in place of
   # Phylocom nodesig randomization.
+  if (!is.null(clade_stats)) {
+    n_int <- length(clade_stats$n_desc)
+    if (n_int == 0L) {
+      return(list(pval = numeric(0L), qval = numeric(0L)))
+    }
+    internal_hot_p <- rep(NA_real_, n_int)
+    total_active <- clade_stats$total_active
+    if (total_active > 0L) {
+      eligible <- clade_stats$n_desc >= 2L & clade_stats$n_valid >= 2L
+      zero_or_small <- eligible &
+        (clade_stats$clade_n < 2L | clade_stats$clade_k <= 0L)
+      internal_hot_p[zero_or_small] <- 1
+      test_mask <- eligible & !zero_or_small
+      if (any(test_mask)) {
+        internal_hot_p[test_mask] <- stats::phyper(
+          q = clade_stats$clade_k[test_mask] - 1L,
+          m = total_active,
+          n = clade_stats$pool_neg,
+          k = clade_stats$clade_n[test_mask],
+          lower.tail = FALSE
+        )
+      }
+    }
+    internal_hot_q <- stats::p.adjust(internal_hot_p, method = "BH")
+    return(list(pval = internal_hot_p, qval = internal_hot_q))
+  }
+
+  if (length(partitions) == 0L) {
+    return(list(pval = numeric(0L), qval = numeric(0L)))
+  }
   use_species_pool <- any(tip_sp_vec > 1, na.rm = TRUE) ||
     any(is.finite(tip_sp_vec) & tip_sp_vec == 0)
   if (use_species_pool) {
@@ -341,7 +386,10 @@ eval_pic_mse_matrix <- function(pic_spec, x_mat) {
 #' Analytical Blomberg's K and randomization test on tip values
 #'
 #' `p_val` is the share of null data sets with a `K` at least as large as the
-#' observed one.
+#' observed one. Fills the contrast buffer directly as `n_eval x (n_s + n_int)`
+#' and computes `MSE_0` via the mean-centered sum-of-squares identity
+#' \eqn{\sum (x_i - \bar{x})^2 + n (\bar{x} - \hat{a})^2} to avoid
+#' transposing or duplicating large `(n_s x n_eval)` matrices.
 #'
 #' @param tree `phylo` object.
 #' @param tip_val_vec Numeric vector of tip values on the scale analyzed; tips
@@ -408,25 +456,61 @@ compute_blombergs_k <- function(
   x_sig <- tip_val_vec[tip_idx_orig]
   n_s <- length(x_sig)
   pic_spec <- prepare_binary_pic(tr_bin)
+  n_int <- pic_spec$n_int
+  n_eval <- n_perm + 1L
 
   set.seed(seed)
-  x_mat <- matrix(0, nrow = n_s, ncol = n_perm + 1L)
-  x_mat[, 1L] <- x_sig
-  for (j in seq_len(n_perm)) {
-    x_mat[, j + 1L] <- if (is.null(null_draw)) {
-      sample(x_sig)
-    } else {
-      null_draw()[tip_idx_orig]
+  # Fill directly as (n_eval x (n_s + n_int)) without t(x_mat) or diff matrices
+  vals <- matrix(0, nrow = n_eval, ncol = n_s + n_int)
+  tip_cols <- seq_len(n_s)
+  vals[1L, tip_cols] <- x_sig
+
+  mean_obs <- sum(x_sig) / n_s
+  dx_obs <- x_sig - mean_obs
+  ss_obs <- sum(dx_obs * dx_obs)
+
+  if (is.null(null_draw)) {
+    x_bar <- rep(mean_obs, n_eval)
+    ss_centered <- rep(ss_obs, n_eval)
+    for (j in seq_len(n_perm)) {
+      vals[j + 1L, tip_cols] <- sample(x_sig)
+    }
+  } else {
+    x_bar <- numeric(n_eval)
+    ss_centered <- numeric(n_eval)
+    x_bar[1L] <- mean_obs
+    ss_centered[1L] <- ss_obs
+    for (j in seq_len(n_perm)) {
+      row_j <- null_draw()[tip_idx_orig]
+      vals[j + 1L, tip_cols] <- row_j
+      mu_j <- sum(row_j) / n_s
+      dx_j <- row_j - mu_j
+      x_bar[j + 1L] <- mu_j
+      ss_centered[j + 1L] <- sum(dx_j * dx_j)
     }
   }
 
-  eval_res <- eval_pic_mse_matrix(pic_spec, x_mat)
-  mse0 <- colSums((x_mat - rep(eval_res$root_state, each = n_s))^2) /
-    (n_s - 1L)
-  mse_ratio <- mse0 / eval_res$mse
+  p_order <- pic_spec$p_order
+  c1 <- pic_spec$c1
+  c2 <- pic_spec$c2
+  w1 <- pic_spec$w1
+  w2 <- pic_spec$w2
+  inv_s <- pic_spec$inv_s
+  sum_sq <- numeric(n_eval)
+  for (k in seq_len(n_int)) {
+    v1 <- vals[, c1[k]]
+    v2 <- vals[, c2[k]]
+    d <- v1 - v2
+    sum_sq <- sum_sq + (d * d) * inv_s[k]
+    vals[, p_order[k]] <- w1[k] * v1 + w2[k] * v2
+  }
+  root_state <- vals[, n_s + 1L]
+  mse <- sum_sq / n_int
+  mse0 <- (ss_centered + n_s * (x_bar - root_state)^2) / (n_s - 1L)
+  mse_ratio <- mse0 / mse
 
   one_cinv_one <- 1 / pic_spec$root_var
-  tr_c <- sum(ape::node.depth.edgelength(tr_bin)[seq_len(n_s)])
+  tr_c <- sum(ape::node.depth.edgelength(tr_bin)[tip_cols])
   s_factor <- (tr_c - n_s / one_cinv_one) / (n_s - 1L)
   k_stat <- if (is.finite(mse_ratio[1L]) && s_factor > 0) {
     mse_ratio[1L] / s_factor
@@ -441,6 +525,6 @@ compute_blombergs_k <- function(
   list(
     K = as.numeric(k_stat),
     p_val = as.numeric(p_sig),
-    n_contrasts = pic_spec$n_int
+    n_contrasts = n_int
   )
 }

@@ -317,9 +317,16 @@ resolve_otl_subtree <- function(
   )
   # When multiple taxon_names share the same OTT ID, prefer the one matching
   # Open Tree of Life's cleaned tip label over an arbitrary alphabetical tie.
-  for (ti in which(!is.na(tip_otts))) {
-    cand <- which(sub_map$query_ott == tip_otts[[ti]])
-    if (length(cand) > 1L) {
+  dup_otts <- unique(sub_map$query_ott[
+    !is.na(sub_map$query_ott) & duplicated(sub_map$query_ott)
+  ])
+  if (length(dup_otts) > 0L) {
+    dup_rows <- which(
+      !is.na(sub_map$query_ott) & sub_map$query_ott %in% dup_otts
+    )
+    dup_groups <- split(dup_rows, sub_map$query_ott[dup_rows])
+    for (ti in which(!is.na(tip_otts) & tip_otts %in% dup_otts)) {
+      cand <- dup_groups[[tip_otts[[ti]]]]
       lbl_hits <- cand[sub_map$taxon_name[cand] == clean_lbl[[ti]]]
       if (length(lbl_hits) == 0L) {
         lbl_hits <- cand[
@@ -403,6 +410,9 @@ fetch_otl_taxonomy_ids <- function(ott_id, timeout = 60L) {
 #' labeled with a taxon that is not in the family's taxonomy: of the lineages
 #' below such a node, those holding no labeled node of the family are dropped,
 #' and nothing is dropped below a node none of whose lineages holds one.
+#' Runs in O(N) time by propagating `holds_family` bottom-up in postorder,
+#' short-circuiting when no cut edge exists, and propagating `is_cut_node`
+#' top-down in reverse postorder without `ape::prop.part()`.
 #'
 #' @param tree `phylo` with Open Tree labels (`<name>_ott<ID>`,
 #' `mrcaott<ID>ott<ID>`).
@@ -416,8 +426,10 @@ drop_tips_outside_family <- function(tree, family_ott_ids) {
     return(tree)
   }
   n_tips <- ape::Ntip(tree)
+  n_nodes <- ape::Nnode(tree)
+  total_nodes <- n_tips + n_nodes
   other_taxon <- which(!extract_tip_ott(tree$tip.label) %in% family_ott_ids)
-  node_ott <- extract_tip_ott(tree$node.label %||% rep("", tree$Nnode))
+  node_ott <- extract_tip_ott(tree$node.label %||% rep("", n_nodes))
   is_taxon <- !is.na(node_ott)
   in_family <- is_taxon & node_ott %in% family_ott_ids
   holds_family <- c(rep(FALSE, n_tips), in_family)
@@ -432,8 +444,18 @@ drop_tips_outside_family <- function(tree, family_ott_ids) {
     above &
     holds_family[edges[, 1L]] &
     !holds_family[edges[, 2L]]
-  tips_below <- c(as.list(seq_len(n_tips)), unclass(ape::prop.part(tree)))
-  drop_tree_tips(tree, c(other_taxon, unlist(tips_below[edges[cut, 2L]])))
+  if (!any(cut)) {
+    return(drop_tree_tips(tree, other_taxon))
+  }
+  # Propagate cut clades top-down in reverse postorder (O(N), zero prop.part)
+  is_cut_node <- logical(total_nodes)
+  is_cut_node[edges[cut, 2L]] <- TRUE
+  for (i in seq.int(nrow(edges), 1L, by = -1L)) {
+    if (is_cut_node[edges[i, 1L]]) {
+      is_cut_node[edges[i, 2L]] <- TRUE
+    }
+  }
+  drop_tree_tips(tree, c(other_taxon, which(is_cut_node[seq_len(n_tips)])))
 }
 
 #' Taxa with a compound or a use that are not tips of the tree

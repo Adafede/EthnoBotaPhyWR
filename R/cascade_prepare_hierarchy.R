@@ -11,9 +11,17 @@
 
 #' Transform NPClassifier annotations into a mass-conserving 3-level hierarchy
 #'
-#' Ranks top pathways and top 4 named superclasses per pathway by marginal
-#' abundance (deterministic tie-breaking), folding remaining superclasses into
-#' `<Pathway> Other`.
+#' Drops rows with missing `sample` or `species`, ranks top pathways (up to
+#' `length(microshades)`) and top 4 named superclasses per pathway by marginal
+#' abundance (deterministic tie-breaking), and evaluates fallback labels inside
+#' `dt` on its rolled-up `pw` column. Overflow superclasses fold into
+#' `"Other Other"` under `pw == "Other"` (staying within the 5-shade
+#' `microshades_grey` palette) and into `"<Pathway> Other"` otherwise.
+#' @param dataframe Data frame with NPClassifier candidate columns
+#'   (`best_candidate_1`, `best_candidate_2`, `best_candidate_3`) and taxon
+#'   identifiers (`sample`, `organism`, or `species`).
+#' @return A `tidytable` with columns `parents`, `ids`, `labels`, `sample`,
+#'   `species`, and `values` conserving total weight across all 3 levels.
 #' @noRd
 prepare_hierarchy <- function(dataframe) {
   df <- as.data.frame(dataframe, stringsAsFactors = FALSE)
@@ -108,8 +116,13 @@ prepare_hierarchy <- function(dataframe) {
   top_sc <- sc_totals[rnk <= 4L, .(pw, sc, keep = TRUE)]
 
   dt <- merge(dt, top_sc, by = c("pw", "sc"), all.x = TRUE, sort = FALSE)
-  other_sc_lbl <- ifelse(pw == "Other", "Other Other", paste(pw, "Other"))
-  dt[, sc_label := ifelse(!is.na(keep), sc, other_sc_lbl)]
+  dt[,
+    sc_label := ifelse(
+      !is.na(keep),
+      sc,
+      ifelse(pw == "Other", "Other Other", paste(pw, "Other"))
+    )
+  ]
   dt[,
     cl_label := ifelse(
       !is.na(cl) & cl != sc_label,

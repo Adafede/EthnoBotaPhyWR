@@ -151,30 +151,30 @@ result <- ethnobotafever_tree(
 
 ## Additional software credits
 
-  | Package        | Version    | Citation                                                                    |
-  | :---           | :---       | :---                                                                        |
-  | ape            | 5.8.1      | Paradis and Schliep (2019)                                                  |
-  | base           | 4.6.2      | R Core Team (2026)                                                          |
-  | BiocManager    | 1.30.27    | Morgan and Ramos (2025)                                                     |
-  | BiocVersion    | 3.23.1     | Morgan (2025)                                                               |
-  | curl           | 8.3.0      | Ooms (2026)                                                                 |
-  | data.table     | 1.18.6.1   | Barrett et al. (2026)                                                       |
-  | EthnoBotaPhyWR | 0.0.0.9001 | Rutz (2026)                                                                 |
-  | ggiraph        | 0.9.6      | Gohel and Skintzos (2026)                                                   |
-  | ggtree         | 4.2.0      | Yu et al. (2017); Yu et al. (2018); Yu (2020); Yu (2022a); Xu et al. (2022) |
-  | ggtreeExtra    | 1.22.1     | Xu et al. (2021); Yu (2022b)                                                |
-  | gt             | 1.4.0      | Iannone et al. (2026)                                                       |
-  | htmlwidgets    | 1.6.4      | Vaidyanathan et al. (2023)                                                  |
-  | khroma         | 1.17.0     | Frerebeau (2025)                                                            |
-  | knitr          | 1.52       | Xie (2014); Xie (2015); Xie (2026)                                          |
-  | logger         | 0.4.3      | Daróczi and Wickham (2026)                                                  |
-  | rmarkdown      | 2.32       | Xie et al. (2018); Xie et al. (2020); Allaire et al. (2026)                 |
-  | rotl           | 3.1.1      | Michonneau et al. (2016); OpenTreeOfLife et al. (2019)                      |
-  | spelling       | 2.3.2      | Ooms and Hester (2025)                                                      |
-  | svglite        | 2.3.0      | Wickham et al. (2026)                                                       |
-  | testthat       | 3.3.2      | Wickham (2011)                                                              |
-  | tidytable      | 0.11.2     | Fairbanks (2024)                                                            |
-  | tidyverse      | 2.0.0      | Wickham et al. (2019)                                                       |
+  | Package        | Version  | Citation                                                                    |
+  | :---           | :---     | :---                                                                        |
+  | ape            | 5.8.1    | Paradis and Schliep (2019)                                                  |
+  | base           | 4.6.2    | R Core Team (2026)                                                          |
+  | BiocManager    | 1.30.27  | Morgan and Ramos (2025)                                                     |
+  | BiocVersion    | 3.23.1   | Morgan (2025)                                                               |
+  | curl           | 8.3.0    | Ooms (2026)                                                                 |
+  | data.table     | 1.18.6.1 | Barrett et al. (2026)                                                       |
+  | EthnoBotaPhyWR | 0.1.0    | Rutz (2026)                                                                 |
+  | ggiraph        | 0.9.6    | Gohel and Skintzos (2026)                                                   |
+  | ggtree         | 4.2.0    | Yu et al. (2017); Yu et al. (2018); Yu (2020); Yu (2022a); Xu et al. (2022) |
+  | ggtreeExtra    | 1.22.1   | Xu et al. (2021); Yu (2022b)                                                |
+  | gt             | 1.4.0    | Iannone et al. (2026)                                                       |
+  | htmlwidgets    | 1.6.4    | Vaidyanathan et al. (2023)                                                  |
+  | khroma         | 1.17.0   | Frerebeau (2025)                                                            |
+  | knitr          | 1.52     | Xie (2014); Xie (2015); Xie (2026)                                          |
+  | logger         | 0.4.3    | Daróczi and Wickham (2026)                                                  |
+  | rmarkdown      | 2.32     | Xie et al. (2018); Xie et al. (2020); Allaire et al. (2026)                 |
+  | rotl           | 3.1.1    | Michonneau et al. (2016); OpenTreeOfLife et al. (2019)                      |
+  | spelling       | 2.3.2    | Ooms and Hester (2025)                                                      |
+  | svglite        | 2.3.0    | Wickham et al. (2026)                                                       |
+  | testthat       | 3.3.2    | Wickham (2011)                                                              |
+  | tidytable      | 0.11.2   | Fairbanks (2024)                                                            |
+  | tidyverse      | 2.0.0    | Wickham et al. (2019)                                                       |
 
 <div id="refs" class="references csl-bib-body hanging-indent">
 

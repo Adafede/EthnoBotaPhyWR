@@ -191,6 +191,14 @@ compute_pipeline_tables <- function(
     )
   }
 
+  genus_compounds <- map_compounds_to_genera(
+    taxa_compounds,
+    raw_data$taxa_gen,
+    raw_data$taxa_spe,
+    raw_data$taxa_var,
+    taxa_subsp = raw_data$taxa_subsp,
+    taxa_form = raw_data$taxa_form
+  )
   wikidata_compounds <- get_all_compounds_wd() |>
     collapse_to_connectivity()
   summarize_family_enrichment(
@@ -202,16 +210,8 @@ compute_pipeline_tables <- function(
     taxon_name = taxon_name,
     n_multiple_genera = n_multiple_genera,
     taxa_subsp = raw_data$taxa_subsp,
-    taxa_form = raw_data$taxa_form
-  )
-
-  genus_compounds <- map_compounds_to_genera(
-    taxa_compounds,
-    raw_data$taxa_gen,
-    raw_data$taxa_spe,
-    raw_data$taxa_var,
-    taxa_subsp = raw_data$taxa_subsp,
-    taxa_form = raw_data$taxa_form
+    taxa_form = raw_data$taxa_form,
+    mapped_compounds = genus_compounds
   )
   ott_harm <- harmonize_ott_taxa(
     taxa_gen_ott = raw_data$taxa_gen_ott,

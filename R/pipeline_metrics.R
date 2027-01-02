@@ -147,6 +147,18 @@ compounds_residual <- function(compounds_count, species_count) {
   out
 }
 
+#' Map compound records at genus, species, and infraspecific ranks to genera
+#'
+#' Joins compound records against genus, species, variety, subspecies, and form
+#' lookup tables, collecting matching chunks into a list for a single
+#' `tidytable::bind_rows()` call.
+#'
+#' @param df Data frame containing `taxon` and compound columns.
+#' @param taxa_gen Genus table (`taxon`, `taxon_name`).
+#' @param taxa_spe,taxa_var,taxa_subsp,taxa_form Optional subrank tables
+#'   mapping `taxon` to `generic_epithet`.
+#' @return Combined table with `generic_epithet` populated for every matched
+#'   compound record.
 #' @noRd
 map_compounds_to_genera <- function(
   df,
@@ -156,18 +168,22 @@ map_compounds_to_genera <- function(
   taxa_subsp = NULL,
   taxa_form = NULL
 ) {
-  out <- df |>
-    tidytable::inner_join(taxa_gen, by = "taxon") |>
-    tidytable::rename(generic_epithet = taxon_name)
+  chunks <- list(
+    df |>
+      tidytable::inner_join(taxa_gen, by = "taxon") |>
+      tidytable::rename(generic_epithet = taxon_name)
+  )
   for (sub_tbl in list(taxa_spe, taxa_var, taxa_subsp, taxa_form)) {
     if (!is.null(sub_tbl) && nrow(sub_tbl) > 0L) {
-      out <- tidytable::bind_rows(
-        out,
-        df |> tidytable::inner_join(sub_tbl, by = "taxon")
-      )
+      chunks[[length(chunks) + 1L]] <- df |>
+        tidytable::inner_join(sub_tbl, by = "taxon")
     }
   }
-  out
+  if (length(chunks) == 1L) {
+    chunks[[1L]]
+  } else {
+    tidytable::bind_rows(chunks)
+  }
 }
 
 #' @noRd
@@ -282,17 +298,16 @@ harmonize_ott_taxa <- function(
       canon_gen_ott$taxon_id_ott,
       incomparables = NA_character_
     )
-    gen_name_map <- stats::setNames(
-      ifelse(
-        !is.na(syn_idx),
-        canon_gen_ott$taxon_name[syn_idx],
-        gen_df$taxon_name
-      ),
-      gen_df$taxon_name
+    gen_keys <- as.character(gen_df$taxon_name)
+    gen_vals <- ifelse(
+      !is.na(syn_idx),
+      canon_gen_ott$taxon_name[syn_idx],
+      gen_keys
     )
     remap_genus <- function(x) {
-      hit <- gen_name_map[as.character(x)]
-      ifelse(!is.na(hit), unname(hit), as.character(x))
+      xc <- as.character(x)
+      m_idx <- match(xc, gen_keys, incomparables = NA_character_)
+      ifelse(!is.na(m_idx), gen_vals[m_idx], xc)
     }
     if (nrow(spe_df) > 0L && "generic_epithet" %in% names(spe_df)) {
       spe_df$generic_epithet <- remap_genus(spe_df$generic_epithet)
@@ -346,24 +361,32 @@ harmonize_ott_taxa <- function(
       ,
       drop = FALSE
     ]
-    spe_gen_map <- stats::setNames(
-      canon_spe_ott$generic_epithet,
-      canon_spe_ott$taxon_id_ott
-    )
     spe_mapped <- spe_df
-    hit_ott <- spe_gen_map[spe_mapped$taxon_id_ott]
+    hit_idx <- match(
+      spe_mapped$taxon_id_ott,
+      canon_spe_ott$taxon_id_ott,
+      incomparables = NA_character_
+    )
     spe_mapped$generic_epithet <- ifelse(
-      !is.na(hit_ott),
-      unname(hit_ott),
+      !is.na(hit_idx),
+      canon_spe_ott$generic_epithet[hit_idx],
       spe_mapped$generic_epithet
     )
     if (nrow(cpd_df) > 0L && "taxon" %in% names(cpd_df)) {
-      spe_taxon_ott <- stats::setNames(spe_df$taxon_id_ott, spe_df$taxon)
-      t_ott <- spe_taxon_ott[as.character(cpd_df$taxon)]
-      hit_c_gen <- spe_gen_map[unname(t_ott)]
+      t_idx <- match(
+        as.character(cpd_df$taxon),
+        spe_df$taxon,
+        incomparables = NA_character_
+      )
+      t_ott <- spe_df$taxon_id_ott[t_idx]
+      hit_c_idx <- match(
+        t_ott,
+        canon_spe_ott$taxon_id_ott,
+        incomparables = NA_character_
+      )
       cpd_df$generic_epithet <- ifelse(
-        !is.na(hit_c_gen),
-        unname(hit_c_gen),
+        !is.na(hit_c_idx),
+        canon_spe_ott$generic_epithet[hit_c_idx],
         cpd_df$generic_epithet
       )
     }
@@ -489,7 +512,7 @@ aggregate_species_subset <- function(
   direct_eth_taxa <- unique(as.character(table_ethnobotanical[["taxon"]]))
   rep_taxa <- taxa_known |>
     tidytable::summarize(
-      .direct_cpd = length(unique(stats::na.omit(connectivity_layer))),
+      .direct_cpd = tidytable::n_distinct(connectivity_layer, na.rm = TRUE),
       .by = c(taxon_name, taxon.y, taxon_id_ott.y)
     ) |>
     tidytable::rename(
@@ -531,7 +554,7 @@ aggregate_species_subset <- function(
       !is.na(compound_inchikey) | (!is.na(ethnobotanical) & ethnobotanical)
     ) |>
     tidytable::summarize(
-      compounds_count = length(unique(stats::na.omit(connectivity_layer))),
+      compounds_count = tidytable::n_distinct(connectivity_layer, na.rm = TRUE),
       species_count = 1L,
       ethnobotanical_count = as.integer(any(
         !is.na(ethnobotanical) & ethnobotanical
@@ -602,7 +625,8 @@ summarize_family_enrichment <- function(
   taxon_name,
   n_multiple_genera,
   taxa_subsp = NULL,
-  taxa_form = NULL
+  taxa_form = NULL,
+  mapped_compounds = NULL
 ) {
   n_connectivities <- taxa_compounds |>
     tidytable::distinct(connectivity_layer) |>
@@ -634,14 +658,16 @@ summarize_family_enrichment <- function(
     " were specific to the family ..."
   )
 
-  mapped_compounds <- map_compounds_to_genera(
-    taxa_compounds,
-    taxa_gen,
-    taxa_spe,
-    taxa_var,
-    taxa_subsp = taxa_subsp,
-    taxa_form = taxa_form
-  )
+  if (is.null(mapped_compounds)) {
+    mapped_compounds <- map_compounds_to_genera(
+      taxa_compounds,
+      taxa_gen,
+      taxa_spe,
+      taxa_var,
+      taxa_subsp = taxa_subsp,
+      taxa_form = taxa_form
+    )
+  }
   specific_layers <- unique(taxa_compounds_specific$connectivity_layer)
   taxa_compounds_specific_genus <- mapped_compounds |>
     tidytable::filter(connectivity_layer %in% specific_layers) |>

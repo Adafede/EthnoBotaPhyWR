@@ -62,11 +62,11 @@
 #'
 #' NPClassifier returns every class, superclass and pathway it retains for a
 #' structure, without scores. A row holds the lineage of the NPClassifier
-#' ontology on which these results agree. With one class returned, it is the
-#' full lineage of that class. With several classes returned, `class` is `NA`
-#' and `superclass` and `pathway` are those the classes share, `NA` where they
-#' differ. Where a class belongs to two superclasses or pathways and both are
-#' returned, the first one the ontology lists is kept.
+#' ontology on which these results agree. With one unique class returned, it is
+#' the full lineage of that class. With several distinct classes returned,
+#' `class` is `NA` and `superclass` and `pathway` are those the classes share,
+#' `NA` where they differ. Where a class belongs to two superclasses or pathways
+#' and both are returned, the first one the ontology lists is kept.
 #'
 #' @section EDAM:
 #' - Topic: `http://edamontology.org/topic_2258` (Cheminformatics)

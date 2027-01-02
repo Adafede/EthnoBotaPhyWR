@@ -235,6 +235,54 @@ test_that("prepare_hierarchy enforces sample/organism/species precedence, strict
   expect_true("Pw1-Pw1 Other" %in% h_roll$ids)
 })
 
+test_that("prepare_hierarchy avoids outer pw recycling with NA rows and >=16 pathways", {
+  prep_h <- pkg_internal("prepare_hierarchy")
+  prep_p <- pkg_internal("prepare_plot")
+
+  n_pw <- 16L
+  n_sc <- 6L
+  grid <- expand.grid(sc_i = seq_len(n_sc), pw_i = seq_len(n_pw))
+  valid_df <- data.frame(
+    sample = rep("SpX", nrow(grid)),
+    species = rep("SpX", nrow(grid)),
+    best_candidate_1 = sprintf("Pw%02d", grid$pw_i),
+    best_candidate_2 = sprintf("Pw%02dSc%02d", grid$pw_i, grid$sc_i),
+    best_candidate_3 = sprintf("Cl%02d_%02d", grid$pw_i, grid$sc_i),
+    weight = (n_pw + 1L - grid$pw_i) * 10 + (n_sc + 1L - grid$sc_i),
+    stringsAsFactors = FALSE
+  )
+  na_rows <- data.frame(
+    sample = c(NA_character_, "SpY", NA_character_),
+    species = c("SpY", NA_character_, NA_character_),
+    best_candidate_1 = c("Pw99", "Pw98", "Pw97"),
+    best_candidate_2 = c("Sc99", "Sc98", "Sc97"),
+    best_candidate_3 = c("Cl99", "Cl98", "Cl97"),
+    weight = c(5, 5, 5),
+    stringsAsFactors = FALSE
+  )
+  df_all <- rbind(na_rows, valid_df)
+  h <- expect_no_warning(prep_h(df_all))
+
+  total_w <- sum(valid_df$weight)
+  lvl1 <- h[h$parents == "", ]
+  lvl2 <- h[h$parents %in% lvl1$ids, ]
+  lvl3 <- h[h$parents %in% lvl2$ids, ]
+  expect_equal(sum(lvl1$values), total_w)
+  expect_equal(sum(lvl2$values), total_w)
+  expect_equal(sum(lvl3$values), total_w)
+
+  other_lvl2 <- lvl2[lvl2$parents == "Other", ]
+  expect_true("Other Other" %in% other_lvl2$labels)
+  expect_false(any(grepl("^Pw[0-9]+ Other$", other_lvl2$labels)))
+  expect_lte(nrow(other_lvl2), 5L)
+
+  plotted <- prep_p(h)
+  grey_hex <- pkg_internal("microshades_grey")[[1L]]
+  other_plotted <- plotted[plotted$parents == "Other", ]
+  expect_lte(nrow(other_plotted), length(grey_hex))
+  expect_true(all(as.character(other_plotted$color) %in% grey_hex))
+})
+
 test_that("prepare_plot keeps hyphenated pathways, uses exact Other matching, deterministic ties, and tot>0 guard", {
   prep_h <- pkg_internal("prepare_hierarchy")
   prep_p <- pkg_internal("prepare_plot")

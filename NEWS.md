@@ -1,4 +1,4 @@
-# EthnoBotaPhyWR 0.0.0.9001
+# EthnoBotaPhyWR 0.1.0
 
 ## Public API and datasets
 
@@ -103,6 +103,14 @@
 
 ## Compounds and classification
 
+- `npclassifier_lineage()` treats repeated identical class tokens (e.g.,
+  `c("Flavones", "Flavones")`) as a single unique class rather than dropping the
+  class rank to `NA`.
+- `prepare_hierarchy()` evaluates the fallback superclass label inside the
+  filtered and rolled-up `data.table` instead of referencing the outer `pw`
+  vector, preventing vector recycling when rows carry `NA` `sample`/`species`
+  and keeping overflow superclasses under `"Other"` folded into `"Other Other"`
+  within the 5-shade `microshades_grey` palette.
 - NPClassifier returns every class, superclass and pathway it retains for a
   structure, as unordered lists without scores. A compound gets the lineage of
   the NPClassifier ontology on which these results agree: the full lineage when

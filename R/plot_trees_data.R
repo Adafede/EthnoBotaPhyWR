@@ -257,6 +257,10 @@ format_collapsed_label <- function(base_nm, total_w, existing) {
   cand
 }
 
+#' Collapse unstudied clades into weighted representative tips
+#'
+#' Uses O(N) postorder clade counts and vector-aligned tip metadata (avoiding
+#' repeated `ape::prop.part()` calls and per-tip hash environment lookups).
 #' @noRd
 collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
   n_orig <- length(tree$tip.label)
@@ -288,46 +292,23 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
   )]
   sp_match[!is.finite(sp_match) | sp_match < 0] <- 0
 
-  make_env_map <- function(keys, values) {
-    env <- new.env(hash = TRUE, parent = emptyenv(), size = length(keys))
-    list2env(stats::setNames(as.list(values), keys), envir = env)
-  }
-  env_get_dbl <- function(env, keys) {
-    vapply(keys, function(k) env[[k]], numeric(1L), USE.NAMES = FALSE)
-  }
-  env_get_int <- function(env, keys) {
-    vapply(keys, function(k) env[[k]], integer(1L), USE.NAMES = FALSE)
-  }
-  env_get_chr <- function(env, keys) {
-    vapply(keys, function(k) env[[k]], character(1L), USE.NAMES = FALSE)
-  }
-  env_get_lst <- function(env, keys) {
-    lapply(keys, function(k) env[[k]])
-  }
-
   state <- new.env(parent = emptyenv())
   state$tree <- tree
-  state$tip_weight <- make_env_map(tree$tip.label, rep(1L, n_orig))
-  state$tip_species <- make_env_map(tree$tip.label, as.numeric(sp_match))
-  state$tip_base <- make_env_map(tree$tip.label, tree$tip.label)
-  state$tip_members <- make_env_map(tree$tip.label, as.list(tree$tip.label))
+  state$tip_weight <- rep(1L, n_orig)
+  state$tip_species <- as.numeric(sp_match)
+  state$tip_base <- as.character(tree$tip.label)
+  state$tip_members <- as.list(tree$tip.label)
 
   collapse_tip_group <- function(idx, node_lbl = NA_character_) {
-    lbls <- state$tree$tip.label[idx]
-    best_local <- which.max(env_get_dbl(state$tip_species, lbls))
+    best_local <- which.max(state$tip_species[idx])
     rep_idx <- idx[best_local]
-    rep_lbl <- lbls[best_local]
-    total_w <- sum(env_get_int(state$tip_weight, lbls))
-    total_sp <- sum(env_get_dbl(state$tip_species, lbls))
-    members <- unique(unlist(
-      env_get_lst(state$tip_members, lbls),
-      use.names = FALSE
-    ))
-    existing_bases <- env_get_chr(state$tip_base, state$tree$tip.label)
-    base_nm <- if (!is.na(node_lbl) && !(node_lbl %in% existing_bases)) {
+    total_w <- sum(state$tip_weight[idx])
+    total_sp <- sum(state$tip_species[idx])
+    members <- unique(unlist(state$tip_members[idx], use.names = FALSE))
+    base_nm <- if (!is.na(node_lbl) && !(node_lbl %in% state$tip_base)) {
       node_lbl
     } else {
-      state$tip_base[[rep_lbl]]
+      state$tip_base[rep_idx]
     }
     new_lbl <- format_collapsed_label(
       base_nm,
@@ -341,11 +322,24 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
     ) {
       state$tree$tip_id_ott[rep_idx] <- NA_character_
     }
-    state$tip_weight[[new_lbl]] <- total_w
-    state$tip_species[[new_lbl]] <- total_sp
-    state$tip_base[[new_lbl]] <- base_nm
-    state$tip_members[[new_lbl]] <- members
+    state$tip_weight[rep_idx] <- total_w
+    state$tip_species[rep_idx] <- total_sp
+    state$tip_base[rep_idx] <- base_nm
+    state$tip_members[[rep_idx]] <- members
     idx[-best_local]
+  }
+
+  drop_and_sync <- function(drop_idx) {
+    if (length(drop_idx) == 0L) {
+      return(invisible(FALSE))
+    }
+    drop_idx <- unique(drop_idx)
+    state$tree <- drop_tree_tips(state$tree, drop_idx)
+    state$tip_weight <- state$tip_weight[-drop_idx]
+    state$tip_species <- state$tip_species[-drop_idx]
+    state$tip_base <- state$tip_base[-drop_idx]
+    state$tip_members <- state$tip_members[-drop_idx]
+    invisible(TRUE)
   }
 
   repeat {
@@ -354,49 +348,80 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
       break
     }
 
-    parts <- postorder_subtrees(state$tree)
-    n_tips <- length(state$tree$tip.label)
-    is_act <- env_get_chr(state$tip_base, state$tree$tip.label) %in% active_set
-    inact_clade <- vapply(
-      parts,
-      function(idx) !any(is_act[idx]) && length(idx) > 1L,
-      logical(1L)
-    )
+    n_tips <- n_before
+    n_nodes <- ape::Nnode(state$tree)
+    total_nodes <- n_tips + n_nodes
+    is_act <- state$tip_base %in% active_set
 
-    if (any(inact_clade)) {
-      inodes <- n_tips + which(inact_clade)
-      p_of <- state$tree$edge[match(inodes, state$tree$edge[, 2L]), 1L]
-      max_inodes <- inodes[!(p_of %in% inodes)]
-      to_drop <- unlist(
-        lapply(max_inodes, function(nd) {
-          nl <- if (!is.null(state$tree$node.label)) {
-            clean_clade_node_label(state$tree$node.label[nd - n_tips])
-          } else {
-            NA_character_
+    if (n_nodes > 0L && nrow(state$tree$edge) > 0L) {
+      edges_post <- ape::reorder.phylo(state$tree, "postorder")$edge
+      n_edges <- nrow(edges_post)
+      n_desc <- integer(total_nodes)
+      n_act <- integer(total_nodes)
+      n_desc[seq_len(n_tips)] <- 1L
+      n_act[seq_len(n_tips)] <- as.integer(is_act)
+      parent_of <- integer(total_nodes)
+      for (i in seq_len(n_edges)) {
+        p <- edges_post[i, 1L]
+        ch <- edges_post[i, 2L]
+        n_desc[p] <- n_desc[p] + n_desc[ch]
+        n_act[p] <- n_act[p] + n_act[ch]
+        parent_of[ch] <- p
+      }
+      int_idx <- seq.int(n_tips + 1L, total_nodes)
+      inact_node <- logical(total_nodes)
+      inact_node[int_idx] <- n_act[int_idx] == 0L & n_desc[int_idx] > 1L
+
+      if (any(inact_node[int_idx])) {
+        p_int <- parent_of[int_idx]
+        parent_inact <- logical(length(int_idx))
+        has_p <- p_int > 0L
+        parent_inact[has_p] <- inact_node[p_int[has_p]]
+        max_inodes <- int_idx[inact_node[int_idx] & !parent_inact]
+        # Top-down reverse-postorder pass labels descendant tips of each clade
+        gid <- integer(total_nodes)
+        gid[max_inodes] <- seq_along(max_inodes)
+        for (i in seq.int(n_edges, 1L, by = -1L)) {
+          p <- edges_post[i, 1L]
+          if (gid[p] > 0L) {
+            gid[edges_post[i, 2L]] <- gid[p]
           }
-          collapse_tip_group(parts[[nd - n_tips]], nl)
-        }),
-        use.names = FALSE
-      )
-      state$tree <- drop_tree_tips(state$tree, to_drop)
+        }
+        tip_gid <- gid[seq_len(n_tips)]
+        hit_tips <- which(tip_gid > 0L)
+        clade_tips <- split(hit_tips, tip_gid[hit_tips])
+        to_drop <- unlist(
+          lapply(seq_along(max_inodes), function(gi) {
+            nd <- max_inodes[gi]
+            nl <- if (!is.null(state$tree$node.label)) {
+              clean_clade_node_label(state$tree$node.label[nd - n_tips])
+            } else {
+              NA_character_
+            }
+            collapse_tip_group(clade_tips[[as.character(gi)]], nl)
+          }),
+          use.names = FALSE
+        )
+        drop_and_sync(to_drop)
+      }
     }
 
     n_tips <- length(state$tree$tip.label)
-    is_act <- env_get_chr(state$tip_base, state$tree$tip.label) %in% active_set
+    is_act <- state$tip_base %in% active_set
     edges <- state$tree$edge
     dir_inact <- edges[
       edges[, 2L] <= n_tips & !is_act[edges[, 2L]],
       ,
       drop = FALSE
     ]
-    by_p <- split(dir_inact[, 2L], dir_inact[, 1L])
-    multi_sibs <- by_p[lengths(by_p) > 1L]
-    to_drop2 <- unlist(
-      lapply(multi_sibs, collapse_tip_group),
-      use.names = FALSE
-    )
-    if (length(to_drop2) > 0L) {
-      state$tree <- drop_tree_tips(state$tree, to_drop2)
+    if (nrow(dir_inact) > 0L) {
+      by_p <- split(dir_inact[, 2L], dir_inact[, 1L])
+      multi_sibs <- by_p[lengths(by_p) > 1L]
+      to_drop2 <- unlist(
+        lapply(multi_sibs, collapse_tip_group),
+        use.names = FALSE
+      )
+      drop_and_sync(to_drop2)
     }
     if (length(state$tree$tip.label) == n_before) {
       break
@@ -404,12 +429,12 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
   }
 
   kept_labels <- state$tree$tip.label
-  kept_weights <- env_get_int(state$tip_weight, kept_labels)
+  kept_weights <- state$tip_weight
   collapsed_summary <- data.frame(
     taxon_name = kept_labels,
     plot_label = kept_labels,
     label = kept_labels,
-    species_count = env_get_dbl(state$tip_species, kept_labels),
+    species_count = state$tip_species,
     ethnobotanical_count = ifelse(
       kept_labels %in% cnt_lookup$taxon_name,
       cnt_lookup$ethnobotanical_count[match(
@@ -422,9 +447,8 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
     tip_weight = as.numeric(kept_weights),
     is_collapsed = kept_weights > 1L,
     collapsed_members = vapply(
-      kept_labels,
-      function(k) {
-        m <- state$tip_members[[k]]
+      state$tip_members,
+      function(m) {
         if (length(m) <= 1L) {
           ""
         } else if (length(m) <= 10L) {
@@ -445,7 +469,7 @@ collapse_unstudied_clades <- function(tree, df_cnt, df_cls) {
   list(
     tree = state$tree,
     df_counted = collapsed_summary,
-    tip_members = env_get_lst(state$tip_members, kept_labels)
+    tip_members = state$tip_members
   )
 }
 
@@ -591,6 +615,115 @@ enrich_tree_data <- function(
     )
 }
 
+#' Build an iterative Euler-tour + sparse-table RMQ LCA index for a `phylo` tree
+#'
+#' Precomputes Euler entry positions (`first`), tour vertices (`tour`), depths
+#' (`depth`), and an RMQ sparse table (`st`) in O(N log N) time without
+#' recursion, allowing O(1) lowest-common-ancestor queries for arbitrarily deep
+#' pectinate trees.
+#'
+#' @param tree Rooted `phylo` object.
+#' @return List with `tour`, `depth`, `first`, and `st`.
+#' @noRd
+build_lca_index <- function(tree) {
+  n_tips <- ape::Ntip(tree)
+  n_nodes <- ape::Nnode(tree)
+  total <- n_tips + n_nodes
+  edges <- tree$edge
+  if (is.null(edges) || nrow(edges) == 0L || total <= 1L) {
+    return(list(
+      tour = seq_len(total),
+      depth = integer(total),
+      first = seq_len(total),
+      st = matrix(1L, nrow = 1L, ncol = max(1L, total))
+    ))
+  }
+
+  # Adjacency list via CSR-style integer arrays (head / nxt / to)
+  head_e <- integer(total)
+  n_edges <- nrow(edges)
+  nxt_e <- integer(n_edges)
+  to_v <- as.integer(edges[, 2L])
+  is_child <- logical(total)
+  for (i in seq.int(n_edges, 1L, by = -1L)) {
+    p <- as.integer(edges[i, 1L])
+    nxt_e[i] <- head_e[p]
+    head_e[p] <- i
+    is_child[to_v[i]] <- TRUE
+  }
+  root <- which(!is_child)[1L]
+
+  # Iterative Euler-tour DFS (safe against R C-stack overflow on deep trees)
+  tour_len <- 2L * n_edges + 1L
+  tour <- integer(tour_len)
+  depth <- integer(tour_len)
+  first <- integer(total)
+  st_node <- integer(total)
+  st_edge <- integer(total)
+  st_depth <- integer(total)
+
+  sp <- 1L
+  st_node[1L] <- root
+  st_edge[1L] <- head_e[root]
+  st_depth[1L] <- 0L
+  pos <- 1L
+  tour[1L] <- root
+  depth[1L] <- 0L
+  first[root] <- 1L
+
+  while (sp > 0L) {
+    ei <- st_edge[sp]
+    if (ei != 0L) {
+      st_edge[sp] <- nxt_e[ei]
+      ch <- to_v[ei]
+      d_ch <- st_depth[sp] + 1L
+      pos <- pos + 1L
+      tour[pos] <- ch
+      depth[pos] <- d_ch
+      first[ch] <- pos
+      if (head_e[ch] != 0L) {
+        sp <- sp + 1L
+        st_node[sp] <- ch
+        st_edge[sp] <- head_e[ch]
+        st_depth[sp] <- d_ch
+      } else {
+        # Leaf: immediately record return to parent
+        pos <- pos + 1L
+        tour[pos] <- st_node[sp]
+        depth[pos] <- st_depth[sp]
+      }
+    } else {
+      sp <- sp - 1L
+      if (sp > 0L) {
+        pos <- pos + 1L
+        tour[pos] <- st_node[sp]
+        depth[pos] <- st_depth[sp]
+      }
+    }
+  }
+
+  tour <- tour[seq_len(pos)]
+  depth <- depth[seq_len(pos)]
+  max_k <- as.integer(floor(log2(pos)))
+  st <- matrix(0L, nrow = max_k + 1L, ncol = pos)
+  st[1L, ] <- seq_len(pos)
+  if (max_k >= 1L) {
+    for (k in seq_len(max_k)) {
+      half <- bitwShiftL(1L, k - 1L)
+      span <- bitwShiftL(1L, k)
+      len_k <- pos - span + 1L
+      left_idx <- st[k, seq_len(len_k)]
+      right_idx <- st[k, seq.int(1L + half, len_k + half)]
+      st[k + 1L, seq_len(len_k)] <- ifelse(
+        depth[left_idx] <= depth[right_idx],
+        left_idx,
+        right_idx
+      )
+    }
+  }
+  list(tour = tour, depth = depth, first = first, st = st)
+}
+
 #' Clade totals and enrichment tests of a derived tree, from the full genus tree
 #'
 #' A clade of a tree restricted to taxa with records, or with unstudied clades
@@ -598,30 +731,93 @@ enrich_tree_data <- function(
 #' taxa. It takes that clade's species totals and enrichment test, so that
 #' every genus tree is tested against all known species of the family.
 #'
+#' Computes mapped reference nodes in O(N_ref log N_ref + N) time by propagating
+#' Euler-tour entry intervals `(min_first, max_first, n_mapped)` bottom-up over
+#' postorder edges and answering `LCA(v_min, v_max)` in O(1) via sparse-table
+#' RMQ.
+#'
 #' @param tree_df Output of `calculate_branches_values()` for `tree`.
 #' @param tree Derived `phylo`.
 #' @param reference List with the full genus `tree` and its enriched `data`.
 #' @param tip_members List of full-tree tip labels per tip of `tree`; its own
-#' tip labels when `NULL`.
+#'   tip labels when `NULL`.
 #'
 #' @return `tree_df` with clade columns taken from `reference`.
 #' @noRd
 transfer_clade_tests <- function(tree_df, tree, reference, tip_members = NULL) {
+  n_tips <- ape::Ntip(tree)
+  n_nodes <- ape::Nnode(tree)
+  if (n_nodes == 0L) {
+    return(tree_df)
+  }
+  total_nodes <- n_tips + n_nodes
+  lca_idx <- build_lca_index(reference$tree)
   members <- tip_members %||% as.list(tree$tip.label)
-  ref_node <- vapply(
-    postorder_subtrees(tree),
-    function(idx) {
-      ref_tips <- match(unlist(members[idx]), reference$tree$tip.label)
-      ref_tips <- ref_tips[!is.na(ref_tips)]
-      if (length(ref_tips) < 2L) {
-        NA_integer_
-      } else {
-        as.integer(ape::getMRCA(reference$tree, ref_tips))
+
+  all_m <- unlist(members, use.names = FALSE)
+  m_ref <- match(all_m, reference$tree$tip.label, incomparables = NA_character_)
+  hit <- !is.na(m_ref)
+  tip_owner <- rep.int(seq_len(n_tips), lengths(members))
+
+  big_pos <- length(lca_idx$tour) + 1L
+  min_first <- rep(big_pos, total_nodes)
+  max_first <- integer(total_nodes)
+  n_mapped <- integer(total_nodes)
+
+  if (any(hit)) {
+    hit_owner <- tip_owner[hit]
+    hit_first <- lca_idx$first[m_ref[hit]]
+    # Accumulate per tip in O(sum(lengths(members)))
+    for (j in seq_along(hit_owner)) {
+      t_id <- hit_owner[j]
+      fj <- hit_first[j]
+      if (fj < min_first[t_id]) {
+        min_first[t_id] <- fj
       }
-    },
-    integer(1L)
-  )
-  rows <- match(ape::Ntip(tree) + seq_along(ref_node), tree_df$node)
+      if (fj > max_first[t_id]) {
+        max_first[t_id] <- fj
+      }
+      n_mapped[t_id] <- n_mapped[t_id] + 1L
+    }
+  }
+
+  if (!is.null(tree$edge) && nrow(tree$edge) > 0L) {
+    edges_post <- ape::reorder.phylo(tree, "postorder")$edge
+    p_col <- edges_post[, 1L]
+    c_col <- edges_post[, 2L]
+    for (i in seq_len(nrow(edges_post))) {
+      p <- p_col[i]
+      ch <- c_col[i]
+      if (min_first[ch] < min_first[p]) {
+        min_first[p] <- min_first[ch]
+      }
+      if (max_first[ch] > max_first[p]) {
+        max_first[p] <- max_first[ch]
+      }
+      n_mapped[p] <- n_mapped[p] + n_mapped[ch]
+    }
+  }
+
+  int_nodes <- seq.int(n_tips + 1L, total_nodes)
+  ref_node <- rep(NA_integer_, n_nodes)
+  valid_int <- n_mapped[int_nodes] >= 2L
+  if (any(valid_int)) {
+    l_pos <- min_first[int_nodes[valid_int]]
+    r_pos <- max_first[int_nodes[valid_int]]
+    span_len <- r_pos - l_pos + 1L
+    k_pow <- as.integer(floor(log2(span_len)))
+    span <- bitwShiftL(1L, k_pow)
+    a_idx <- lca_idx$st[cbind(k_pow + 1L, l_pos)]
+    b_idx <- lca_idx$st[cbind(k_pow + 1L, r_pos - span + 1L)]
+    best_pos <- ifelse(
+      lca_idx$depth[a_idx] <= lca_idx$depth[b_idx],
+      a_idx,
+      b_idx
+    )
+    ref_node[valid_int] <- lca_idx$tour[best_pos]
+  }
+
+  rows <- match(int_nodes, tree_df$node)
   ref_rows <- match(ref_node, reference$data$node)
   for (col in c(
     "clade_count",

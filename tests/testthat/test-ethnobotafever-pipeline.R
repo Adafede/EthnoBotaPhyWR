@@ -275,6 +275,9 @@ test_that("ethnobotafever_tree produces species-level counts, superclass Hill di
   alpha_mb <- gen_mb[startsWith(gen_mb, "GenAlpha\t")]
   alpha_vals <- as.numeric(strsplit(alpha_mb, "\t")[[1L]][-1L])
   expect_equal(sum(alpha_vals), 3)
+  beta_mb <- gen_mb[startsWith(gen_mb, "GenBeta\t")]
+  beta_vals <- as.numeric(strsplit(beta_mb, "\t")[[1L]][-1L])
+  expect_equal(sum(beta_vals), 3)
   # counts_sub.tsv orders by genus, -compounds_count, then taxon_name
   sub_tsv <- data.table::fread(file.path(out_dir, "counts_sub.tsv"))
   alpha_sub <- sub_tsv[startsWith(sub_tsv$taxon_name, "GenAlpha "), ]

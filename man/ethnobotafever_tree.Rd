@@ -131,10 +131,11 @@ The null distribution draws the used species of each genus from the
 Beta-Binomial prior given its species count, independently of the tree, so
 that a signal of species richness alone is not taken for one of use.
 \item Tests each clade of the full genus tree for enrichment in ethnobotanical
-species against all known species of the family (species-weighted
-hypergeometric test, \code{is_hot_node}). Clades of the other genus trees take
-the test of the full-tree clade they span. Species-level trees hold only
-species with a record and carry neither rates nor clade tests.
+use on centered mean empirical Bayes logit rates against a Beta-Binomial
+null conditioned on genus species counts (\code{is_hot_node}). Clades of the
+other genus trees take the test of the full-tree clade they span.
+Species-level trees hold only species with a record and carry neither rates
+nor clade tests.
 }
 }
 \section{EDAM}{

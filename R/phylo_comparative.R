@@ -178,46 +178,137 @@ felsenstein_asr <- function(tr, tip_x, tip_w) {
   mu_full
 }
 
-#' Clade-level hypergeometric hot-node enrichment
+#' Run an expression with a temporary RNG seed and restore caller state
 #'
-#' Computes exact one-sided hypergeometric upper-tail enrichment p-values and
-#' Benjamini-Hochberg FDR q-values over all internal nodes. Accepts either
-#' pre-accumulated O(N) postorder `clade_stats` or a legacy `partitions` list
-#' from `ape::prop.part(tree)`.
+#' @param seed Integer RNG seed.
+#' @param expr Expression to evaluate under `seed`.
+#' @return Result of `expr`.
+#' @noRd
+with_local_seed <- function(seed, expr) {
+  has_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old_seed <- if (has_seed) {
+    get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  } else {
+    NULL
+  }
+  on.exit(
+    {
+      if (has_seed) {
+        assign(".Random.seed", old_seed, envir = globalenv())
+      } else if (
+        exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+      ) {
+        rm(".Random.seed", envir = globalenv())
+      }
+    },
+    add = TRUE
+  )
+  set.seed(seed)
+  force(expr)
+}
+
+#' Clade-level hot-node enrichment
 #'
-#' @param partitions Optional list of tip-index vectors from
-#'   `ape::prop.part(tree)`. Ignored when `clade_stats` is supplied.
-#' @param tip_val_vec Numeric vector of tip success counts.
-#' @param tip_sp_vec Numeric vector of tip trial/species counts.
+#' Tests every internal node for upper-tail enrichment in ethnobotanical use and
+#' applies Benjamini-Hochberg FDR adjustment. When `use_species_pool` is `TRUE`
+#' (genus-level counts with species totals), uses a one-sided Beta-Binomial
+#' Monte Carlo test on centered mean empirical Bayes logit rates over valid tips
+#' (`tip_n > 0`), preserving `.Random.seed` on exit. For binary tip presence
+#' traits (`use_species_pool = FALSE`), uses the exact one-sided hypergeometric
+#' upper tail.
+#'
+#' @param clade_stats List with `n_desc`, `n_valid`, `clade_k`, `clade_n`,
+#'   `total_active`, and `pool_neg` for internal nodes.
+#' @param use_species_pool Logical; `TRUE` for genus-level species-pool counts.
+#' @param edges Postorder edge matrix from `ape::reorder.phylo(tree, "postorder")`.
+#' @param n_tips Integer tip count.
 #' @param valid_tips Logical vector marking finite non-negative tips.
-#' @param clade_stats Optional list with `n_desc`, `n_valid`, `clade_k`,
-#'   `clade_n`, `total_active`, and `pool_neg` for internal nodes.
+#' @param tip_k Numeric vector of effective tip success counts.
+#' @param tip_n Numeric vector of effective tip trial/species counts.
+#' @param eb_prior Optional numeric vector `c(alpha, beta)`; fitted from
+#'   `tip_k[valid_tips]` and `tip_n[valid_tips]` when `NULL`, falling back to
+#'   `c(0.5, 0.5)` if degenerate.
+#' @param n_perm Integer number of Beta-Binomial null replicates.
+#' @param seed Integer RNG seed (caller `.Random.seed` is restored on exit).
 #' @return List with `pval` and BH-adjusted `qval` over internal nodes.
 #' @noRd
 compute_hot_nodes <- function(
-  partitions = NULL,
-  tip_val_vec,
-  tip_sp_vec,
-  valid_tips,
-  clade_stats = NULL
+  clade_stats,
+  use_species_pool = FALSE,
+  edges = NULL,
+  n_tips = NULL,
+  valid_tips = NULL,
+  tip_k = NULL,
+  tip_n = NULL,
+  eb_prior = NULL,
+  n_perm = 1999L,
+  seed = 42L
 ) {
-  # Clade enrichment as in Saslis-Lagoudakis et al. (2012),
-  # doi:10.1073/pnas.1202242109, with an exact hypergeometric tail in place of
-  # Phylocom nodesig randomization.
-  if (!is.null(clade_stats)) {
-    n_int <- length(clade_stats$n_desc)
-    if (n_int == 0L) {
-      return(list(pval = numeric(0L), qval = numeric(0L)))
-    }
-    internal_hot_p <- rep(NA_real_, n_int)
-    total_active <- clade_stats$total_active
-    if (total_active > 0L) {
-      eligible <- clade_stats$n_desc >= 2L & clade_stats$n_valid >= 2L
-      zero_or_small <- eligible &
-        (clade_stats$clade_n < 2L | clade_stats$clade_k <= 0L)
-      internal_hot_p[zero_or_small] <- 1
-      test_mask <- eligible & !zero_or_small
-      if (any(test_mask)) {
+  n_int <- length(clade_stats$n_desc)
+  if (n_int == 0L) {
+    return(list(pval = numeric(0L), qval = numeric(0L)))
+  }
+  internal_hot_p <- rep(NA_real_, n_int)
+  total_active <- clade_stats$total_active
+  if (total_active > 0L) {
+    eligible <- clade_stats$n_desc >= 2L & clade_stats$n_valid >= 2L
+    zero_or_small <- eligible &
+      (clade_stats$clade_n < 2L | clade_stats$clade_k <= 0L)
+    internal_hot_p[zero_or_small] <- 1
+    test_mask <- eligible & !zero_or_small
+    if (any(test_mask)) {
+      if (isTRUE(use_species_pool)) {
+        prior <- eb_prior %||%
+          eb_beta_prior(tip_k[valid_tips], tip_n[valid_tips])
+        if (
+          length(prior) != 2L ||
+            !all(is.finite(prior)) ||
+            any(prior <= 0)
+        ) {
+          prior <- c(0.5, 0.5)
+        }
+        alpha <- prior[1L]
+        beta_p <- prior[2L]
+        prior_sum <- alpha + beta_p
+
+        v_idx <- which(valid_tips & is.finite(tip_n) & tip_n > 0)
+        n_v <- length(v_idx)
+        n_perm <- as.integer(n_perm)
+        n_cols <- n_perm + 1L
+        total_nodes <- n_tips + n_int
+        tip_n_v <- round(tip_n[v_idx])
+        tip_k_v <- pmin(tip_n_v, pmax(0, round(tip_k[v_idx])))
+        denom_v <- tip_n_v + prior_sum
+
+        z_mat <- matrix(0, nrow = total_nodes, ncol = n_cols)
+        z_mat[v_idx, 1L] <- stats::qlogis((tip_k_v + alpha) / denom_v)
+        z_mat[v_idx, -1L] <- with_local_seed(seed, {
+          p_b <- stats::rbeta(n_v * n_perm, alpha, beta_p)
+          n_rep <- rep.int(tip_n_v, n_perm)
+          k_b <- stats::rbinom(n_v * n_perm, n_rep, p_b)
+          stats::qlogis((k_b + alpha) / (n_rep + prior_sum))
+        })
+
+        n_z <- integer(total_nodes)
+        n_z[v_idx] <- 1L
+        p_col <- edges[, 1L]
+        c_col <- edges[, 2L]
+        for (i in seq_len(nrow(edges))) {
+          p <- p_col[i]
+          ch <- c_col[i]
+          z_mat[p, ] <- z_mat[p, ] + z_mat[ch, ]
+          n_z[p] <- n_z[p] + n_z[ch]
+        }
+        root_node <- setdiff(p_col, c_col)[1L]
+        root_mean <- z_mat[root_node, ] / n_z[root_node]
+        for (idx in which(test_mask)) {
+          u <- n_tips + idx
+          t_u <- z_mat[u, ] / n_z[u] - root_mean
+          internal_hot_p[idx] <- (1 + sum(t_u[-1L] >= t_u[1L] - 1e-12)) / n_cols
+        }
+      } else {
+        # Exact one-sided hypergeometric tail for binary tip presence traits
+        # (Saslis-Lagoudakis et al. 2012, doi:10.1073/pnas.1202242109).
         internal_hot_p[test_mask] <- stats::phyper(
           q = clade_stats$clade_k[test_mask] - 1L,
           m = total_active,
@@ -227,57 +318,7 @@ compute_hot_nodes <- function(
         )
       }
     }
-    internal_hot_q <- stats::p.adjust(internal_hot_p, method = "BH")
-    return(list(pval = internal_hot_p, qval = internal_hot_q))
   }
-
-  if (length(partitions) == 0L) {
-    return(list(pval = numeric(0L), qval = numeric(0L)))
-  }
-  use_species_pool <- any(tip_sp_vec > 1, na.rm = TRUE) ||
-    any(is.finite(tip_sp_vec) & tip_sp_vec == 0)
-  if (use_species_pool) {
-    tip_k <- ifelse(valid_tips & tip_val_vec > 0, round(tip_val_vec), 0)
-    tip_n <- pmax(round(tip_sp_vec), tip_k, na.rm = TRUE)
-    total_active <- sum(tip_k[valid_tips], na.rm = TRUE)
-    total_pool <- sum(tip_n[valid_tips], na.rm = TRUE)
-  } else {
-    tip_k <- as.numeric(valid_tips & tip_val_vec > 0)
-    tip_n <- as.numeric(valid_tips)
-    total_active <- sum(tip_k)
-    total_pool <- sum(tip_n)
-  }
-  pool_neg <- max(0L, total_pool - total_active)
-  internal_hot_p <- vapply(
-    partitions,
-    function(descendants) {
-      if (length(descendants) < 2L || total_active <= 0L) {
-        return(NA_real_)
-      }
-      d_ok <- descendants[valid_tips[descendants]]
-      if (length(d_ok) < 2L) {
-        return(NA_real_)
-      }
-      if (use_species_pool) {
-        k_clade <- sum(tip_k[d_ok], na.rm = TRUE)
-        n_clade <- sum(tip_n[d_ok], na.rm = TRUE)
-      } else {
-        k_clade <- sum(tip_k[d_ok])
-        n_clade <- length(d_ok)
-      }
-      if (n_clade < 2L || k_clade <= 0L) {
-        return(1)
-      }
-      stats::phyper(
-        q = k_clade - 1L,
-        m = total_active,
-        n = pool_neg,
-        k = n_clade,
-        lower.tail = FALSE
-      )
-    },
-    numeric(1L)
-  )
   internal_hot_q <- stats::p.adjust(internal_hot_p, method = "BH")
   list(pval = internal_hot_p, qval = internal_hot_q)
 }
@@ -348,41 +389,6 @@ prepare_binary_pic <- function(tr_bin) {
   )
 }
 
-#' Evaluate vectorized postorder PIC MSE across a matrix of tip vectors
-#'
-#' @param pic_spec Output of `prepare_binary_pic()`.
-#' @param x_mat Numeric matrix (`n_s x n_eval`), one tip trait vector per column.
-#' @return List with `mse` (length `n_eval`) and `root_state` (length `n_eval`).
-#' @noRd
-eval_pic_mse_matrix <- function(pic_spec, x_mat) {
-  n_s <- pic_spec$n_s
-  n_int <- pic_spec$n_int
-  n_eval <- ncol(x_mat)
-  p_order <- pic_spec$p_order
-  c1 <- pic_spec$c1
-  c2 <- pic_spec$c2
-  w1 <- pic_spec$w1
-  w2 <- pic_spec$w2
-  inv_s <- pic_spec$inv_s
-
-  vals <- matrix(0, nrow = n_eval, ncol = n_s + n_int)
-  vals[, seq_len(n_s)] <- t(x_mat)
-  sum_sq <- numeric(n_eval)
-
-  for (k in seq_len(n_int)) {
-    v1 <- vals[, c1[k]]
-    v2 <- vals[, c2[k]]
-    d <- v1 - v2
-    sum_sq <- sum_sq + (d * d) * inv_s[k]
-    vals[, p_order[k]] <- w1[k] * v1 + w2[k] * v2
-  }
-
-  list(
-    mse = sum_sq / n_int,
-    root_state = vals[, n_s + 1L]
-  )
-}
-
 #' Analytical Blomberg's K and randomization test on tip values
 #'
 #' `p_val` is the share of null data sets with a `K` at least as large as the
@@ -417,114 +423,96 @@ compute_blombergs_k <- function(
     return(list(K = NA_real_, p_val = NA_real_, n_contrasts = 0L))
   }
 
-  has_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-  old_seed <- if (has_seed) {
-    get(".Random.seed", envir = globalenv(), inherits = FALSE)
-  } else {
-    NULL
-  }
-  on.exit(
-    {
-      if (has_seed) {
-        assign(".Random.seed", old_seed, envir = globalenv())
-      } else if (
-        exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-      ) {
-        rm(".Random.seed", envir = globalenv())
+  with_local_seed(seed, {
+    tr_sig <- tree
+    tr_sig$tip.label <- as.character(seq_len(n_tips))
+    if (is.null(tr_sig$edge.length)) {
+      tr_sig <- ape::compute.brlen(tr_sig, method = "Grafen", power = 1)
+    }
+    if (length(fin_idx) < n_tips) {
+      tr_sig <- ape::keep.tip(tr_sig, fin_idx)
+    }
+    tr_sig$edge.length <- sanitize_branch_lengths(
+      tr_sig$edge.length,
+      zero_floor = 1e-8
+    )
+    # Collapse unary nodes and clamp branch lengths before multi2di so resolved
+    # polytomy edges stay 0
+    tr_sig <- ape::collapse.singles(tr_sig)
+    tr_bin <- ape::multi2di(tr_sig, random = FALSE)
+    tip_idx_orig <- as.integer(tr_bin$tip.label)
+    x_sig <- tip_val_vec[tip_idx_orig]
+    n_s <- length(x_sig)
+    pic_spec <- prepare_binary_pic(tr_bin)
+    n_int <- pic_spec$n_int
+    n_eval <- n_perm + 1L
+
+    # Fill directly as (n_eval x (n_s + n_int)) without t(x_mat) or diff matrices
+    vals <- matrix(0, nrow = n_eval, ncol = n_s + n_int)
+    tip_cols <- seq_len(n_s)
+    vals[1L, tip_cols] <- x_sig
+
+    mean_obs <- sum(x_sig) / n_s
+    dx_obs <- x_sig - mean_obs
+    ss_obs <- sum(dx_obs * dx_obs)
+
+    if (is.null(null_draw)) {
+      x_bar <- rep(mean_obs, n_eval)
+      ss_centered <- rep(ss_obs, n_eval)
+      for (j in seq_len(n_perm)) {
+        vals[j + 1L, tip_cols] <- sample(x_sig)
       }
-    },
-    add = TRUE
-  )
-
-  tr_sig <- tree
-  tr_sig$tip.label <- as.character(seq_len(n_tips))
-  if (is.null(tr_sig$edge.length)) {
-    tr_sig <- ape::compute.brlen(tr_sig, method = "Grafen", power = 1)
-  }
-  if (length(fin_idx) < n_tips) {
-    tr_sig <- ape::keep.tip(tr_sig, fin_idx)
-  }
-  tr_sig$edge.length <- sanitize_branch_lengths(
-    tr_sig$edge.length,
-    zero_floor = 1e-8
-  )
-  # Collapse unary nodes and clamp branch lengths before multi2di so resolved
-  # polytomy edges stay 0
-  tr_sig <- ape::collapse.singles(tr_sig)
-  tr_bin <- ape::multi2di(tr_sig, random = FALSE)
-  tip_idx_orig <- as.integer(tr_bin$tip.label)
-  x_sig <- tip_val_vec[tip_idx_orig]
-  n_s <- length(x_sig)
-  pic_spec <- prepare_binary_pic(tr_bin)
-  n_int <- pic_spec$n_int
-  n_eval <- n_perm + 1L
-
-  set.seed(seed)
-  # Fill directly as (n_eval x (n_s + n_int)) without t(x_mat) or diff matrices
-  vals <- matrix(0, nrow = n_eval, ncol = n_s + n_int)
-  tip_cols <- seq_len(n_s)
-  vals[1L, tip_cols] <- x_sig
-
-  mean_obs <- sum(x_sig) / n_s
-  dx_obs <- x_sig - mean_obs
-  ss_obs <- sum(dx_obs * dx_obs)
-
-  if (is.null(null_draw)) {
-    x_bar <- rep(mean_obs, n_eval)
-    ss_centered <- rep(ss_obs, n_eval)
-    for (j in seq_len(n_perm)) {
-      vals[j + 1L, tip_cols] <- sample(x_sig)
+    } else {
+      x_bar <- numeric(n_eval)
+      ss_centered <- numeric(n_eval)
+      x_bar[1L] <- mean_obs
+      ss_centered[1L] <- ss_obs
+      for (j in seq_len(n_perm)) {
+        row_j <- null_draw()[tip_idx_orig]
+        vals[j + 1L, tip_cols] <- row_j
+        mu_j <- sum(row_j) / n_s
+        dx_j <- row_j - mu_j
+        x_bar[j + 1L] <- mu_j
+        ss_centered[j + 1L] <- sum(dx_j * dx_j)
+      }
     }
-  } else {
-    x_bar <- numeric(n_eval)
-    ss_centered <- numeric(n_eval)
-    x_bar[1L] <- mean_obs
-    ss_centered[1L] <- ss_obs
-    for (j in seq_len(n_perm)) {
-      row_j <- null_draw()[tip_idx_orig]
-      vals[j + 1L, tip_cols] <- row_j
-      mu_j <- sum(row_j) / n_s
-      dx_j <- row_j - mu_j
-      x_bar[j + 1L] <- mu_j
-      ss_centered[j + 1L] <- sum(dx_j * dx_j)
+
+    p_order <- pic_spec$p_order
+    c1 <- pic_spec$c1
+    c2 <- pic_spec$c2
+    w1 <- pic_spec$w1
+    w2 <- pic_spec$w2
+    inv_s <- pic_spec$inv_s
+    sum_sq <- numeric(n_eval)
+    for (k in seq_len(n_int)) {
+      v1 <- vals[, c1[k]]
+      v2 <- vals[, c2[k]]
+      d <- v1 - v2
+      sum_sq <- sum_sq + (d * d) * inv_s[k]
+      vals[, p_order[k]] <- w1[k] * v1 + w2[k] * v2
     }
-  }
+    root_state <- vals[, n_s + 1L]
+    mse <- sum_sq / n_int
+    mse0 <- (ss_centered + n_s * (x_bar - root_state)^2) / (n_s - 1L)
+    mse_ratio <- mse0 / mse
 
-  p_order <- pic_spec$p_order
-  c1 <- pic_spec$c1
-  c2 <- pic_spec$c2
-  w1 <- pic_spec$w1
-  w2 <- pic_spec$w2
-  inv_s <- pic_spec$inv_s
-  sum_sq <- numeric(n_eval)
-  for (k in seq_len(n_int)) {
-    v1 <- vals[, c1[k]]
-    v2 <- vals[, c2[k]]
-    d <- v1 - v2
-    sum_sq <- sum_sq + (d * d) * inv_s[k]
-    vals[, p_order[k]] <- w1[k] * v1 + w2[k] * v2
-  }
-  root_state <- vals[, n_s + 1L]
-  mse <- sum_sq / n_int
-  mse0 <- (ss_centered + n_s * (x_bar - root_state)^2) / (n_s - 1L)
-  mse_ratio <- mse0 / mse
+    one_cinv_one <- 1 / pic_spec$root_var
+    tr_c <- sum(ape::node.depth.edgelength(tr_bin)[tip_cols])
+    s_factor <- (tr_c - n_s / one_cinv_one) / (n_s - 1L)
+    k_stat <- if (is.finite(mse_ratio[1L]) && s_factor > 0) {
+      mse_ratio[1L] / s_factor
+    } else {
+      NA_real_
+    }
 
-  one_cinv_one <- 1 / pic_spec$root_var
-  tr_c <- sum(ape::node.depth.edgelength(tr_bin)[tip_cols])
-  s_factor <- (tr_c - n_s / one_cinv_one) / (n_s - 1L)
-  k_stat <- if (is.finite(mse_ratio[1L]) && s_factor > 0) {
-    mse_ratio[1L] / s_factor
-  } else {
-    NA_real_
-  }
-
-  # Shuffles can only tie with the observed value up to rounding
-  p_sig <- (sum(mse_ratio[-1L] >= mse_ratio[1L] * (1 - 1e-12), na.rm = TRUE) +
-    1) /
-    (n_perm + 1)
-  list(
-    K = as.numeric(k_stat),
-    p_val = as.numeric(p_sig),
-    n_contrasts = n_int
-  )
+    # Shuffles can only tie with the observed value up to rounding
+    p_sig <- (sum(mse_ratio[-1L] >= mse_ratio[1L] * (1 - 1e-12), na.rm = TRUE) +
+      1) /
+      (n_perm + 1)
+    list(
+      K = as.numeric(k_stat),
+      p_val = as.numeric(p_sig),
+      n_contrasts = n_int
+    )
+  })
 }

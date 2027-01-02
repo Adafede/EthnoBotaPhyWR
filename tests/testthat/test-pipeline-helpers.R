@@ -1265,3 +1265,172 @@ test_that("OTT harmonization preserves taxa when one rank is absent", {
   expect_identical(no_species$taxa_gen_ott$taxon_name, "Gen")
   expect_identical(no_species$taxa_spe_ott, species[0, ])
 })
+
+test_that("cross-genus OTT harmonization retains canonical genera over unmapped synonyms", {
+  harmonize <- pkg_internal("harmonize_ott_taxa")
+  gen_ott <- data.frame(
+    taxon = "Q1",
+    taxon_name = "CanonGen",
+    taxon_id_ott = "10",
+    stringsAsFactors = FALSE
+  )
+  spe_ott <- data.frame(
+    taxon = c("Q11", "Q12"),
+    generic_epithet = c("CanonGen", "GhostSyn"),
+    taxon_id_ott = c("100", "100"),
+    stringsAsFactors = FALSE
+  )
+  gen_cpd <- data.frame(
+    taxon = "Q12",
+    generic_epithet = "GhostSyn",
+    connectivity_layer = "IK1",
+    stringsAsFactors = FALSE
+  )
+  tbl_eth <- data.frame(
+    taxon = "Q12",
+    taxon_id_ott = "100",
+    ethnobotanical = TRUE,
+    stringsAsFactors = FALSE
+  )
+  res <- harmonize(gen_ott, spe_ott, gen_cpd, tbl_eth)
+  expect_identical(unique(res$taxa_spe_ott$generic_epithet), "CanonGen")
+  expect_identical(res$genus_compounds$generic_epithet, "CanonGen")
+})
+
+test_that("compute_pipeline_tables summarizes enrichment post-harmonization and conserves connectivity_layer mass", {
+  cpt <- pkg_internal("compute_pipeline_tables")
+  seen_enr <- new.env(parent = emptyenv())
+  orig_sum_enr <- pkg_internal("summarize_family_enrichment")
+  testthat::local_mocked_bindings(
+    get_all_compounds_wd = function() {
+      data.frame(
+        compound = c("C1", "C2", "C3"),
+        compound_smiles_canonical = c("CCN", "CCN", NA_character_),
+        compound_inchikey = c(
+          "IK100000000000-AA",
+          "IK200000000000-AA",
+          "IK300000000000-AA"
+        ),
+        taxon = c("Q11", "Q12", "Q11"),
+        stringsAsFactors = FALSE
+      )
+    },
+    summarize_family_enrichment = function(...) {
+      out <- orig_sum_enr(...)
+      seen_enr$enrichment <- out$enrichment
+      invisible(out)
+    },
+    fetch_otl_induced_subtree = function(ids_int, timeout = 25L) {
+      list(status_code = 200L, ids_clean = ids_int, broken = character(0L))
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  extract_sr <- pkg_internal("extract_subrank")
+  taxa_wd <- data.frame(
+    taxon = c("Q10", "Q10_SYN", "Q11", "Q12"),
+    taxon_name = c("GenMain", "GenSyn", "GenMain one", "GenSyn two"),
+    taxon_rank = c("Q34740", "Q34740", "Q7432", "Q7432"),
+    stringsAsFactors = FALSE
+  )
+  taxa_gen <- taxa_wd[
+    taxa_wd$taxon_rank == "Q34740",
+    c("taxon", "taxon_name"),
+    drop = FALSE
+  ]
+  taxa_spe <- extract_sr(taxa_wd, "Q7432")
+  empty_sr <- extract_sr(taxa_wd[0L, , drop = FALSE], "Q767728")
+  raw_d <- list(
+    taxa_wd = taxa_wd,
+    taxa_gen = taxa_gen,
+    taxa_spe = taxa_spe,
+    taxa_var = empty_sr,
+    taxa_subsp = empty_sr,
+    taxa_form = empty_sr,
+    taxa_gen_ott = data.frame(
+      taxon = c("Q10", "Q10_SYN"),
+      taxon_name = c("GenMain", "GenSyn"),
+      taxon_id_ott = c("10", "10"),
+      stringsAsFactors = FALSE
+    ),
+    taxa_spe_ott = data.frame(
+      taxon = c("Q11", "Q12"),
+      generic_epithet = c("GenMain", "GenSyn"),
+      taxon_id_ott = c("11", "12"),
+      stringsAsFactors = FALSE
+    ),
+    family_ott_id = "100",
+    table_ethnobotanical = data.frame(
+      taxon = "Q11",
+      taxon_id_ott = "11",
+      ethnobotanical = TRUE,
+      stringsAsFactors = FALSE
+    ),
+    taxa_compounds_tot = data.frame(
+      compound = c("C1", "C1b", "C2", "C3"),
+      compound_smiles_canonical = c("CCN", "CCN", "CCN", NA_character_),
+      compound_inchikey = c(
+        "IK100000000000-AA",
+        "IK100000000000-AA",
+        "IK200000000000-AA",
+        "IK300000000000-AA"
+      ),
+      taxon = c("Q11", "Q12", "Q12", "Q11"),
+      stringsAsFactors = FALSE
+    ),
+    example_family_compounds_wd = list()
+  )
+  classes_tbl <- data.frame(
+    query = "CCN",
+    pathway = "Alkaloids",
+    superclass = "Indoles",
+    class = "Simple",
+    glycoside = FALSE,
+    stringsAsFactors = FALSE
+  )
+  res <- cpt(raw_d, "TestFam", 1L, 1L, 1L, classes_tbl)
+  # GenMain and GenSyn collapse to one OTT genus, so IK1 has n_genera == 1L
+  ik1_n <- seen_enr$enrichment$n_genera[
+    seen_enr$enrichment$connectivity_layer == "IK100000000000"
+  ]
+  expect_identical(ik1_n, 1L)
+  # Three distinct genus connectivity layers (IK1, IK2 sharing CCN; IK3 NA SMILES -> Other)
+  # and four species-compound pairs (IK1 in Q11 and Q12, IK3 in Q11, IK2 in Q12)
+  expect_identical(res$taxa_ethno_counted$compounds_count, 3L)
+  expect_equal(sum(res$taxa_classes$values), 3)
+  expect_true("Other-Other Other" %in% res$taxa_classes$ids)
+  expect_equal(
+    sum(res$taxa_classes_sub$values),
+    sum(res$taxa_known_sub$compounds_count)
+  )
+  expect_equal(sum(res$taxa_classes_sub$values), 4)
+})
+
+test_that("resolve_exemplar_otts warns and falls back on HTTP >= 400 responses", {
+  res_ex <- pkg_internal("resolve_exemplar_otts")
+  spe_df <- data.frame(
+    generic_epithet = c("GenA", "GenA"),
+    taxon_id_ott = c("10", "20"),
+    stringsAsFactors = FALSE
+  )
+  testthat::local_mocked_bindings(
+    fetch_otl_induced_subtree = function(ids_int, timeout = 25L) {
+      list(
+        status_code = 500L,
+        body = list(),
+        ids_clean = ids_int,
+        broken = c("10")
+      )
+    },
+    .package = "EthnoBotaPhyWR"
+  )
+  log_env <- new.env(parent = emptyenv())
+  log_env$msgs <- character(0L)
+  ex_500 <- with_test_log_appender(
+    function(lines) {
+      log_env$msgs <- c(log_env$msgs, lines)
+    },
+    res_ex(spe_df)
+  )
+  expect_identical(ex_500$exemplar_ott_id, "10")
+  expect_true(any(grepl("HTTP 500", log_env$msgs, fixed = TRUE)))
+})

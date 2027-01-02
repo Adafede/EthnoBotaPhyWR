@@ -238,7 +238,6 @@ test_that("plot_trees handles empty df_classes, all-zero >60-tip trees, drop=TRU
 test_that("extracted plot_trees helpers behave accurately on boundary inputs", {
   scale_fruit <- pkg_internal("scale_fruit_values_by_taxon")
   leg_fn <- pkg_internal("build_hierarchical_legend_spec")
-  post_fn <- pkg_internal("postorder_subtrees")
 
   empty_res <- scale_fruit(
     data.frame(
@@ -268,14 +267,6 @@ test_that("extracted plot_trees helpers behave accurately on boundary inputs", {
   expect_identical(length(zero_leg$limits), 0L)
 
   tr <- ape::read.tree(text = "(A:1,(B:1,C:1):1);")
-  parts <- post_fn(tr)
-  expect_length(parts, 2L)
-  expect_setequal(parts[[1L]], 1:3)
-  expect_setequal(parts[[2L]], 2:3)
-  tr1 <- ape::read.tree(text = "(A);")
-  tr1$Nnode <- 0L
-  expect_identical(post_fn(tr1), list())
-
   drop_fn <- pkg_internal("drop_tree_tips")
   expect_identical(drop_fn(tr, character(0)), tr)
   expect_identical(drop_fn(tr, c("A", "B", "C")), tr)
@@ -922,10 +913,14 @@ test_that("hot clades are tested against the whole family on every genus tree", 
   )
   res <- analyze_fn(full, phyto, df_cnt, df_cls)
   clade_ab <- function(d, tr) d[d$node == ape::getMRCA(tr, c("A", "B")), ]
-  # 15 of 20 species used in (A, B), against 16 of 300 in the family
+  # Clade (A, B) transfers its full-tree Beta-Binomial enrichment test intact
   expect_identical(
     clade_ab(res$tree_data_phyto, res$tree_taxa_phyto)$hot_node_pval,
-    stats::phyper(14, 16, 284, 20, lower.tail = FALSE)
+    clade_ab(res$tree_data_raw, res$tree_taxa_full_raw)$hot_node_pval
+  )
+  expect_lt(
+    clade_ab(res$tree_data_phyto, res$tree_taxa_phyto)$hot_node_qval,
+    0.05
   )
   expect_identical(
     clade_ab(res$tree_data_phyto, res$tree_taxa_phyto)$hot_node_qval,

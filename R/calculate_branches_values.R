@@ -8,8 +8,10 @@
 #' species (`clade_count`, `clade_species`) instead.
 #' Internal edges display `(node + parent) / 2` while tips retain unsmoothed
 #' values. `hot_node_qval` applies Benjamini-Hochberg adjustment over nested
-#' clades as an exploratory PRDS approximation. Blomberg's `K` is attached as
-#' `attr(result, "phylo_signal")` when `compute_signal = TRUE`. When `df` has
+#' clades as an exploratory PRDS approximation, using a Beta-Binomial Monte
+#' Carlo test on empirical Bayes logit rates for species-pool genus tables and
+#' an exact hypergeometric test for binary presence traits. Blomberg's `K` is
+#' attached as `attr(result, "phylo_signal")` when `compute_signal = TRUE`. When
 #' `species_count`, `K` is that of the logit empirical Bayes rate over tips with
 #' known species, tested against uses drawn from `eb_prior` given the species
 #' count of each tip, as the rate itself varies with that count; otherwise it is
@@ -133,22 +135,28 @@ calculate_branches_values <- function(
       pool_neg = pool_neg
     )
     hot_res <- compute_hot_nodes(
-      partitions = NULL,
-      tip_val_vec = tip_val_vec,
-      tip_sp_vec = tip_sp_vec,
+      clade_stats = clade_stats,
+      use_species_pool = use_species_pool,
+      edges = edges,
+      n_tips = n_tips,
       valid_tips = valid_tips,
-      clade_stats = clade_stats
+      tip_k = tip_k_eff,
+      tip_n = tip_n_eff,
+      eb_prior = eb_prior
     )
   } else {
     internal_counts <- if (n_nodes > 0L) rep(NA_real_, n_nodes) else numeric(0L)
     clade_val_int <- if (n_nodes > 0L) rep(0, n_nodes) else numeric(0L)
     clade_sp_int <- if (n_nodes > 0L) rep(0, n_nodes) else numeric(0L)
-    hot_res <- compute_hot_nodes(
-      partitions = if (n_nodes > 0L) vector("list", n_nodes) else list(),
-      tip_val_vec = tip_val_vec,
-      tip_sp_vec = tip_sp_vec,
-      valid_tips = valid_tips
+    clade_stats <- list(
+      n_desc = integer(n_nodes),
+      n_valid = integer(n_nodes),
+      clade_k = numeric(n_nodes),
+      clade_n = numeric(n_nodes),
+      total_active = 0,
+      pool_neg = 0
     )
+    hot_res <- compute_hot_nodes(clade_stats = clade_stats)
   }
 
   asr_vals <- felsenstein_asr(tree, tip_val_vec, tip_w_vec)

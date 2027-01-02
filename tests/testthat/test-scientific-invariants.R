@@ -218,18 +218,61 @@ test_that("O(N) postorder DP and Euler-tour RMQ LCA match prop.part + getMRCA ac
       compute_signal = FALSE
     )
 
-    # Reference via ape::prop.part
-    parts <- ape::prop.part(tr)
+    # Reference via ape::prop.part and Beta-Binomial null over valid tips
+    parts <- unclass(ape::prop.part(tr))
     tip_vals <- bv$count[seq_len(n_t)]
     tip_sps <- pmax(
       ifelse(is.finite(df$species_count), df$species_count, 0),
       ifelse(is.finite(tip_vals), tip_vals, 0)
     )
     valid_t <- is.finite(tip_vals) & tip_vals >= 0
-    hot_ref <- hot_fn(parts, tip_vals, tip_sps, valid_t)
+    tip_k_ref <- ifelse(valid_t & tip_vals > 0, round(tip_vals), 0)
+    tip_n_ref <- ifelse(
+      valid_t & is.finite(pmax(round(tip_sps), tip_k_ref, na.rm = TRUE)),
+      pmax(round(tip_sps), tip_k_ref, na.rm = TRUE),
+      0
+    )
+    prior_ref <- pkg_internal("eb_beta_prior")(
+      tip_vals[valid_t],
+      tip_sps[valid_t]
+    )
+    alpha_r <- prior_ref[1L]
+    beta_r <- prior_ref[2L]
+    v_idx_r <- which(valid_t & is.finite(tip_n_ref) & tip_n_ref > 0)
+    n_perm_r <- 1999L
+    z_ref <- matrix(0, nrow = n_t, ncol = n_perm_r + 1L)
+    z_ref[v_idx_r, 1L] <- stats::qlogis(
+      (pmin(tip_n_ref[v_idx_r], tip_k_ref[v_idx_r]) + alpha_r) /
+        (tip_n_ref[v_idx_r] + alpha_r + beta_r)
+    )
+    set.seed(42L)
+    p_r <- stats::rbeta(length(v_idx_r) * n_perm_r, alpha_r, beta_r)
+    nr_r <- rep.int(tip_n_ref[v_idx_r], n_perm_r)
+    kr_r <- stats::rbinom(length(v_idx_r) * n_perm_r, nr_r, p_r)
+    z_ref[v_idx_r, -1L] <- stats::qlogis(
+      (kr_r + alpha_r) / (nr_r + alpha_r + beta_r)
+    )
+    root_z <- colMeans(z_ref[v_idx_r, , drop = FALSE])
+    ref_p <- vapply(
+      parts,
+      function(idx) {
+        d_ok <- idx[valid_t[idx]]
+        if (length(d_ok) < 2L) {
+          return(NA_real_)
+        }
+        if (sum(tip_n_ref[d_ok]) < 2L || sum(tip_k_ref[d_ok]) <= 0L) {
+          return(1)
+        }
+        dz <- intersect(d_ok, v_idx_r)
+        t_u <- colMeans(z_ref[dz, , drop = FALSE]) - root_z
+        (1 + sum(t_u[-1L] >= t_u[1L] - 1e-12)) / (n_perm_r + 1L)
+      },
+      numeric(1L)
+    )
+    ref_q <- stats::p.adjust(ref_p, method = "BH")
     int_rows <- seq.int(n_t + 1L, n_t + ape::Nnode(tr))
-    expect_equal(bv$hot_node_pval[int_rows], hot_ref$pval, tolerance = 1e-12)
-    expect_equal(bv$hot_node_qval[int_rows], hot_ref$qval, tolerance = 1e-12)
+    expect_equal(bv$hot_node_pval[int_rows], ref_p, tolerance = 1e-12)
+    expect_equal(bv$hot_node_qval[int_rows], ref_q, tolerance = 1e-12)
 
     ref_cnt <- vapply(
       parts,
@@ -372,80 +415,8 @@ test_that("O(N) postorder DP and Euler-tour RMQ LCA match prop.part + getMRCA ac
   }
 })
 
-test_that("internal domain validators enforce phylo, OTT ID, and count-table contracts", {
-  v_phylo <- pkg_internal("validate_phylo_edge_matrix")
-  v_ott <- pkg_internal("validate_ott_ids")
-  v_cnt <- pkg_internal("validate_count_table_contract")
-
-  tr <- ape::reorder.phylo(ape::read.tree(text = "(A,(B,C));"), "postorder")
-  expect_true(v_phylo(tr, require_postorder = TRUE))
-  tr_pre <- ape::reorder.phylo(ape::read.tree(text = "(A,(B,C));"), "cladewise")
-  expect_true(v_phylo(tr_pre, require_postorder = FALSE))
-  expect_error(v_phylo(tr_pre, require_postorder = TRUE), "postorder")
-
-  tr1 <- ape::read.tree(text = "(A);")
-  expect_true(v_phylo(tr1))
-  expect_error(v_phylo(list()), "phylo")
-  tr_bad <- tr
-  tr_bad$edge <- tr$edge[, 1L, drop = FALSE]
-  expect_error(v_phylo(tr_bad), "two-column")
-  tr_loop <- tr
-  tr_loop$edge[1L, 2L] <- tr_loop$edge[1L, 1L]
-  expect_error(v_phylo(tr_loop), "self-loops")
-  tr_oob <- tr
-  tr_oob$edge[1L, 2L] <- 99L
-  expect_error(v_phylo(tr_oob), "1:\\(Ntip")
-  tr_frac <- tr
-  tr_frac$edge[1L, 2L] <- 1.5
-  expect_error(v_phylo(tr_frac), "integer")
-  tr_inf <- tr
-  tr_inf$edge[1L, 2L] <- Inf
-  expect_error(v_phylo(tr_inf), "finite")
-
-  expect_true(v_ott(c("10", "205", NA_character_)))
-  expect_error(v_ott(c("10", NA_character_), allow_na = FALSE), "missing")
-  expect_error(v_ott(c("10", "ott20")), "digit-only")
-  expect_error(v_ott(c(10L, 20L)), "character")
-
-  df_gen <- data.frame(
-    species_count = c(10, 0, 5),
-    ethnobotanical_count = c(3, 0, 5),
-    compounds_count = c(2, 1, 0)
-  )
-  expect_true(v_cnt(df_gen, "genus"))
-  df_gen_bad <- df_gen
-  df_gen_bad$ethnobotanical_count[1L] <- 11
-  expect_error(
-    v_cnt(df_gen_bad, "genus"),
-    "ethnobotanical_count <= species_count"
-  )
-
-  df_sp <- data.frame(
-    species_count = c(1, 1, 1),
-    ethnobotanical_count = c(0, 1, 0)
-  )
-  expect_true(v_cnt(df_sp, "species"))
-  df_sp_bad1 <- df_sp
-  df_sp_bad1$species_count[2L] <- 2
-  expect_error(v_cnt(df_sp_bad1, "species"), "species_count == 1")
-  df_sp_bad2 <- df_sp
-  df_sp_bad2$ethnobotanical_count[2L] <- 2
-  expect_error(v_cnt(df_sp_bad2, "species"), "in c\\(0, 1\\)")
-
-  expect_error(v_cnt(list(), "genus"), "data.frame")
-  expect_error(v_cnt(data.frame(species_count = 1), "genus"), "missing")
-  expect_error(
-    v_cnt(data.frame(species_count = "1", ethnobotanical_count = 0), "genus"),
-    "numeric"
-  )
-  expect_error(
-    v_cnt(data.frame(species_count = -1, ethnobotanical_count = 0), "genus"),
-    "finite non-negative"
-  )
-})
-
 test_that("edge cases cover 1-tip trees, zero-length branches, empty stats, and clade cut propagation", {
-  # 1-tip, 0-edge phylo across validate_phylo_edge_matrix, build_lca_index, transfer_clade_tests
+  # 1-tip, 0-edge phylo across build_lca_index and transfer_clade_tests
   tr1 <- structure(
     list(
       edge = matrix(integer(0L), nrow = 0L, ncol = 2L),
@@ -454,7 +425,6 @@ test_that("edge cases cover 1-tip trees, zero-length branches, empty stats, and 
     ),
     class = "phylo"
   )
-  expect_true(validate_phylo_edge_matrix(tr1))
   lca1 <- build_lca_index(tr1)
   expect_identical(
     lca1,
@@ -487,9 +457,6 @@ test_that("edge cases cover 1-tip trees, zero-length branches, empty stats, and 
 
   # compute_hot_nodes returns empty vectors when n_int == 0L
   hn_empty <- compute_hot_nodes(
-    tip_val_vec = 1,
-    tip_sp_vec = 2,
-    valid_tips = TRUE,
     clade_stats = list(n_desc = integer(0L))
   )
   expect_identical(hn_empty, list(pval = numeric(0L), qval = numeric(0L)))

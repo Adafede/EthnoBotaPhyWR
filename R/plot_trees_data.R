@@ -217,14 +217,6 @@ compute_compound_ticks <- function(max_display_compounds) {
 }
 
 #' @noRd
-postorder_subtrees <- function(tr) {
-  if (tr$Nnode <= 0L) {
-    return(list())
-  }
-  unclass(ape::prop.part(tr))
-}
-
-#' @noRd
 clean_clade_node_label <- function(lbl) {
   if (is.null(lbl) || is.na(lbl) || !nzchar(lbl) || grepl("^mrca", lbl)) {
     return(NA_character_)

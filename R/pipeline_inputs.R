@@ -236,6 +236,7 @@ build_compound_classes <- function(df_taxon_smiles, classes_df) {
       by = c("compound_smiles_canonical" = "query")
     ) |>
     tidytable::distinct(
+      connectivity_layer,
       smiles_2D = compound_smiles_canonical,
       organism = taxon_name,
       best_candidate_1 = pathway,
@@ -255,6 +256,7 @@ build_compound_classes <- function(df_taxon_smiles, classes_df) {
       )
     ) |>
     tidytable::distinct(
+      connectivity_layer,
       smiles_2D,
       organism,
       best_candidate_1,

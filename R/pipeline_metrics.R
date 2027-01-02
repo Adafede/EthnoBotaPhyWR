@@ -348,8 +348,8 @@ harmonize_ott_taxa <- function(
         .qid_num = parse_numeric_clean(sub("^Q", "", taxon), default = Inf)
       ) |>
       tidytable::arrange(
-        .direct_score,
         -.in_gen,
+        .direct_score,
         .qid_num,
         generic_epithet,
         taxon
@@ -590,6 +590,15 @@ resolve_exemplar_otts <- function(spe_df) {
       if (!is.list(res) || is.null(res$ids_clean)) {
         stop(
           "Malformed response from fetch_otl_induced_subtree()",
+          call. = FALSE
+        )
+      }
+      if (
+        !is.null(res$status_code) &&
+          (!is.finite(res$status_code) || res$status_code >= 400L)
+      ) {
+        stop(
+          sprintf("Open Tree of Life returned HTTP %s", res$status_code),
           call. = FALSE
         )
       }

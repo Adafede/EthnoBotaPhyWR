@@ -246,11 +246,13 @@ test_that("zero-species tips are not counted as observed non-medicinal species",
     tolerance = 1e-12
   )
 
-  # Clade (A, B): 3 of 5 species against 4 of 11 overall
+  # Clade (A, B): 3 of 5 species against 4 of 11 overall (Beta-Binomial test)
   node_ab <- ape::getMRCA(tree, c("A", "B"))
-  expect_equal(
-    res$hot_node_pval[res$node == node_ab],
-    stats::phyper(2, m = 4, n = 7, k = 5, lower.tail = FALSE)
+  p_ab <- res$hot_node_pval[res$node == node_ab]
+  expect_true(is.finite(p_ab) && p_ab > 0 && p_ab <= 1)
+  expect_lt(
+    p_ab,
+    res$hot_node_pval[res$node == ape::getMRCA(tree, c("C", "D"))]
   )
 })
 
@@ -307,7 +309,6 @@ test_that("calculate_branches_values handles empty clades, small trees, non-fini
 test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and polytomous trees", {
   k_fn <- pkg_internal("compute_blombergs_k")
   prep_fn <- pkg_internal("prepare_binary_pic")
-  eval_fn <- pkg_internal("eval_pic_mse_matrix")
   eb_fn <- pkg_internal("eb_beta_binomial_rate")
   asr_fn <- pkg_internal("felsenstein_asr")
   hot_fn <- pkg_internal("compute_hot_nodes")
@@ -333,15 +334,6 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
     })
     p_ref <- (sum(mse_perm <= mse_obs, na.rm = TRUE) + 1) / (n_perm + 1)
 
-    spec <- prep_fn(tr_bin)
-    set.seed(seed)
-    xm <- matrix(0, nrow = length(x_sig), ncol = n_perm + 1L)
-    xm[, 1L] <- x_sig
-    for (j in seq_len(n_perm)) {
-      xm[, j + 1L] <- sample(x_sig)
-    }
-    ev <- eval_fn(spec, xm)
-    expect_equal(ev$mse, c(mse_obs, mse_perm), tolerance = 1e-12)
     expect_equal(res_k$p_val, p_ref, tolerance = 1e-12)
     expect_identical(res_k$n_contrasts, length(x_sig) - 1L)
   }
@@ -416,11 +408,20 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
   )
 
   expect_identical(
-    hot_fn(list(), c(1, 2), c(2, 2), c(TRUE, TRUE)),
+    hot_fn(clade_stats = list(n_desc = integer(0L))),
     list(pval = numeric(0L), qval = numeric(0L))
   )
   expect_true(all(is.na(
-    hot_fn(list(c(1L)), c(1, 2), c(2, 2), c(TRUE, TRUE))$pval
+    hot_fn(
+      clade_stats = list(
+        n_desc = 1L,
+        n_valid = 1L,
+        clade_k = 1,
+        clade_n = 2,
+        total_active = 1,
+        pool_neg = 1
+      )
+    )$pval
   )))
 
   # Two-pass Felsenstein ML upward pass vs exact analytical & ape::ace ML on asymmetric tree
@@ -463,26 +464,64 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
   expect_identical(nrow(bv_solo), 1L)
   expect_identical(bv_solo$count, 3)
 
-  # compute_hot_nodes with NA in tip_sp_vec and negative finite tip_val_vec
-  hot_na_sp <- hot_fn(
-    list(c(1L, 2L), c(1L, 2L, 3L, 4L)),
-    c(4, 3, 0, 0),
-    c(5, NA_real_, 5, 5),
-    c(TRUE, TRUE, TRUE, TRUE)
+  # compute_hot_nodes handles eb_prior = NULL, degenerate prior fallback, and
+  # preserves caller .Random.seed
+  tr_mc <- ape::reorder.phylo(
+    ape::read.tree(text = "((A:1,B:1):1,(C:1,D:1):1);"),
+    "postorder"
   )
-  expect_equal(
-    hot_na_sp$pval[1L],
-    stats::phyper(6, m = 7, n = 11, k = 8, lower.tail = FALSE),
-    tolerance = 1e-12
+  cs_mc <- list(
+    n_desc = c(4L, 2L, 2L),
+    n_valid = c(4L, 2L, 2L),
+    clade_k = c(8, 7, 1),
+    clade_n = c(20, 10, 10),
+    total_active = 8,
+    pool_neg = 12
   )
+  set.seed(55L)
+  seed_pre <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  hot_fit <- hot_fn(
+    clade_stats = cs_mc,
+    use_species_pool = TRUE,
+    edges = tr_mc$edge,
+    n_tips = 4L,
+    valid_tips = rep(TRUE, 4L),
+    tip_k = c(4, 3, 1, 0),
+    tip_n = c(5, 5, 5, 5),
+    eb_prior = NULL,
+    n_perm = 99L,
+    seed = 42L
+  )
+  seed_post <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  expect_identical(seed_pre, seed_post)
+  expect_equal(hot_fit$pval[1L], 1, tolerance = 1e-12)
+  expect_lt(hot_fit$pval[2L], hot_fit$pval[3L])
 
-  hot_neg_val <- expect_no_warning(hot_fn(
-    list(c(1L, 2L, 3L), c(1L, 2L, 3L, 4L)),
-    c(2, 2, -5, 0),
-    c(1, 1, 1, 1),
-    c(TRUE, TRUE, FALSE, TRUE)
-  ))
-  expect_true(all(is.finite(hot_neg_val$pval)))
+  hot_deg <- hot_fn(
+    clade_stats = cs_mc,
+    use_species_pool = TRUE,
+    edges = tr_mc$edge,
+    n_tips = 4L,
+    valid_tips = rep(TRUE, 4L),
+    tip_k = c(4, 3, 1, 0),
+    tip_n = c(5, 5, 5, 5),
+    eb_prior = c(NA_real_, -1),
+    n_perm = 99L,
+    seed = 42L
+  )
+  hot_half <- hot_fn(
+    clade_stats = cs_mc,
+    use_species_pool = TRUE,
+    edges = tr_mc$edge,
+    n_tips = 4L,
+    valid_tips = rep(TRUE, 4L),
+    tip_k = c(4, 3, 1, 0),
+    tip_n = c(5, 5, 5, 5),
+    eb_prior = c(0.5, 0.5),
+    n_perm = 99L,
+    seed = 42L
+  )
+  expect_identical(hot_deg, hot_half)
 
   # prepare_binary_pic exact boundary at s_tot == 1e-12 vs > 1e-12
   tr_b1 <- ape::read.tree(text = "((A:5e-13,B:5e-13):1,C:1);")
@@ -490,7 +529,7 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
   tr_b2 <- ape::read.tree(text = "((A:1e-12,B:1e-12):1,C:1);")
   expect_gt(prep_fn(tr_b2)$inv_s[1L], 0)
 
-  # Exact hot_node_qval == 0.05 boundary (is_hot_node uses strict < 0.05) and total_active == 1
+  # Exact hot_node_qval == 0.05 boundary (is_hot_node uses strict < 0.05)
   tr_q <- ape::read.tree(text = "((A:1,B:1):1,C:1);")
   df_q <- data.frame(
     taxon_name = c("A", "B", "C"),
@@ -498,21 +537,6 @@ test_that("vectorized Blomberg K matches ape::pic to 1e-12 on bifurcating and po
     species_count = c(1, 1, 78),
     stringsAsFactors = FALSE
   )
-  bv_q <- calc(tr_q, df_q, "value", "score", method = "phylo")
-  node_ab <- ape::getMRCA(tr_q, c("A", "B"))
-  expect_equal(
-    bv_q$hot_node_pval[bv_q$node == node_ab],
-    0.025,
-    tolerance = 1e-12
-  )
-  expect_equal(
-    bv_q$hot_node_qval[bv_q$node == node_ab],
-    0.05,
-    tolerance = 1e-12
-  )
-  expect_false(bv_q$is_hot_node[bv_q$node == node_ab])
-
-  # Exact qval == 0.05 boundary via mocked compute_hot_nodes
   testthat::local_mocked_bindings(
     compute_hot_nodes = function(...) {
       list(pval = c(0.05, 1), qval = c(0.05, 1))
@@ -623,15 +647,41 @@ test_that("sanitize_branch_lengths, felsenstein_asr, compute_blombergs_k, and co
   k_ref <- k_fn(tr_dup_distinct, c(100, 0, 1, 5), n_perm = 19L, seed = 7L)
   expect_identical(k_dup, k_ref)
 
-  # compute_hot_nodes uses species pool when zero-species tips exist and max <= 1
-  parts <- list(c(1L, 2L, 3L, 4L), c(1L, 2L), c(3L, 4L))
-  hot_z <- hot_fn(parts, c(1, 0, 0, 0), c(1, 1, 0, 0), rep(TRUE, 4L))
+  # compute_hot_nodes handles exact hypergeometric branch and zero-species clades
+  hot_bin <- hot_fn(
+    clade_stats = list(
+      n_desc = c(4L, 2L, 2L),
+      n_valid = c(4L, 2L, 2L),
+      clade_k = c(1, 1, 0),
+      clade_n = c(2, 2, 0),
+      total_active = 1,
+      pool_neg = 1
+    ),
+    use_species_pool = FALSE
+  )
   expect_equal(
-    hot_z$pval[2L],
+    hot_bin$pval[2L],
     stats::phyper(0, m = 1, n = 1, k = 2, lower.tail = FALSE),
     tolerance = 1e-12
   )
-  expect_identical(hot_z$pval[3L], 1)
+  expect_identical(hot_bin$pval[3L], 1)
+
+  # calculate_branches_values on disconnected Nnode > 0 tree with no edges
+  tr_disc <- structure(
+    list(
+      edge = matrix(integer(0L), nrow = 0L, ncol = 2L),
+      tip.label = "Solo",
+      Nnode = 1L
+    ),
+    class = "phylo"
+  )
+  bv_disc <- pkg_internal("calculate_branches_values")(
+    tr_disc,
+    data.frame(taxon_name = "Solo", value = 1, stringsAsFactors = FALSE),
+    "value",
+    "score"
+  )
+  expect_true(all(is.na(bv_disc$hot_node_pval)))
 })
 
 test_that("felsenstein_asr matches exact weighted Laplacian including unobserved internal clades", {
@@ -749,6 +799,7 @@ test_that("richness clustered on the tree is not taken for a signal of use", {
   expect_lt(shuffled$p_val, 0.05)
   expect_gt(attr(res, "phylo_signal")$p_val, 0.05)
   expect_equal(attr(res, "phylo_signal")$K, shuffled$K)
+  expect_identical(sum(res$is_hot_node, na.rm = TRUE), 0L)
 })
 
 test_that("for a presence trait, hot clades are tested on taxa with a use", {

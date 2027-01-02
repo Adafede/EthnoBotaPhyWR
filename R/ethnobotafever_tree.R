@@ -88,16 +88,6 @@ fetch_pipeline_data <- function(
   logger::log_info("... ", nrow(taxa_gen_ott), " unique genera")
   taxa_spe_ott <- join_ott_ids(taxa_spe, taxa_ott_wd, "taxon")
   logger::log_info("... ", nrow(taxa_spe_ott), " unique species")
-  taxa_infra_ott <- join_ott_ids(
-    tidytable::bind_rows(taxa_var, taxa_subsp, taxa_form),
-    taxa_ott_wd,
-    "taxon"
-  )
-  logger::log_info(
-    "... ",
-    nrow(taxa_infra_ott),
-    " unique varieties, subspecies and forms"
-  )
 
   example_family_compounds_wd <- lapply(example_family_qids, get_compounds_wd)
   taxa_compounds_wd <- get_compounds_wd(taxon_qid)
@@ -199,6 +189,13 @@ compute_pipeline_tables <- function(
     taxa_subsp = raw_data$taxa_subsp,
     taxa_form = raw_data$taxa_form
   )
+  ott_harm <- harmonize_ott_taxa(
+    taxa_gen_ott = raw_data$taxa_gen_ott,
+    taxa_spe_ott = raw_data$taxa_spe_ott,
+    genus_compounds = genus_compounds,
+    table_ethnobotanical = raw_data$table_ethnobotanical
+  )
+  genus_compounds <- ott_harm$genus_compounds
   wikidata_compounds <- get_all_compounds_wd() |>
     collapse_to_connectivity()
   summarize_family_enrichment(
@@ -213,13 +210,6 @@ compute_pipeline_tables <- function(
     taxa_form = raw_data$taxa_form,
     mapped_compounds = genus_compounds
   )
-  ott_harm <- harmonize_ott_taxa(
-    taxa_gen_ott = raw_data$taxa_gen_ott,
-    taxa_spe_ott = raw_data$taxa_spe_ott,
-    genus_compounds = genus_compounds,
-    table_ethnobotanical = raw_data$table_ethnobotanical
-  )
-  genus_compounds <- ott_harm$genus_compounds
   taxa_ethno_counted <- aggregate_genus_counts(
     ott_harm$taxa_gen_ott,
     ott_harm$taxa_spe_ott,
@@ -283,7 +273,7 @@ compute_pipeline_tables <- function(
   taxa_compounds_classes <- genus_compounds |>
     tidytable::rename(taxon_name = generic_epithet) |>
     tidytable::inner_join(gen_names, by = "taxon_name") |>
-    tidytable::filter(!is.na(compound_smiles_canonical)) |>
+    tidytable::filter(!is.na(connectivity_layer)) |>
     tidytable::arrange(
       taxon_name,
       connectivity_layer,
@@ -293,9 +283,7 @@ compute_pipeline_tables <- function(
     build_compound_classes(classes)
 
   taxa_compounds_classes_sub <- taxa_known |>
-    tidytable::filter(
-      !is.na(compound_inchikey) & !is.na(compound_smiles_canonical)
-    ) |>
+    tidytable::filter(!is.na(compound_inchikey)) |>
     tidytable::select(
       taxon_id_ott = taxon_id_ott.y,
       connectivity_layer,
@@ -396,7 +384,7 @@ analyze_and_plot_trees <- function(
   )
   log_phylo_signal(analysis_gen$phylo_signal_full, "full genus tree")
   logger::log_info(
-    "Clade-level hypergeometric hot-node analysis of the full genus tree ",
+    "Clade-level Beta-Binomial hot-node analysis of the full genus tree ",
     "identified ",
     sum(analysis_gen$tree_data_raw$is_hot_node),
     " statistically significant ethnobotanical clades (FDR q < 0.05)"
@@ -554,10 +542,11 @@ export_pipeline_outputs <- function(
 #'   Beta-Binomial prior given its species count, independently of the tree, so
 #'   that a signal of species richness alone is not taken for one of use.
 #' - Tests each clade of the full genus tree for enrichment in ethnobotanical
-#'   species against all known species of the family (species-weighted
-#'   hypergeometric test, `is_hot_node`). Clades of the other genus trees take
-#'   the test of the full-tree clade they span. Species-level trees hold only
-#'   species with a record and carry neither rates nor clade tests.
+#'   use on centered mean empirical Bayes logit rates against a Beta-Binomial
+#'   null conditioned on genus species counts (`is_hot_node`). Clades of the
+#'   other genus trees take the test of the full-tree clade they span.
+#'   Species-level trees hold only species with a record and carry neither rates
+#'   nor clade tests.
 #'
 #' @section EDAM:
 #' - Topics:

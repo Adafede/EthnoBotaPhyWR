@@ -59,11 +59,30 @@
   species count of each genus instead of permuting genera. For *Orchidaceae*,
   $K = 0.008$ ($p = 0.001$) on the full genus tree. $K$ is no longer reported
   for the tree of genera with records, which are selected for their use.
-- Hot clades are tested once, on the full genus tree and against all known
-  species of the family. Clades of the tree of genera with records and of the
-  collapsed tree take the result of the full-tree clade they span. Species-level
-  trees, which hold only species with a record, show neither rates nor hot
-  clades. For *Orchidaceae*, 51 clades are enriched.
+- Hot clades are tested once, on the full genus tree. For species-pool genus
+  tables, `compute_hot_nodes()` uses a one-sided Beta-Binomial Monte Carlo test
+  on centered mean empirical Bayes logit rates conditioned on genus species
+  counts (restoring `.Random.seed` on exit); binary tip presence traits retain
+  the exact one-sided hypergeometric test. Clades of the tree of genera with
+  records and of the collapsed tree take the result of the full-tree clade they
+  span. Species-level trees, which hold only species with a record, show neither
+  rates nor hot clades.
+- `harmonize_ott_taxa()` prioritizes membership in the canonical OTT-mapped
+  genus table ahead of direct record counts so canonical genera are not evicted
+  into synonym genera without an OTT ID, and runs before
+  `summarize_family_enrichment()` so family enrichment `n_genera` reflects
+  harmonized genera.
+- `build_compound_classes()` and `compute_pipeline_tables()` retain
+  `connectivity_layer` identity when distinct layers share canonical SMILES or
+  lack SMILES, folding unclassified layers into `"Other"` so compound class
+  totals equal `compounds_count`.
+- `resolve_exemplar_otts()` checks HTTP status codes and falls back with a
+  warning when Open Tree of Life returns HTTP 400 or higher.
+- Removed unused internal helpers (`eval_pic_mse_matrix()`,
+  `postorder_subtrees()`, `validate_phylo_edge_matrix()`, `validate_ott_ids()`,
+  `validate_count_table_contract()`), the legacy `partitions` fallback in
+  `compute_hot_nodes()`, and the unused `taxa_infra_ott` computation in
+  `fetch_pipeline_data()`.
 - Clade tooltips show the used and known species of the clade, and no value
   where there is none.
 - Empirical Bayes rates (`ethnobotanical_rate_eb`) use the Kleinman (1973)
